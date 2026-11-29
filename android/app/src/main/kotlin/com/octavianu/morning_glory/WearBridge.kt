@@ -48,12 +48,14 @@ object WearBridge {
     const val K_MSG_AT = "lastWakeMsgAt"
     const val K_MSG_PAYLOAD = "lastWakeMsgPayload"
     const val K_MSG_RESULT = "lastWakeResult"
+    const val K_WATCH_VER_CODE = "watchVersionCode"
+    const val K_WATCH_VER_NAME = "watchVersionName"
 
     private val executor = Executors.newCachedThreadPool()
 
-    /** Completed by WearListenerService when a pong arrives. */
+    /** Completed by WearListenerService with the pong payload (may be empty). */
     @Volatile
-    var pendingPong: CompletableFuture<Boolean>? = null
+    var pendingPong: CompletableFuture<ByteArray>? = null
 
     fun register(context: Context, messenger: BinaryMessenger) {
         val ctx = context.applicationContext
@@ -140,7 +142,7 @@ object WearBridge {
         )?.nodes ?: emptySet()
 
     private fun ping(ctx: Context): Boolean {
-        val future = CompletableFuture<Boolean>()
+        val future = CompletableFuture<ByteArray>()
         pendingPong = future
         try {
             val nodes = await(Wearable.getNodeClient(ctx).connectedNodes) ?: emptyList()
@@ -153,13 +155,31 @@ object WearBridge {
                     Log.w(TAG, "ping send failed", t)
                 }
             }
-            return try {
+            val payload = try {
                 future.get(5, TimeUnit.SECONDS)
             } catch (t: Throwable) {
-                false
+                return false
             }
+            storePongVersion(ctx, payload)
+            return true
         } finally {
             if (pendingPong === future) pendingPong = null
+        }
+    }
+
+    /** Parses the pong's `{"versionCode":4,"versionName":"1.3.0"}`; empty/bad payload is ignored. */
+    private fun storePongVersion(ctx: Context, payload: ByteArray?) {
+        if (payload == null || payload.isEmpty()) return
+        try {
+            val json = JSONObject(String(payload, Charsets.UTF_8))
+            val code = json.optInt("versionCode", 0)
+            if (code <= 0) return
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt(K_WATCH_VER_CODE, code)
+                .putString(K_WATCH_VER_NAME, json.optString("versionName", ""))
+                .apply()
+        } catch (t: Throwable) {
+            Log.w(TAG, "pong payload parse failed", t)
         }
     }
 
@@ -183,6 +203,10 @@ object WearBridge {
                             out["epochs"] = m.getInt("epochs")
                             out["wokeAt"] = m.getLong("wokeAt")
                             out["reason"] = m.getString("reason", "")
+                            if (m.containsKey("watchVersionCode")) {
+                                out["watchVersionCode"] = m.getInt("watchVersionCode")
+                                out["watchVersionName"] = m.getString("watchVersionName", "")
+                            }
                         }
                     }
                 } finally {
@@ -191,6 +215,15 @@ object WearBridge {
             }
         } catch (t: Throwable) {
             Log.w(TAG, "status item read failed", t)
+        }
+        // The pong-reported version covers the case where no status item synced yet;
+        // when both exist the higher version code wins.
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefCode = prefs.getInt(K_WATCH_VER_CODE, 0)
+        val itemCode = (out["watchVersionCode"] as? Int) ?: 0
+        if (prefCode > 0 && prefCode >= itemCode) {
+            out["watchVersionCode"] = prefCode
+            out["watchVersionName"] = prefs.getString(K_WATCH_VER_NAME, "") ?: ""
         }
         out.putAll(lastEarlyWake(ctx))
         return out

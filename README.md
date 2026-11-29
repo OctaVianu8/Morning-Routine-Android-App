@@ -47,7 +47,7 @@ Built with Flutter: Android today, iOS from the same codebase.
   watch would have woken you while the alarm rings normally; review the
   recorded nights under Settings > Smart watch > Recent nights, then switch it
   off to let the watch wake you early. Needs a Galaxy Watch 4 or newer (Wear OS 3+); it is a
-  movement-based estimate, not medical sleep staging. Android only.
+  movement-based estimate, not medical sleep staging. Settings > Smart watch warns when the installed watch app is outdated. Android only.
 - **Practice mode** – try the pushup counter without an alarm.
 
 ## Project layout

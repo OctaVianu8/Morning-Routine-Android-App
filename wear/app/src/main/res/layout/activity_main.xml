@@ -54,5 +54,14 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="Test vibration" />
+
+        <TextView
+            android:id="@+id/versionText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:textColor="#808080"
+            android:textSize="10sp" />
     </LinearLayout>
 </ScrollView>

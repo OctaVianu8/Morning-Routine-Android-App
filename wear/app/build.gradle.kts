@@ -11,8 +11,8 @@ android {
         applicationId = "com.octavianu.morning_glory"
         minSdk = 30
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     // Same dev key as the phone app: the Wear data layer only links apps with

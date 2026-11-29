@@ -275,6 +275,52 @@ class _WatchSettingsState extends State<_WatchSettings> with WidgetsBindingObser
     return 'Last early wake: $when $time$why';
   }
 
+  Widget _versionRow(BuildContext context, WearStatus s) {
+    final state = watchVersionState(
+      watchReachable: s.watchReachable,
+      everConnected: s.hasWatchStatus,
+      versionCode: s.watchVersionCode,
+    );
+    final cs = Theme.of(context).colorScheme;
+    switch (state) {
+      case WatchVersionState.unknownNoWatch:
+        return const SizedBox.shrink();
+      case WatchVersionState.upToDate:
+        final name = s.watchVersionName.isEmpty
+            ? kLatestWatchVersionName
+            : s.watchVersionName;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
+          child: Text('Watch app $name \u2014 up to date',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: cs.onSurfaceVariant)),
+        );
+      case WatchVersionState.outdated:
+        final installed = s.watchVersionName.isNotEmpty
+            ? s.watchVersionName
+            : '1.2.0 or older';
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Material(
+            color: cs.errorContainer,
+            borderRadius: BorderRadius.circular(12),
+            child: ListTile(
+              dense: true,
+              leading: Icon(Icons.system_update_alt, color: cs.onErrorContainer),
+              title: Text(
+                  'Watch app outdated (installed: $installed, latest: $kLatestWatchVersionName)',
+                  style: TextStyle(color: cs.onErrorContainer)),
+              subtitle: Text(
+                  'Install the new MorningGlory-wear.apk \u2014 see wear/README.md',
+                  style: TextStyle(color: cs.onErrorContainer)),
+            ),
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _status;
@@ -313,6 +359,7 @@ class _WatchSettingsState extends State<_WatchSettings> with WidgetsBindingObser
             : null,
         onTap: _refresh,
       ),
+      if (s != null) _versionRow(context, s),
       ListTile(
         leading: const Icon(Icons.wifi_tethering),
         title: const Text('Test connection'),

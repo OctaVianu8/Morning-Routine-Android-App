@@ -27,6 +27,8 @@ export ANDROID_HOME=/opt/sdk/android
 The APK is `app/build/outputs/apk/release/app-release.apk`. Copy it to
 `MorningGlory-wear.apk` for the commands below.
 
+The phone shows "Watch app outdated" in Settings → Smart watch when the watch app needs updating.
+
 ## Install on the watch (first time, step by step)
 
 You need the APK file, a computer, and a Wi-Fi network that both the computer

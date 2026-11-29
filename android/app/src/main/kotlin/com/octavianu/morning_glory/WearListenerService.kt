@@ -23,7 +23,7 @@ class WearListenerService : WearableListenerService() {
 
     override fun onMessageReceived(event: MessageEvent) {
         when (event.path) {
-            WearBridge.PATH_PONG -> WearBridge.pendingPong?.complete(true)
+            WearBridge.PATH_PONG -> WearBridge.pendingPong?.complete(event.data ?: ByteArray(0))
             WearBridge.PATH_WAKE -> try {
                 handleWake(applicationContext, String(event.data, Charsets.UTF_8))
             } catch (t: Throwable) {

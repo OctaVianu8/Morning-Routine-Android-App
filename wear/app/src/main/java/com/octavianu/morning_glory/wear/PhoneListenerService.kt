@@ -24,11 +24,12 @@ class PhoneListenerService : WearableListenerService() {
         if (event.path != Protocol.PATH_PING) return
         Store.touchPhone(this)
         Status.vibrate(this, longArrayOf(0, 150, 100, 150))
+        Status.publishVersion(this)
         val node = event.sourceNodeId
         val app = applicationContext
         Thread {
             try {
-                Tasks.await(Wearable.getMessageClient(app).sendMessage(node, Protocol.PATH_PONG, ByteArray(0)))
+                Tasks.await(Wearable.getMessageClient(app).sendMessage(node, Protocol.PATH_PONG, Status.pongPayload(app)))
             } catch (_: Throwable) {
             }
         }.start()

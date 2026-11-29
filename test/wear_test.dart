@@ -169,6 +169,26 @@ void main() {
     expect(w.lastEarlyWake!.minutesEarly, 18);
   });
 
+  test('watchVersionState', () {
+    WatchVersionState f(bool r, bool e, [int? v]) => watchVersionState(
+        watchReachable: r, everConnected: e, versionCode: v);
+    expect(f(false, false), WatchVersionState.unknownNoWatch);
+    expect(f(true, false), WatchVersionState.outdated);
+    expect(f(false, true), WatchVersionState.outdated);
+    expect(f(true, true, 3), WatchVersionState.outdated);
+    expect(f(true, true, kLatestWatchVersionCode), WatchVersionState.upToDate);
+    expect(f(false, false, kLatestWatchVersionCode + 1), WatchVersionState.upToDate);
+  });
+
+  test('WearStatus version keys', () {
+    final a = WearStatus.fromMap({'watchVersionCode': 4, 'watchVersionName': '1.3.0'});
+    expect(a.watchVersionCode, 4);
+    expect(a.watchVersionName, '1.3.0');
+    final b = WearStatus.fromMap({'watchReachable': true});
+    expect(b.watchVersionCode, isNull);
+    expect(b.watchVersionName, '');
+  });
+
   test('briefing mentions an early wake', () {
     final t = composeBriefing(
       BriefingData(now: DateTime(2026, 3, 11, 6, 40), earlyWakeMinutes: 18),

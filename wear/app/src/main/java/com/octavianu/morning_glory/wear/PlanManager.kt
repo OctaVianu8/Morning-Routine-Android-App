@@ -50,6 +50,7 @@ object PlanManager {
         if (same && old == plan) {
             // Nothing changed; make sure the alarm exists but do not disturb a running service.
             if (Store.state(ctx) == "scheduled") arm(ctx, plan)
+            Status.publishVersion(ctx)
             return
         }
         cancelAll(ctx)
@@ -156,6 +157,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pr = goAsync()
         PlanManager.rearm(context)
+        Status.publishVersion(context)
         PlanManager.syncFromDataLayer(context) { pr.finish() }
     }
 }

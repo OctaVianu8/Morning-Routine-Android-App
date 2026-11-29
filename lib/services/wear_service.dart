@@ -194,7 +194,14 @@ class WearStatus {
     this.lastWakeMsgAt,
     this.lastWakeMsgPayload = '',
     this.lastWakeResult = '',
+    this.watchVersionCode,
+    this.watchVersionName = '',
   });
+
+  /// Installed watch app version, or null if the watch does not report one
+  /// (watch app older than 1.3.0, or never connected).
+  final int? watchVersionCode;
+  final String watchVersionName;
 
   final bool watchReachable;
   final String watchName;
@@ -258,7 +265,36 @@ class WearStatus {
     lastWakeMsgAt: _ms(m['lastWakeMsgAt']),
     lastWakeMsgPayload: (m['lastWakeMsgPayload'] as String?) ?? '',
     lastWakeResult: (m['lastWakeResult'] as String?) ?? '',
+    watchVersionCode: switch ((m['watchVersionCode'] as num?)?.toInt()) {
+      final int c when c > 0 => c,
+      _ => null,
+    },
+    watchVersionName: (m['watchVersionName'] as String?) ?? '',
   );
+}
+
+/// Newest watch app release. Must be bumped with every watch release
+/// (wear/ versionCode / versionName).
+const kLatestWatchVersionCode = 4;
+const kLatestWatchVersionName = '1.3.0';
+
+enum WatchVersionState { unknownNoWatch, upToDate, outdated }
+
+/// Pure: is the installed watch app current? A watch that is reachable (or was
+/// seen) but reports no version predates 1.3.0, so it is outdated.
+WatchVersionState watchVersionState({
+  required bool watchReachable,
+  required bool everConnected,
+  int? versionCode,
+}) {
+  if (versionCode != null) {
+    return versionCode >= kLatestWatchVersionCode
+        ? WatchVersionState.upToDate
+        : WatchVersionState.outdated;
+  }
+  return (watchReachable || everConnected)
+      ? WatchVersionState.outdated
+      : WatchVersionState.unknownNoWatch;
 }
 
 /// Pure: human text for a wake signal outcome, e.g. "alarm rang early".

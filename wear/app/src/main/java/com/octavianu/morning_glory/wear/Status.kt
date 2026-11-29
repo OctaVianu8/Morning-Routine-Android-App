@@ -20,6 +20,26 @@ object Status {
         return if (level < 0 || scale <= 0) -1 else level * 100 / scale
     }
 
+    /** Installed watch app version (versionCode, versionName), read from the package. */
+    fun version(c: Context): Pair<Int, String> = try {
+        val pi = c.packageManager.getPackageInfo(c.packageName, 0)
+        @Suppress("DEPRECATION")
+        Pair(pi.longVersionCode.toInt(), pi.versionName ?: "")
+    } catch (_: Throwable) {
+        Pair(0, "")
+    }
+
+    fun pongPayload(c: Context): ByteArray {
+        val (code, name) = version(c)
+        return """{"versionCode":$code,"versionName":"$name"}""".toByteArray(Charsets.UTF_8)
+    }
+
+    /**
+     * Version-only republish: [publish] assembles every field from the persisted [Store] (state, trace,
+     * diagnostics), so this keeps the real session values and only refreshes updatedAt and battery.
+     */
+    fun publishVersion(c: Context) = publish(c)
+
     /** Publishes the current state from [Store] as the status DataItem (fire and forget). */
     fun publish(c: Context) {
         try {
@@ -45,6 +65,9 @@ object Status {
                 putString("lastSendError", Store.lastSendError(app))
                 putInt("nodesSeen", Store.nodesSeen(app))
                 putBoolean("sessionDryRun", Store.sessionDry(app))
+                val (vCode, vName) = version(app)
+                putInt("watchVersionCode", vCode)
+                putString("watchVersionName", vName)
             }
             Wearable.getDataClient(app).putDataItem(req.asPutDataRequest().setUrgent())
         } catch (_: Throwable) {

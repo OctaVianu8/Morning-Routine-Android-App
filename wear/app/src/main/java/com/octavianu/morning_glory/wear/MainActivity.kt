@@ -25,6 +25,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        findViewById<TextView>(R.id.versionText).text = "MorningGlory ${Status.version(this).second}"
+        Status.publishVersion(this)
         stateText = findViewById(R.id.stateText)
         detailText = findViewById(R.id.detailText)
         phoneText = findViewById(R.id.phoneText)
