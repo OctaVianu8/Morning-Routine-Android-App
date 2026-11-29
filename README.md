@@ -23,11 +23,14 @@ Built with Flutter: Android today, iOS from the same codebase.
   and problem count are configurable; it can be switched off for strict mode.
 - **Habits** – recommended checklist (pushups, water, make the bed, yogurt,
   5 minutes outside, …), custom habits, daily reminder notifications.
-  Finishing the alarm ticks off "Do pushups" automatically.
+  Finishing the alarm ticks off "Do pushups" automatically. An evening
+  reminder (default 21:00, configurable) fires only on days when not
+  everything is ticked; tapping it opens the Today checklist.
 - **Day streak** – a day counts when every enabled habit is ticked. The Today
   tab shows an animated flame, the last seven days, your best streak and the
   next milestone (3, 7, 14, 30, …); completing the routine triggers a confetti
-  celebration with sound, haptics and voice.
+  celebration with sound, haptics and voice. Forgot to tick yesterday? The
+  checklist has a Today | Yesterday switch that repairs yesterday's streak.
 - **Morning briefing** – after the alarm stops (or on demand from the Today
   tab) the phone speaks a natural briefing composed from real data, no LLM:
   greeting with your name, date, weather, today's calendar events, remaining
@@ -56,13 +59,16 @@ lib/
   services/
     app_state.dart           persisted state (shared_preferences) + ChangeNotifier
     alarm_scheduler.dart     wraps the `alarm` plugin; keeps the OS schedule in sync
-    reminder_service.dart    daily habit notifications
+    reminder_service.dart    daily habit notifications + evening reminder scheduling
+    evening_plan.dart        pure evening-reminder planner (unit tested)
     tts_service.dart         text-to-speech
     briefing_service.dart    composes + speaks the morning briefing (pure composer, unit tested)
     weather_service.dart     Open-Meteo geocoding + forecast (cached, offline-safe)
     calendar_service.dart    today's events from the device calendar (read-only)
     sound_service.dart       chime / success sounds
     wear_service.dart        Wear OS link (plan, ping, status) + pure plan/pull-forward logic
+  widgets/
+    evening_reminder_settings.dart  settings tiles for the evening reminder
   pushup/
     pushup_counter.dart      pure-Dart rep state machine (unit tested)
     pose_camera_view.dart    camera stream -> ML Kit -> PushupCounter + skeleton overlay

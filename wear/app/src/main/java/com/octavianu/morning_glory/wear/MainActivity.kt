@@ -76,6 +76,11 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             plan == null && state != "woke" && state != "finished" -> "No smart alarm set on the phone"
             state == "monitoring" || state == "no_permission" ->
                 "Monitoring… ${Store.epochs(this) / 2} min of data"
+            state == "woke" && Store.sendOkAt(this) > 0L ->
+                "Sent wake signal at ${tf.format(Date(Store.sendOkAt(this)))}"
+            state == "finished" && Store.reason(this) == "send_failed" && !Store.sessionDry(this) ->
+                "Could not reach the phone (${Store.sendAttempts(this)} tries)"
+            state == "decided" -> "Sending wake signal…"
             state == "woke" -> "Woke you at ${tf.format(Date(Store.wokeAt(this)))} (${Store.reason(this)})"
             state == "finished" && Store.sessionDry(this) && Store.wokeAt(this) > 0L ->
                 "Would have woken you at ${tf.format(Date(Store.wokeAt(this)))} (${Store.reason(this)})"

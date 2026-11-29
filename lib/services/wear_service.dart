@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/alarm_config.dart';
 
@@ -58,6 +59,7 @@ WearPlan selectWearPlan(
   List<AlarmConfig> alarms,
   DateTime now, [
   EarlyWake? earlyWake,
+  AlarmDismissal? dismissal,
 ]) {
   WearPlan? best;
   for (final a in alarms) {
@@ -66,6 +68,7 @@ WearPlan selectWearPlan(
       a,
       now,
       earlyWake,
+      dismissal,
     ).millisecondsSinceEpoch;
     if (best == null || t < best.alarmTimeMillis) {
       best = WearPlan(
@@ -78,21 +81,39 @@ WearPlan selectWearPlan(
   return best ?? WearPlan.cancel;
 }
 
+/// The last time the user actually completed the wake-up (pushups/fallback)
+/// and the alarm was stopped.
+@immutable
+class AlarmDismissal {
+  const AlarmDismissal({required this.alarmId, required this.at});
+  final int alarmId;
+  final DateTime at;
+}
+
 /// Pure: when an alarm should ring next, given that the watch may already have
 /// rung it early today. After an early wake the regular time is still in the
 /// future, so a plain `nextOccurrence(now)` would ring the same alarm a second
-/// time a few minutes after the pushups; skip to the occurrence after it.
+/// time a few minutes after the pushups; skip to the occurrence after it, but
+/// ONLY if the alarm was really dismissed after the early wake. A silenced or
+/// missed early ring must never cost the regular one.
 DateTime nextOccurrenceAfterEarlyWake(
   AlarmConfig a,
   DateTime now,
-  EarlyWake? w,
-) {
+  EarlyWake? w, [
+  AlarmDismissal? dismissal,
+]) {
   final planned = w?.plannedAt;
   final at = w?.at;
-  if (w != null &&
+  final dismissed =
+      dismissal != null &&
+      dismissal.alarmId == a.id &&
+      at != null &&
+      !dismissal.at.isBefore(at) &&
+      !dismissal.at.isAfter(now.add(const Duration(minutes: 1)));
+  if (dismissed &&
+      w != null &&
       w.alarmId == a.id &&
       planned != null &&
-      at != null &&
       now.isBefore(planned) &&
       !at.isAfter(now.add(const Duration(minutes: 1))) &&
       planned.difference(at) <= const Duration(minutes: 62)) {
@@ -133,6 +154,7 @@ class EarlyWake {
     required this.at,
     required this.reason,
     this.plannedAt,
+    this.ringAt,
   });
   final int alarmId;
   final DateTime? at;
@@ -140,6 +162,9 @@ class EarlyWake {
 
   /// The time the alarm was originally set for.
   final DateTime? plannedAt;
+
+  /// The exact time the native alarm was re-armed to ring at.
+  final DateTime? ringAt;
 
   /// Whole minutes between the early wake and the set time, if known.
   int? get minutesEarly => (at == null || plannedAt == null)
@@ -165,6 +190,10 @@ class WearStatus {
     this.lastEarlyWakeReason = '',
     this.lastEarlyWakeAlarmId = 0,
     this.lastEarlyWakePlannedAt,
+    this.lastEarlyWakeRingAt,
+    this.lastWakeMsgAt,
+    this.lastWakeMsgPayload = '',
+    this.lastWakeResult = '',
   });
 
   final bool watchReachable;
@@ -183,6 +212,15 @@ class WearStatus {
   final String lastEarlyWakeReason;
   final int lastEarlyWakeAlarmId;
   final DateTime? lastEarlyWakePlannedAt;
+  final DateTime? lastEarlyWakeRingAt;
+
+  /// When the last `/wake` message reached the phone (null: never).
+  final DateTime? lastWakeMsgAt;
+  final String lastWakeMsgPayload;
+
+  /// armed|dry_run|no_plan|outside_window|already_handled|alarm_missing|
+  /// imminent|refused|`error:...`, or '' if none.
+  final String lastWakeResult;
 
   bool get hasWatchStatus => state.isNotEmpty;
 
@@ -193,6 +231,7 @@ class WearStatus {
           at: lastEarlyWakeAt,
           reason: lastEarlyWakeReason,
           plannedAt: lastEarlyWakePlannedAt,
+          ringAt: lastEarlyWakeRingAt,
         );
 
   static DateTime? _ms(Object? v) {
@@ -215,7 +254,28 @@ class WearStatus {
     lastEarlyWakeReason: (m['lastEarlyWakeReason'] as String?) ?? '',
     lastEarlyWakeAlarmId: (m['lastEarlyWakeAlarmId'] as num?)?.toInt() ?? 0,
     lastEarlyWakePlannedAt: _ms(m['lastEarlyWakePlannedAt']),
+    lastEarlyWakeRingAt: _ms(m['lastEarlyWakeRingAt']),
+    lastWakeMsgAt: _ms(m['lastWakeMsgAt']),
+    lastWakeMsgPayload: (m['lastWakeMsgPayload'] as String?) ?? '',
+    lastWakeResult: (m['lastWakeResult'] as String?) ?? '',
   );
+}
+
+/// Pure: human text for a wake signal outcome, e.g. "alarm rang early".
+String describeWakeResult(String result) {
+  if (result.startsWith('error:')) return 'error (${result.substring(6)})';
+  return switch (result) {
+    'armed' => 'alarm rang early',
+    'dry_run' => 'ignored: dry run was on',
+    'no_plan' => 'ignored: no matching plan on the phone',
+    'outside_window' => 'ignored: outside the wake window',
+    'already_handled' => 'ignored: already woken early',
+    'alarm_missing' => 'ignored: alarm not found',
+    'imminent' => 'ignored: alarm was about to ring anyway',
+    'refused' => 'could not re-arm the alarm',
+    '' => 'received, no result recorded',
+    _ => result,
+  };
 }
 
 /// One recorded night from the watch (see `/morningglory/status`).
@@ -308,6 +368,38 @@ class WearService {
 
   WearPlan? _lastSent;
 
+  static const _kDismissId = 'wear_dismissed_alarm_id';
+  static const _kDismissAt = 'wear_dismissed_at';
+
+  /// Remember that the user completed the wake-up for [alarmId] just now.
+  Future<void> recordDismissal(int alarmId, [DateTime? at]) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setInt(_kDismissId, alarmId);
+      await p.setInt(
+        _kDismissAt,
+        (at ?? DateTime.now()).millisecondsSinceEpoch,
+      );
+    } catch (e) {
+      debugPrint('WearService.recordDismissal failed: $e');
+    }
+  }
+
+  Future<AlarmDismissal?> lastDismissal() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final id = p.getInt(_kDismissId);
+      final at = p.getInt(_kDismissAt);
+      if (id == null || at == null) return null;
+      return AlarmDismissal(
+        alarmId: id,
+        at: DateTime.fromMillisecondsSinceEpoch(at),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   bool get _supported {
     try {
       return !kIsWeb && Platform.isAndroid;
@@ -322,6 +414,7 @@ class WearService {
       alarms,
       DateTime.now(),
       await lastEarlyWake(),
+      await lastDismissal(),
     ).withDryRun(dryRun);
     if (plan == _lastSent) return;
     try {

@@ -209,6 +209,17 @@ void main() {
       plannedAt: planned,
     );
 
+    test('early wake without a dismissal keeps the regular ring', () {
+      final now = DateTime(2026, 11, 17, 6, 45);
+      expect(nextOccurrenceAfterEarlyWake(alarm, now, wake(9)), planned);
+      expect(selectWearPlan([alarm], now, wake(9)).alarmTimeMillis,
+          planned.millisecondsSinceEpoch);
+      // A dismissal from before the early wake does not count.
+      final old = AlarmDismissal(
+          alarmId: 9, at: DateTime(2026, 11, 16, 7, 5));
+      expect(nextOccurrenceAfterEarlyWake(alarm, now, wake(9), old), planned);
+    });
+
     test('after an early wake the same morning is skipped', () {
       final now = DateTime(
         2026,
@@ -217,12 +228,16 @@ void main() {
         6,
         45,
       ); // pushups done, 07:00 still ahead
+      final done = AlarmDismissal(
+        alarmId: 9,
+        at: DateTime(2026, 11, 17, 6, 44),
+      );
       expect(
-        nextOccurrenceAfterEarlyWake(alarm, now, wake(9)),
+        nextOccurrenceAfterEarlyWake(alarm, now, wake(9), done),
         DateTime(2026, 11, 18, 7, 0),
       );
       expect(
-        selectWearPlan([alarm], now, wake(9)).alarmTimeMillis,
+        selectWearPlan([alarm], now, wake(9), done).alarmTimeMillis,
         DateTime(2026, 11, 18, 7, 0).millisecondsSinceEpoch,
       );
     });
@@ -237,6 +252,12 @@ void main() {
         DateTime(2026, 11, 18, 7, 0),
       );
     });
+  });
+
+  test('describeWakeResult', () {
+    expect(describeWakeResult('armed'), 'alarm rang early');
+    expect(describeWakeResult('dry_run'), 'ignored: dry run was on');
+    expect(describeWakeResult('error:boom'), 'error (boom)');
   });
 
   test('smartWakeDryRun defaults on and round trips', () {

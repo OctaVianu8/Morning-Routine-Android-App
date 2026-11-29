@@ -7,6 +7,8 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/habit.dart';
+import 'app_state.dart';
+import 'evening_plan.dart';
 
 /// Daily habit reminders as local notifications. Never throws.
 class ReminderService {
@@ -15,6 +17,14 @@ class ReminderService {
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _inited = false;
+
+  /// Set to true when a tap on the evening notification asks for the Today
+  /// tab; HomeShell consumes it (and resets it to false).
+  final ValueNotifier<bool> openTodayRequest = ValueNotifier<bool>(false);
+
+  void _onResponse(NotificationResponse r) {
+    if (r.payload == eveningPayload) openTodayRequest.value = true;
+  }
 
   Future<void> init() async {
     if (_inited) return;
@@ -35,8 +45,18 @@ class ReminderService {
             requestBadgePermission: false,
           ),
         ),
+        onDidReceiveNotificationResponse: _onResponse,
       );
       _inited = true;
+      try {
+        final launch = await _plugin.getNotificationAppLaunchDetails();
+        if (launch?.didNotificationLaunchApp == true) {
+          final r = launch!.notificationResponse;
+          if (r != null) _onResponse(r);
+        }
+      } catch (e) {
+        debugPrint('ReminderService: launch details failed: $e');
+      }
     } catch (e) {
       debugPrint('ReminderService.init failed: $e');
     }
@@ -79,7 +99,10 @@ class ReminderService {
     try {
       if (!_inited) await init();
       if (!_inited) return;
-      await _plugin.cancelAll();
+      // Only drop habit reminders; evening reminders live below id 100000.
+      for (final p in await _plugin.pendingNotificationRequests()) {
+        if (p.id >= 100000) await _plugin.cancel(id: p.id);
+      }
       const details = NotificationDetails(
         android: AndroidNotificationDetails(
           'habit_reminders',
@@ -116,6 +139,54 @@ class ReminderService {
       }
     } catch (e) {
       debugPrint('ReminderService.syncHabits failed: $e');
+    }
+  }
+
+  /// Re-plans the one-shot evening reminders for the next week. Never throws.
+  Future<void> syncEvening(AppState app) async {
+    try {
+      if (!_inited) await init();
+      if (!_inited) return;
+      final now = DateTime.now();
+      final plan = planEveningReminders(
+        now: now,
+        enabled: app.settings.eveningReminderEnabled,
+        minutes: app.settings.eveningReminderMinutes,
+        isTodayPerfect: app.isPerfectDay(now),
+        remaining: app.enabledHabits.length - app.doneCount(),
+        streak: app.streak,
+      );
+      for (var i = 0; i < eveningDays; i++) {
+        await _plugin.cancel(id: eveningIdBase + i);
+      }
+      const details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'evening_reminder',
+          'Evening reminder',
+          channelDescription: 'Nudge when you have not ticked your routine',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+        ),
+        iOS: DarwinNotificationDetails(),
+      );
+      for (final p in plan) {
+        try {
+          await _plugin.zonedSchedule(
+            id: p.id,
+            title: p.title,
+            body: p.body,
+            scheduledDate: tz.TZDateTime(tz.local, p.when.year, p.when.month,
+                p.when.day, p.when.hour, p.when.minute),
+            notificationDetails: details,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            payload: eveningPayload,
+          );
+        } catch (e) {
+          debugPrint('ReminderService: evening ${p.id} failed: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('ReminderService.syncEvening failed: $e');
     }
   }
 }

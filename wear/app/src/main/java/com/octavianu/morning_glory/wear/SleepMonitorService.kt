@@ -205,21 +205,51 @@ class SleepMonitorService : Service(), SensorEventListener {
         }
         finishing = true
         stopSensors()
-        Status.vibrate(this)
-        io.execute {
-            val ok = Status.sendWake(this, p.alarmId, reason, at)
-            handler.post {
-                if (ok) {
+        Store.resetSend(this, at)
+        Store.setState(this, "decided", reason, wokeAt = at)
+        publish()
+        io.execute { sendLoop(p, reason, at) }
+        return true
+    }
+
+    /** Runs on the io thread: keeps trying until a send succeeds or 60 s before the alarm. */
+    private fun sendLoop(p: Plan, reason: String, at: Long) {
+        var attempts = 0
+        var nodesSeen = 0
+        var error = ""
+        while (true) {
+            val started = System.currentTimeMillis()
+            val r = Status.sendWakeBatch(this, p.alarmId, reason, at)
+            attempts += r.attempts
+            nodesSeen = maxOf(nodesSeen, r.maxNodes)
+            error = r.error
+            val okAt = if (r.ok) System.currentTimeMillis() else 0L
+            Store.setSendProgress(this, attempts, okAt, error, nodesSeen)
+            if (r.ok) {
+                handler.post {
                     Store.setWakeSent(this, true)
                     Store.setState(this, "woke", reason, wokeAt = at)
-                } else {
-                    Store.setState(this, "finished", "send_failed")
+                    Status.publish(this)
+                    Status.vibrate(this, WAKE_VIBRATION)
+                    shutDown()
                 }
-                Status.publish(this)
-                shutDown()
+                return
+            }
+            val next = SendRetryPolicy.nextBatchAt(started)
+            if (r.error == "interrupted" || SendRetryPolicy.shouldGiveUp(next, p.alarmTimeMillis)) {
+                handler.post {
+                    Store.setState(this, "finished", "send_failed")
+                    Status.publish(this)
+                    shutDown()
+                }
+                return
+            }
+            handler.post { Status.publish(this) }
+            val wait = next - System.currentTimeMillis()
+            if (wait > 0) {
+                try { Thread.sleep(wait) } catch (_: InterruptedException) { return }
             }
         }
-        return true
     }
 
     private fun finish(state: String, reason: String) {
@@ -248,7 +278,7 @@ class SleepMonitorService : Service(), SensorEventListener {
     override fun onDestroy() {
         stopSensors()
         try { wakeLock?.takeIf { it.isHeld }?.release() } catch (_: Throwable) {}
-        io.shutdown()
+        io.shutdownNow()
         running = false
         super.onDestroy()
     }
@@ -256,6 +286,7 @@ class SleepMonitorService : Service(), SensorEventListener {
     companion object {
         private const val CHANNEL = "smart_wake"
         private const val NOTIF_ID = 42
+        private val WAKE_VIBRATION = longArrayOf(0, 500, 300, 500, 300, 800)
         private const val EPOCH_MS = 30_000L
         private const val STATUS_EVERY_MS = 10 * 60_000L
     }

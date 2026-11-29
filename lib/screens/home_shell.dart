@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/reminder_service.dart';
 import 'alarms_screen.dart';
 import 'settings_screen.dart';
 import 'today_screen.dart';
@@ -13,6 +14,28 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+
+  final _openToday = ReminderService.instance.openTodayRequest;
+
+  @override
+  void initState() {
+    super.initState();
+    _openToday.addListener(_consumeOpenToday);
+    // Cold start: the tap may have been recorded before this widget existed.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _consumeOpenToday());
+  }
+
+  @override
+  void dispose() {
+    _openToday.removeListener(_consumeOpenToday);
+    super.dispose();
+  }
+
+  void _consumeOpenToday() {
+    if (!_openToday.value || !mounted) return;
+    _openToday.value = false;
+    setState(() => _index = 0);
+  }
 
   static const _titles = ['MorningGlory', 'Alarms', 'Settings'];
 

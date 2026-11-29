@@ -167,6 +167,19 @@ Real numbers depend on the watch model and settings.
 
 ## Troubleshooting
 
+- If the wake message cannot be delivered, the watch no longer gives up: it
+  keeps the service and wake lock, re-queries the connected nodes and retries
+  (3 tries about 4 s apart, then a new round every 20 s) until 60 seconds
+  before the alarm, then ends with "send_failed" and the alarm rings normally.
+  The watch vibrates (0.5 s, 0.5 s, 0.8 s) only after the phone accepted the
+  message, and shows "Sent wake signal at HH:MM" or "Could not reach the
+  phone (N tries)". The same `at` is used for every retry.
+- Diagnostics in the status DataItem `/morningglory/status`: `decisionAt`
+  (when the watch decided), `sendAttempts` (total tries), `sendOkAt` (when a
+  send succeeded, 0 if never), `lastSendError` (last failure, for example
+  `no_connected_nodes`), `nodesSeen` (most connected nodes seen in one try;
+  0 means the watch saw no phone) and `sessionDryRun` (dry-run flag at
+  decision time).
 - The watch must be worn and connected to the phone by Bluetooth. If it never
   signals, nothing breaks: the alarm rings at the normal time.
 - The watch app says "no plan received yet": open the phone app, check Smart

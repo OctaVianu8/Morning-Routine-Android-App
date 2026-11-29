@@ -44,6 +44,20 @@ object Store {
     /** Whether the most recent monitoring session was a dry run (survives plan clearing). */
     fun sessionDry(c: Context) = prefs(c).getBoolean("sessionDry", false)
     fun setSessionDry(c: Context, v: Boolean) = prefs(c).edit().putBoolean("sessionDry", v).apply()
+    fun decisionAt(c: Context) = prefs(c).getLong("decisionAt", 0L)
+    fun sendAttempts(c: Context) = prefs(c).getInt("sendAttempts", 0)
+    fun sendOkAt(c: Context) = prefs(c).getLong("sendOkAt", 0L)
+    fun lastSendError(c: Context) = prefs(c).getString("lastSendError", "") ?: ""
+    fun nodesSeen(c: Context) = prefs(c).getInt("nodesSeen", 0)
+
+    fun resetSend(c: Context, decisionAt: Long) = prefs(c).edit()
+        .putLong("decisionAt", decisionAt).putInt("sendAttempts", 0).putLong("sendOkAt", 0L)
+        .putString("lastSendError", "").putInt("nodesSeen", 0).apply()
+
+    fun setSendProgress(c: Context, attempts: Int, okAt: Long, error: String, nodesSeen: Int) =
+        prefs(c).edit().putInt("sendAttempts", attempts).putLong("sendOkAt", okAt)
+            .putString("lastSendError", error).putInt("nodesSeen", nodesSeen).apply()
+
     fun trace(c: Context) = prefs(c).getString("trace", "") ?: ""
     fun setTrace(c: Context, v: String) = prefs(c).edit().putString("trace", v).apply()
     fun hrAvailable(c: Context) = prefs(c).getBoolean("hrAvailable", false)

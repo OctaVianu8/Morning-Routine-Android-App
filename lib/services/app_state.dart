@@ -33,6 +33,9 @@ class AppState extends ChangeNotifier {
   VoidCallback? onAlarmsChanged;
   VoidCallback? onHabitsChanged;
 
+  /// Completions or the evening-reminder setting changed (re-plan reminders).
+  VoidCallback? onEveningInputsChanged;
+
   List<AlarmConfig> get alarms => List.unmodifiable(_alarms);
   List<Habit> get habits => List.unmodifiable(_habits);
   List<Habit> get enabledHabits => _habits.where((h) => h.enabled).toList();
@@ -146,6 +149,7 @@ class AppState extends ChangeNotifier {
     _prefs.setString(_kHabits, jsonEncode(_habits.map((h) => h.toJson()).toList()));
     notifyListeners();
     onHabitsChanged?.call();
+    onEveningInputsChanged?.call();
   }
 
   // ---- completions ----
@@ -167,6 +171,7 @@ class AppState extends ChangeNotifier {
       _prefs.setInt(_kBest, _best);
     }
     notifyListeners();
+    onEveningInputsChanged?.call();
   }
 
   /// Number of enabled habits done on [day] (default today).
@@ -209,6 +214,7 @@ class AppState extends ChangeNotifier {
     _settings = s;
     _prefs.setString(_kSettings, jsonEncode(s.toJson()));
     notifyListeners();
+    onEveningInputsChanged?.call();
     onAlarmsChanged?.call(); // volume / vibrate are baked into scheduled alarms
   }
 }

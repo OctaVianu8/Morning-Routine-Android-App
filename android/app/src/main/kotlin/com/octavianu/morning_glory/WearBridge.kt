@@ -44,6 +44,10 @@ object WearBridge {
     const val K_WAKE_REASON = "lastEarlyWakeReason"
     const val K_WAKE_ALARM = "lastEarlyWakeAlarmId"
     const val K_WAKE_PLANNED = "lastEarlyWakePlannedAt"
+    const val K_WAKE_RING_AT = "lastEarlyWakeRingAt"
+    const val K_MSG_AT = "lastWakeMsgAt"
+    const val K_MSG_PAYLOAD = "lastWakeMsgPayload"
+    const val K_MSG_RESULT = "lastWakeResult"
 
     private val executor = Executors.newCachedThreadPool()
 
@@ -200,6 +204,10 @@ object WearBridge {
             "lastEarlyWakeReason" to (prefs.getString(K_WAKE_REASON, "") ?: ""),
             "lastEarlyWakeAlarmId" to prefs.getInt(K_WAKE_ALARM, 0),
             "lastEarlyWakePlannedAt" to prefs.getLong(K_WAKE_PLANNED, 0L),
+            "lastEarlyWakeRingAt" to prefs.getLong(K_WAKE_RING_AT, 0L),
+            "lastWakeMsgAt" to prefs.getLong(K_MSG_AT, 0L),
+            "lastWakeMsgPayload" to (prefs.getString(K_MSG_PAYLOAD, "") ?: ""),
+            "lastWakeResult" to (prefs.getString(K_MSG_RESULT, "") ?: ""),
         )
     }
 

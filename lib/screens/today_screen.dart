@@ -19,8 +19,51 @@ import 'ring_screen.dart';
 String formatMinutes(BuildContext context, int minutes) =>
     TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context);
 
-class TodayScreen extends StatelessWidget {
+class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
+
+  @override
+  State<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
+  bool _yesterday = false;
+  String _dayKey = AppState.dayKey(DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _yesterday) {
+      setState(() => _yesterday = false);
+    }
+  }
+
+  void _toggle(AppState s, Habit h, bool done, DateTime day) {
+    if (!_yesterday) {
+      s.setDone(h.id, done);
+      return;
+    }
+    final before = s.isPerfectDay(day);
+    s.setDone(h.id, done, day);
+    if (!before && s.isPerfectDay(day)) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(
+                'Yesterday complete \u2014 streak restored: ${s.streak} ${s.streak == 1 ? 'day' : 'days'}')));
+    }
+  }
 
   String _greeting(DateTime now) {
     if (now.hour < 12) return 'Good morning';
@@ -35,6 +78,15 @@ class TodayScreen extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final now = DateTime.now();
     final habits = s.enabledHabits;
+    // The date rolled over while the app stayed open: back to Today.
+    final key = AppState.dayKey(now);
+    if (key != _dayKey) {
+      _dayKey = key;
+      _yesterday = false;
+    }
+    final day = _yesterday
+        ? DateTime(now.year, now.month, now.day - 1)
+        : DateTime(now.year, now.month, now.day);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -63,6 +115,22 @@ class TodayScreen extends StatelessWidget {
         _NextAlarmCard(alarms: s.alarms, now: now),
         const SizedBox(height: 16),
         Text('Morning checklist', style: tt.titleMedium),
+        const SizedBox(height: 8),
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: false, label: Text('Today')),
+            ButtonSegment(value: true, label: Text('Yesterday')),
+          ],
+          selected: {_yesterday},
+          onSelectionChanged: (v) => setState(() => _yesterday = v.first),
+        ),
+        if (_yesterday)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text("Ticking here repairs yesterday's streak",
+                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          ),
         const SizedBox(height: 4),
         if (habits.isEmpty)
           Padding(
@@ -70,7 +138,14 @@ class TodayScreen extends StatelessWidget {
             child: Text('No habits enabled. Tap "Edit habits" to add some.',
                 style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
           ),
-        for (final h in habits) _HabitTile(habit: h, state: s),
+        for (final h in habits)
+          _HabitTile(
+            habit: h,
+            state: s,
+            day: day,
+            isToday: !_yesterday,
+            onChanged: (v) => _toggle(s, h, v, day),
+          ),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
@@ -151,21 +226,30 @@ class _NextAlarmCard extends StatelessWidget {
 }
 
 class _HabitTile extends StatelessWidget {
-  const _HabitTile({required this.habit, required this.state});
+  const _HabitTile({
+    required this.habit,
+    required this.state,
+    required this.day,
+    required this.isToday,
+    required this.onChanged,
+  });
   final Habit habit;
   final AppState state;
+  final DateTime day;
+  final bool isToday;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final done = state.isDone(habit.id);
+    final done = state.isDone(habit.id, day);
     final isPushups = habit.id == Habit.pushupsId;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => state.setDone(habit.id, !done),
+        onTap: () => onChanged(!done),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
@@ -198,7 +282,7 @@ class _HabitTile extends StatelessWidget {
                   ],
                 ),
               ),
-              if (isPushups && !done)
+              if (isPushups && !done && isToday)
                 TextButton(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => const RingScreen(alarmId: -1, practice: true))),
@@ -206,7 +290,7 @@ class _HabitTile extends StatelessWidget {
                 ),
               Checkbox(
                 value: done,
-                onChanged: (v) => state.setDone(habit.id, v ?? false),
+                onChanged: (v) => onChanged(v ?? false),
               ),
             ],
           ),

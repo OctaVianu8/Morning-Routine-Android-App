@@ -39,6 +39,12 @@ object Status {
                 putLong("alarmTimeMillis", plan?.alarmTimeMillis ?: 0L)
                 putInt("windowMinutes", plan?.windowMinutes ?: 0)
                 putString("trace", Store.trace(app))
+                putLong("decisionAt", Store.decisionAt(app))
+                putInt("sendAttempts", Store.sendAttempts(app))
+                putLong("sendOkAt", Store.sendOkAt(app))
+                putString("lastSendError", Store.lastSendError(app))
+                putInt("nodesSeen", Store.nodesSeen(app))
+                putBoolean("sessionDryRun", Store.sessionDry(app))
             }
             Wearable.getDataClient(app).putDataItem(req.asPutDataRequest().setUrgent())
         } catch (_: Throwable) {
@@ -53,23 +59,54 @@ object Status {
         }
     }
 
-    /** Sends the wake message to all connected nodes; blocking, call off the main thread. */
-    fun sendWake(c: Context, alarmId: Int, reason: String, at: Long): Boolean {
+    /** Result of one batch of send attempts. */
+    class SendResult(val ok: Boolean, val attempts: Int, val maxNodes: Int, val error: String)
+
+    /**
+     * One batch of up to [SendRetryPolicy.ATTEMPTS_PER_BATCH] attempts, ~4 s apart. Connected nodes are
+     * re-queried on every attempt; an empty list is a failure. Succeeds when at least one node accepted
+     * the message. Blocking: call off the main thread. The payload is identical for every call.
+     */
+    fun sendWakeBatch(c: Context, alarmId: Int, reason: String, at: Long): SendResult {
         val payload = """{"alarmId":$alarmId,"reason":"$reason","at":$at}""".toByteArray(Charsets.UTF_8)
         val app = c.applicationContext
-        repeat(3) { attempt ->
+        var attempts = 0
+        var maxNodes = 0
+        var error = ""
+        for (attempt in 0 until SendRetryPolicy.ATTEMPTS_PER_BATCH) {
+            attempts++
             try {
                 val nodes = Tasks.await(Wearable.getNodeClient(app).connectedNodes)
-                if (nodes.isNotEmpty()) {
+                maxNodes = maxOf(maxNodes, nodes.size)
+                if (nodes.isEmpty()) {
+                    error = "no_connected_nodes"
+                } else {
                     val client = Wearable.getMessageClient(app)
-                    nodes.forEach { Tasks.await(client.sendMessage(it.id, Protocol.PATH_WAKE, payload)) }
-                    return true
+                    var sent = 0
+                    nodes.forEach {
+                        try {
+                            Tasks.await(client.sendMessage(it.id, Protocol.PATH_WAKE, payload))
+                            sent++
+                        } catch (e: InterruptedException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            error = e.javaClass.simpleName + ": " + (e.message ?: "")
+                        }
+                    }
+                    if (sent > 0) return SendResult(true, attempts, maxNodes, "")
                 }
-            } catch (_: Throwable) {
+            } catch (e: InterruptedException) {
+                return SendResult(false, attempts, maxNodes, "interrupted")
+            } catch (e: Throwable) {
+                error = e.javaClass.simpleName + ": " + (e.message ?: "")
             }
-            if (attempt < 2) try { Thread.sleep(4_000) } catch (_: InterruptedException) { return false }
+            if (attempt < SendRetryPolicy.ATTEMPTS_PER_BATCH - 1) {
+                try { Thread.sleep(SendRetryPolicy.ATTEMPT_GAP_MS) } catch (_: InterruptedException) {
+                    return SendResult(false, attempts, maxNodes, "interrupted")
+                }
+            }
         }
-        return false
+        return SendResult(false, attempts, maxNodes, error.take(200))
     }
 
     fun mainHandler() = Handler(Looper.getMainLooper())

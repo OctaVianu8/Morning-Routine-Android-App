@@ -44,11 +44,13 @@ Future<void> main() async {
 
   state.onAlarmsChanged = syncAlarms;
   state.onHabitsChanged = () => ReminderService.instance.syncHabits(state.habits);
+  state.onEveningInputsChanged = () => ReminderService.instance.syncEvening(state);
 
   runApp(ChangeNotifierProvider.value(value: state, child: const MorningGloryApp()));
 
   unawaited(syncAlarms());
   unawaited(ReminderService.instance.syncHabits(state.habits));
+  unawaited(ReminderService.instance.syncEvening(state));
 }
 
 class MorningGloryApp extends StatefulWidget {
@@ -88,6 +90,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     final app = context.read<AppState>();
     unawaited(AlarmScheduler.instance.sync(app.alarms, app.settings));
     unawaited(WearService.instance.syncPlan(app.alarms, dryRun: app.settings.smartWakeDryRun));
+    unawaited(ReminderService.instance.syncEvening(app));
   }
 
   Future<void> _checkRinging() async =>

@@ -18,6 +18,8 @@ class AppSettings {
     this.cityLon,
     this.cityLabel = '',
     this.smartWakeDryRun = true,
+    this.eveningReminderEnabled = true,
+    this.eveningReminderMinutes = 21 * 60,
   });
 
   /// Pushups needed to stop an alarm (1..100).
@@ -61,6 +63,12 @@ class AppSettings {
   /// at the normal time.
   final bool smartWakeDryRun;
 
+  /// Evening nudge, only on days when not every habit is ticked.
+  final bool eveningReminderEnabled;
+
+  /// Minutes after midnight for the evening nudge.
+  final int eveningReminderMinutes;
+
   bool get hasCity => cityLat != null && cityLon != null;
 
   AppSettings copyWith({
@@ -82,6 +90,8 @@ class AppSettings {
     double? cityLon,
     String? cityLabel,
     bool? smartWakeDryRun,
+    bool? eveningReminderEnabled,
+    int? eveningReminderMinutes,
     bool clearCity = false,
   }) =>
       AppSettings(
@@ -103,6 +113,8 @@ class AppSettings {
         cityLon: clearCity ? null : (cityLon ?? this.cityLon),
         cityLabel: clearCity ? '' : (cityLabel ?? this.cityLabel),
         smartWakeDryRun: smartWakeDryRun ?? this.smartWakeDryRun,
+        eveningReminderEnabled: eveningReminderEnabled ?? this.eveningReminderEnabled,
+        eveningReminderMinutes: eveningReminderMinutes ?? this.eveningReminderMinutes,
       );
 
   Map<String, dynamic> toJson() => {
@@ -124,6 +136,8 @@ class AppSettings {
         'cityLon': cityLon,
         'cityLabel': cityLabel,
         'smartWakeDryRun': smartWakeDryRun,
+        'eveningReminderEnabled': eveningReminderEnabled,
+        'eveningReminderMinutes': eveningReminderMinutes,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -145,5 +159,7 @@ class AppSettings {
         cityLon: (j['cityLon'] as num?)?.toDouble(),
         cityLabel: j['cityLabel'] as String? ?? '',
         smartWakeDryRun: j['smartWakeDryRun'] as bool? ?? true,
+        eveningReminderEnabled: j['eveningReminderEnabled'] as bool? ?? true,
+        eveningReminderMinutes: j['eveningReminderMinutes'] as int? ?? 21 * 60,
       );
 }

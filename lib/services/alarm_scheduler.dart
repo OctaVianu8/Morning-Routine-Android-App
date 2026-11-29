@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:alarm/alarm.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/alarm_config.dart';
 import '../models/app_settings.dart';
@@ -23,7 +25,41 @@ class AlarmScheduler {
   bool _inited = false;
   Future<void> _queue = Future.value();
 
+  /// The package's own storage key prefix (alarm-5.x `AlarmStorage.prefix`);
+  /// it uses the legacy `SharedPreferences.getInstance()` API, whose values
+  /// live under `flutter.__alarm_id__<id>` as a JSON string.
+  static const _alarmKeyPrefix = '__alarm_id__';
+
+  /// If the watch rang [alarm] early moments ago, make the package's Dart-side
+  /// copy agree (dateTime = the early ring time) BEFORE `Alarm.init()`; its
+  /// `_checkAlarm` would otherwise see a future time, `set()` it again and
+  /// silence the ringing alarm.
+  Future<void> alignStoredAlarmWithEarlyWake() async {
+    try {
+      final w = await WearService.instance.lastEarlyWake();
+      final at = w?.at;
+      final ringAt = w?.ringAt;
+      if (w == null || at == null || ringAt == null) return;
+      if (DateTime.now().difference(at).abs() > const Duration(minutes: 5)) {
+        return;
+      }
+      final p = await SharedPreferences.getInstance();
+      await p.reload();
+      final key = '$_alarmKeyPrefix${w.alarmId}';
+      final raw = p.getString(key);
+      if (raw == null) return;
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final stored = DateTime.tryParse(map['dateTime'] as String? ?? '');
+      if (stored == null || !stored.isAfter(ringAt)) return;
+      map['dateTime'] = ringAt.toIso8601String();
+      await p.setString(key, jsonEncode(map));
+    } catch (e) {
+      debugPrint('alignStoredAlarmWithEarlyWake failed: $e');
+    }
+  }
+
   Future<void> init() async {
+    await alignStoredAlarmWithEarlyWake();
     try {
       await Alarm.init();
       _inited = true;
@@ -89,6 +125,7 @@ class AlarmScheduler {
 
     // Cheap (one prefs read); null when there is no watch or no early wake.
     final earlyWake = await WearService.instance.lastEarlyWake();
+    final dismissal = await WearService.instance.lastDismissal();
     for (final a in wanted.values) {
       if (ringing.contains(a.id)) continue;
       try {
@@ -104,7 +141,7 @@ class AlarmScheduler {
         }
         final next = AlarmSettings(
           id: a.id,
-          dateTime: nextOccurrenceAfterEarlyWake(a, now, earlyWake),
+          dateTime: nextOccurrenceAfterEarlyWake(a, now, earlyWake, dismissal),
           assetAudioPath: resolveAlarmAudioPath(a, customExists: customExists),
           loopAudio: true,
           vibrate: settings.vibrate,
@@ -180,6 +217,9 @@ class AlarmScheduler {
   }
 
   Future<void> stop(int id) async {
+    // The wake-up was completed: only now may today's regular ring be skipped
+    // after an early wake.
+    await WearService.instance.recordDismissal(id);
     try {
       await Alarm.stop(id);
     } catch (e) {

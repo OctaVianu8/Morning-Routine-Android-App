@@ -14,6 +14,7 @@ import '../services/weather_service.dart';
 import '../services/reminder_service.dart';
 import '../services/tts_service.dart';
 import '../services/wear_service.dart';
+import '../widgets/evening_reminder_settings.dart';
 import 'ring_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -109,6 +110,7 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => TtsService.instance
               .speak('Good morning! Time to do ${st.pushupTarget} pushups.'),
         ),
+        const EveningReminderSettings(),
         const _Header('Morning briefing'),
         const _BriefingSettings(),
         const _Header('Smart watch'),
@@ -240,6 +242,22 @@ class _WatchSettingsState extends State<_WatchSettings> with WidgetsBindingObser
     unawaited(_refresh());
   }
 
+  String _lastSignal(WearStatus s) {
+    final at = s.lastWakeMsgAt;
+    if (at == null) return 'No wake signal received yet';
+    final now = DateTime.now();
+    final diff = DateTime(now.year, now.month, now.day)
+        .difference(DateTime(at.year, at.month, at.day))
+        .inDays;
+    final when = diff == 0
+        ? 'Today'
+        : diff == 1
+            ? 'Yesterday'
+            : DateFormat('EEE d MMM', 'en_US').format(at);
+    final time = TimeOfDay.fromDateTime(at).format(context);
+    return 'Last wake signal: $when $time \u2014 ${describeWakeResult(s.lastWakeResult)}';
+  }
+
   String _lastWake(WearStatus s) {
     final at = s.lastEarlyWakeAt;
     if (at == null) return '';
@@ -272,6 +290,7 @@ class _WatchSettingsState extends State<_WatchSettings> with WidgetsBindingObser
       if (d.isNotEmpty) lines.add(d);
       final w = _lastWake(s);
       if (w.isNotEmpty) lines.add(w);
+      lines.add(_lastSignal(s));
     }
     final app = context.watch<AppState>();
     return Column(children: [
