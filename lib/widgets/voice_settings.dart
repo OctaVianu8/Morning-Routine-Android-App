@@ -5,7 +5,7 @@ import '../screens/voice_picker_screen.dart';
 import '../services/app_state.dart';
 import '../services/voice_utils.dart';
 
-/// "Voice: <current>" tile that opens the voice picker.
+/// "Voice: current"  tile that opens the voice picker.
 class VoiceSettingsTile extends StatelessWidget {
   const VoiceSettingsTile({super.key});
 

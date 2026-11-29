@@ -37,7 +37,8 @@ Built with Flutter: Android today, iOS from the same codebase.
   habits, streak and next alarm. Weather comes from Open-Meteo (no API key) and
   only the city name you type (geocoding) and its coordinates (forecast) leave
   the device; no device location is used. Calendar events are read on the
-  device and never uploaded.
+  device and never uploaded. Settings → Voice lets you pick the speech engine,
+  an English voice (with preview), speed and pitch for a more natural sound.
 - **Smart wake-up (Wear OS)** – give an alarm a wake window of up to 60
   minutes; a companion watch app (from `wear/`, installed per
   `wear/README.md`) watches your movement from an hour before the alarm and,

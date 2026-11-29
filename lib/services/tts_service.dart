@@ -57,7 +57,12 @@ class TtsService {
   /// on every settings change. Never throws.
   Future<void> apply(AppSettings s) {
     _settings = s;
-    return _queue = _queue.then((_) => _applyNow()).catchError((Object e) {
+    return _queue = _queue.then((_) async {
+      // No-op when nothing TTS-relevant changed: must not re-send
+      // language/voice/rate while speech is in progress.
+      if (_appliedKey == configKey(_settings)) return;
+      await _applyNow();
+    }).catchError((Object e) {
       debugPrint('TtsService.apply failed: $e');
     });
   }
@@ -72,18 +77,27 @@ class TtsService {
     }
   }
 
+  String? _appliedKey;
+
+  /// The settings values that affect the engine; equal keys need no re-apply.
+  @visibleForTesting
+  static String configKey(AppSettings s) =>
+      '${s.ttsEngine}|${s.ttsVoiceName}|${s.ttsVoiceLocale}|${s.ttsRate}|${s.ttsPitch}';
+
   Future<void> _applyNow() async {
     final s = _settings;
+    _appliedKey = null;
     if (!_inited) await init();
     if (_android) await _applyEngine(s.ttsEngine);
     await _guard(() => _tts.setLanguage('en-US'), 'setLanguage');
     await _applyVoice(s.ttsVoiceName, s.ttsVoiceLocale);
     await _guard(() => _tts.setSpeechRate(s.ttsRate), 'setSpeechRate');
     await _guard(() => _tts.setPitch(s.ttsPitch), 'setPitch');
+    if (_inited) _appliedKey = configKey(s);
   }
 
   Future<void> _applyEngine(String? wanted) async {
-    _defaultEngine ??= await _guard(() async {
+    _defaultEngine ??= await _guard<String?>(() async {
       final d = await _tts.getDefaultEngine;
       return d is String ? d : null;
     }, 'getDefaultEngine');
