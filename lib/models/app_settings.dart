@@ -20,7 +20,15 @@ class AppSettings {
     this.smartWakeDryRun = true,
     this.eveningReminderEnabled = true,
     this.eveningReminderMinutes = 21 * 60,
+    this.ttsEngine,
+    this.ttsVoiceName,
+    this.ttsVoiceLocale,
+    this.ttsRate = defaultTtsRate,
+    this.ttsPitch = 1.0,
   });
+
+  /// Speech rate TtsService has always used.
+  static const double defaultTtsRate = 0.5;
 
   /// Pushups needed to stop an alarm (1..100).
   final int pushupTarget;
@@ -69,6 +77,18 @@ class AppSettings {
   /// Minutes after midnight for the evening nudge.
   final int eveningReminderMinutes;
 
+  /// Text-to-speech engine package (null = system default).
+  final String? ttsEngine;
+
+  /// Chosen voice (null = engine default). Kept even when the voice is
+  /// currently not installed, so it recovers once the voice data is back.
+  final String? ttsVoiceName;
+  final String? ttsVoiceLocale;
+
+  /// Speech rate (flutter_tts scale, 0.5 = normal) and pitch (1.0 = normal).
+  final double ttsRate;
+  final double ttsPitch;
+
   bool get hasCity => cityLat != null && cityLon != null;
 
   AppSettings copyWith({
@@ -92,7 +112,14 @@ class AppSettings {
     bool? smartWakeDryRun,
     bool? eveningReminderEnabled,
     int? eveningReminderMinutes,
+    String? ttsEngine,
+    String? ttsVoiceName,
+    String? ttsVoiceLocale,
+    double? ttsRate,
+    double? ttsPitch,
     bool clearCity = false,
+    bool clearTtsEngine = false,
+    bool clearTtsVoice = false,
   }) =>
       AppSettings(
         pushupTarget: pushupTarget ?? this.pushupTarget,
@@ -115,6 +142,12 @@ class AppSettings {
         smartWakeDryRun: smartWakeDryRun ?? this.smartWakeDryRun,
         eveningReminderEnabled: eveningReminderEnabled ?? this.eveningReminderEnabled,
         eveningReminderMinutes: eveningReminderMinutes ?? this.eveningReminderMinutes,
+        ttsEngine: clearTtsEngine ? null : (ttsEngine ?? this.ttsEngine),
+        ttsVoiceName: clearTtsVoice ? null : (ttsVoiceName ?? this.ttsVoiceName),
+        ttsVoiceLocale:
+            clearTtsVoice ? null : (ttsVoiceLocale ?? this.ttsVoiceLocale),
+        ttsRate: ttsRate ?? this.ttsRate,
+        ttsPitch: ttsPitch ?? this.ttsPitch,
       );
 
   Map<String, dynamic> toJson() => {
@@ -138,6 +171,11 @@ class AppSettings {
         'smartWakeDryRun': smartWakeDryRun,
         'eveningReminderEnabled': eveningReminderEnabled,
         'eveningReminderMinutes': eveningReminderMinutes,
+        'ttsEngine': ttsEngine,
+        'ttsVoiceName': ttsVoiceName,
+        'ttsVoiceLocale': ttsVoiceLocale,
+        'ttsRate': ttsRate,
+        'ttsPitch': ttsPitch,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -161,5 +199,10 @@ class AppSettings {
         smartWakeDryRun: j['smartWakeDryRun'] as bool? ?? true,
         eveningReminderEnabled: j['eveningReminderEnabled'] as bool? ?? true,
         eveningReminderMinutes: j['eveningReminderMinutes'] as int? ?? 21 * 60,
+        ttsEngine: j['ttsEngine'] as String?,
+        ttsVoiceName: j['ttsVoiceName'] as String?,
+        ttsVoiceLocale: j['ttsVoiceLocale'] as String?,
+        ttsRate: (j['ttsRate'] as num?)?.toDouble() ?? defaultTtsRate,
+        ttsPitch: (j['ttsPitch'] as num?)?.toDouble() ?? 1.0,
       );
 }

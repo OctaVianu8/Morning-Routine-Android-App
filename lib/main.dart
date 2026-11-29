@@ -30,10 +30,13 @@ Future<void> main() async {
     ReminderService.instance.init(),
   ]);
   TtsService.instance.enabled = state.settings.voiceEnabled;
+  // Engine/voice/rate/pitch; never throws, a broken engine falls back.
+  await TtsService.instance.apply(state.settings);
 
   var askedPermissions = false;
   Future<void> syncAlarms() async {
     TtsService.instance.enabled = state.settings.voiceEnabled;
+    unawaited(TtsService.instance.apply(state.settings));
     if (!askedPermissions && state.alarms.any((a) => a.enabled)) {
       askedPermissions = true;
       await AlarmScheduler.instance.requestPermissions();

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../models/app_settings.dart';
 import '../services/alarm_scheduler.dart';
+import '../widgets/voice_settings.dart';
 import '../services/app_state.dart';
 import '../services/briefing_service.dart';
 import '../services/calendar_service.dart';
@@ -104,6 +105,7 @@ class SettingsScreen extends StatelessWidget {
               ? (v) => update(st.copyWith(speakHabitsAfterAlarm: v))
               : null,
         ),
+        const VoiceSettingsTile(),
         ListTile(
           leading: const Icon(Icons.volume_up_outlined),
           title: const Text('Test voice'),

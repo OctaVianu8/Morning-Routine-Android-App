@@ -1,6 +1,7 @@
 package com.octavianu.morning_glory
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -25,6 +26,23 @@ class MainActivity : FlutterActivity() {
                 "request" -> requestCalendarRead(result)
                 else -> result.notImplemented()
             }
+        }
+
+        MethodChannel(messenger, "morning_glory/tts_settings").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "open" -> result.success(openTtsSettings())
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    // Opens the system text-to-speech settings (install voices, change engine).
+    private fun openTtsSettings(): Boolean {
+        return try {
+            startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+            true
+        } catch (e: Exception) {
+            false
         }
     }
 
