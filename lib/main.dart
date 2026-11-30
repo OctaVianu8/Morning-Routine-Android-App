@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'design/theme.dart';
 import 'screens/home_shell.dart';
 import 'screens/ring_screen.dart';
 import 'services/alarm_scheduler.dart';
@@ -119,17 +120,15 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFFFF8A3D); // sunrise orange
-    ThemeData theme(Brightness b) => ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: b),
-        );
+    // Dark only: the app is used in a dark bedroom at dawn (see DESIGN.md).
+    final theme = buildAppTheme();
     return MaterialApp(
       title: 'MorningGlory',
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
-      theme: theme(Brightness.light),
-      darkTheme: theme(Brightness.dark),
+      theme: theme,
+      darkTheme: theme,
+      themeMode: ThemeMode.dark,
       home: const HomeShell(),
     );
   }

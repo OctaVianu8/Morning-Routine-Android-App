@@ -1,4 +1,8 @@
-# MorningGlory — notes for Claude
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## MorningGlory — overview
 
 A morning-routine app whose alarm only stops after camera-counted pushups.
 Flutter app for Android (iOS project exists but has never been built), plus a
@@ -34,10 +38,25 @@ flutter test
 flutter build apk --release --target-platform android-arm64
 ```
 
-Watch app (standalone Gradle project, AGP 9.3.1, Kotlin 2.4.20, Gradle 9.5.0):
+Single test file / single test by name:
+
+```bash
+flutter test test/wear_test.dart --plain-name "keeps a freshly pulled-forward alarm"
+```
+
+Phone APK lands in `build/app/outputs/flutter-apk/app-release.apk`.
+
+Watch app (standalone Gradle project, AGP 9.3.1, Kotlin 2.4.20, Gradle 9.5.0;
+install steps in `wear/README.md`):
 
 ```bash
 cd wear && ./gradlew :app:testDebugUnitTest :app:assembleRelease
+```
+
+Single watch test class:
+
+```bash
+cd wear && ./gradlew :app:testDebugUnitTest --tests '*LightSleepDetectorTest'
 ```
 
 - Always finish with `flutter analyze` clean and all tests green (72 phone
@@ -58,9 +77,18 @@ cd wear && ./gradlew :app:testDebugUnitTest :app:assembleRelease
   tolerate `MissingPluginException` (widget tests run without plugins).
 - **State:** `AppState` (`lib/services/app_state.dart`) is the single
   `ChangeNotifier` (via `provider`), persisted in shared_preferences. Its
-  mutators fire `onAlarmsChanged` / `onHabitsChanged`, wired in `main.dart` to
-  re-schedule alarms, sync the watch plan, apply TTS settings and re-plan
-  reminders. Screens never schedule directly.
+  mutators fire `onAlarmsChanged` / `onHabitsChanged` /
+  `onEveningInputsChanged`, wired in `main.dart` to re-schedule alarms, sync
+  the watch plan, apply TTS settings and re-plan reminders. Screens never
+  schedule directly.
+- **Ring routing:** `main.dart` listens to `AlarmScheduler.ringingIds` (and
+  checks on launch, since a full-screen intent may start the app) and pushes
+  `RingScreen` → pushups or, after the delay, `MathChallengeScreen`.
+- **Platform channels** (Dart ↔ `android/app/src/main/kotlin/`):
+  `morning_glory/wear` (`WearBridge`), `morning_glory/calendar` and
+  `morning_glory/tts_settings` (both in `MainActivity`).
+  `WearListenerService` receives the watch's wake message natively, even when
+  the Flutter app isn't running.
 - **Pure logic is unit-tested**: pushup counter, briefing text
   (`composeBriefing`), evening reminder planner, watch plan selection,
   light-sleep detector. Keep new decision logic pure and testable.
