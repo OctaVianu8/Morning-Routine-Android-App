@@ -44,7 +44,7 @@ void main() {
     expect([a2.id, a2.hour, a2.minute, a2.weekdays, a2.label, a2.pushupsOverride, a2.sound],
         [7, 6, 5, {1, 3}, 'Gym', 30, 'siren']);
 
-    const h = Habit(id: 'x', title: 'T', emoji: '🙂', reminderMinutes: 450);
+    const h = Habit(id: 'x', title: 'T', icon: 'water', reminderMinutes: 450);
     expect(Habit.fromJson(h.toJson()).reminderMinutes, 450);
     expect(h.copyWith(clearReminder: true).reminderMinutes, isNull);
 

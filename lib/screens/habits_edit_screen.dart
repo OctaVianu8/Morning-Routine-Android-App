@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../design/habit_icons.dart';
 import '../design/components.dart';
 import '../models/habit.dart';
 import '../services/app_state.dart';
@@ -37,7 +38,7 @@ class HabitsEditScreen extends StatelessWidget {
                   : const Border(bottom: BorderSide(color: Palette.hairline)),
             ),
             child: ListTile(
-              leading: Text(h.emoji, style: const TextStyle(fontSize: 24)),
+              leading: HabitGlyph(h),
               title: Text(h.title),
               subtitle: h.reminderMinutes == null
                   ? null
@@ -112,8 +113,7 @@ class _HabitSheet extends StatefulWidget {
 class _HabitSheetState extends State<_HabitSheet> {
   late final TextEditingController _title =
       TextEditingController(text: widget.habit?.title ?? '');
-  late final TextEditingController _emoji =
-      TextEditingController(text: widget.habit?.emoji ?? '✅');
+  late String _icon = widget.habit?.icon ?? 'check';
   int? _minutes;
 
   @override
@@ -125,7 +125,6 @@ class _HabitSheetState extends State<_HabitSheet> {
   @override
   void dispose() {
     _title.dispose();
-    _emoji.dispose();
     super.dispose();
   }
 
@@ -139,10 +138,9 @@ class _HabitSheetState extends State<_HabitSheet> {
   void _save() {
     final title = _title.text.trim();
     if (title.isEmpty) return;
-    final emoji = _emoji.text.trim().isEmpty ? '✅' : _emoji.text.trim();
     final base = widget.habit ??
         Habit(id: 'custom_${DateTime.now().millisecondsSinceEpoch}', title: title);
-    var h = base.copyWith(title: title, emoji: emoji);
+    var h = base.copyWith(title: title, icon: _icon);
     h = _minutes == null
         ? h.copyWith(clearReminder: true)
         : h.copyWith(reminderMinutes: _minutes);
@@ -166,14 +164,8 @@ class _HabitSheetState extends State<_HabitSheet> {
             const SizedBox(height: Space.s16),
             Row(
               children: [
-                SizedBox(
-                  width: Space.s64 + Space.s16,
-                  child: TextField(
-                    controller: _emoji,
-                    textAlign: TextAlign.center,
-                    decoration: const InputDecoration(labelText: 'Emoji'),
-                  ),
-                ),
+                // TODO(icon picker): replaced by the habit icon picker.
+                HabitGlyph(Habit(id: '', title: '', icon: _icon), size: 28),
                 const SizedBox(width: Space.s12),
                 Expanded(
                   child: TextField(

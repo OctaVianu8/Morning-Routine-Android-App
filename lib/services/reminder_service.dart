@@ -126,7 +126,7 @@ class ReminderService {
           }
           await _plugin.zonedSchedule(
             id: _idFor(h.id),
-            title: '${h.emoji} ${h.title}',
+            title: h.title,
             body: 'Time for your morning habit',
             scheduledDate: when,
             notificationDetails: details,

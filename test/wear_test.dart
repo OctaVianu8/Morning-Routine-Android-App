@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morning_glory/models/alarm_config.dart';
 import 'package:morning_glory/models/app_settings.dart';
-import 'package:morning_glory/screens/settings_screen.dart';
+import 'package:morning_glory/screens/settings/smart_watch_screen.dart';
 import 'package:morning_glory/services/briefing_service.dart';
 import 'package:morning_glory/services/wear_service.dart';
 

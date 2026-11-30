@@ -8,8 +8,46 @@ import 'theme.dart';
 import 'tokens.dart';
 
 export 'motion.dart';
+export 'rows.dart';
 export 'theme.dart' show plateShape;
 export 'tokens.dart';
+
+/// A screen with a large title that collapses into a small top bar on
+/// scroll and turns tonal once content is underneath (review: the fixed
+/// header wasted ~10% of the screen and clipped content).
+///
+/// Every tab and settings sub-screen uses this instead of `AppBar` +
+/// `ListView`. Put content in [slivers] (e.g. `SliverList.list`,
+/// `SliverToBoxAdapter`); [bottomPadding] leaves room for a FAB.
+class CollapsingPage extends StatelessWidget {
+  const CollapsingPage({
+    super.key,
+    required this.title,
+    required this.slivers,
+    this.actions,
+    this.bottomPadding = Space.s32,
+  });
+
+  final String title;
+  final List<Widget> slivers;
+  final List<Widget>? actions;
+  final double bottomPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      slivers: [
+        SliverAppBar.large(
+          title: Text(title),
+          actions: actions,
+          expandedHeight: 112,
+        ),
+        ...slivers,
+        SliverPadding(padding: EdgeInsets.only(bottom: bottomPadding)),
+      ],
+    );
+  }
+}
 
 /// The signature surface: flat, hairline edge, one chamfered corner.
 /// Use instead of `Card` for grouped content. Never nest plates.

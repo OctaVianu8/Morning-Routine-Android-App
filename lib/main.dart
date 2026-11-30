@@ -9,6 +9,7 @@ import 'screens/home_shell.dart';
 import 'screens/ring_screen.dart';
 import 'services/alarm_scheduler.dart';
 import 'services/app_state.dart';
+import 'services/permission_status.dart';
 import 'services/reminder_service.dart';
 import 'services/sound_service.dart';
 import 'services/tts_service.dart';
@@ -55,6 +56,7 @@ Future<void> main() async {
   unawaited(syncAlarms());
   unawaited(ReminderService.instance.syncHabits(state.habits));
   unawaited(ReminderService.instance.syncEvening(state));
+  unawaited(PermissionStatusService.instance.refresh());
 }
 
 class MorningGloryApp extends StatefulWidget {
@@ -95,6 +97,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     unawaited(AlarmScheduler.instance.sync(app.alarms, app.settings));
     unawaited(WearService.instance.syncPlan(app.alarms, dryRun: app.settings.smartWakeDryRun));
     unawaited(ReminderService.instance.syncEvening(app));
+    unawaited(PermissionStatusService.instance.refresh());
   }
 
   Future<void> _checkRinging() async =>

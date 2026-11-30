@@ -60,9 +60,21 @@ ThemeData buildAppTheme() {
   );
 
   final base = ThemeData(useMaterial3: true, colorScheme: scheme);
-  final text = base.textTheme.apply(
+  // Material's default tracking (0.25-0.5) slows reading of helper text.
+  TextStyle? tight(TextStyle? t) => t?.copyWith(letterSpacing: 0);
+  final raw = base.textTheme.apply(
     bodyColor: Palette.text,
     displayColor: Palette.text,
+  );
+  final text = raw.copyWith(
+    bodyLarge: tight(raw.bodyLarge),
+    bodyMedium: tight(raw.bodyMedium),
+    bodySmall: tight(raw.bodySmall),
+    labelLarge: tight(raw.labelLarge),
+    labelMedium: tight(raw.labelMedium),
+    labelSmall: tight(raw.labelSmall),
+    titleMedium: tight(raw.titleMedium),
+    titleSmall: tight(raw.titleSmall),
   );
 
   TextStyle display(TextStyle? s, double size, FontWeight w) =>
@@ -104,13 +116,16 @@ ThemeData buildAppTheme() {
       TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
     }),
     appBarTheme: AppBarTheme(
-      backgroundColor: Palette.page,
+      // Tonal step once content scrolls underneath (review: no orphaned
+      // controls hiding under a flat header).
+      backgroundColor: WidgetStateColor.resolveWith((s) =>
+          s.contains(WidgetState.scrolledUnder) ? Palette.card : Palette.page),
       surfaceTintColor: const Color(0x00000000),
       foregroundColor: Palette.text,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TypeScale.title,
+      titleTextStyle: TypeScale.section.copyWith(fontSize: 24),
       systemOverlayStyle: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: const Color(0x00000000),
         systemNavigationBarColor: Palette.deepest,
@@ -121,7 +136,7 @@ ThemeData buildAppTheme() {
       surfaceTintColor: const Color(0x00000000),
       elevation: 0,
       height: 68,
-      indicatorColor: Palette.accentWash,
+      indicatorColor: Palette.raised,
       indicatorShape: _controlShape,
       labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
             fontFamily: TypeScale.display,
@@ -134,7 +149,7 @@ ThemeData buildAppTheme() {
       iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
             size: 24,
             color: s.contains(WidgetState.selected)
-                ? Palette.accent
+                ? Palette.text
                 : Palette.textMuted,
           )),
     ),
@@ -188,8 +203,8 @@ ThemeData buildAppTheme() {
     ),
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
-        foregroundColor: const WidgetStatePropertyAll(Palette.accent),
-        overlayColor: const WidgetStatePropertyAll(Color(0x14FF6B1F)),
+        foregroundColor: const WidgetStatePropertyAll(Palette.text),
+        overlayColor: const WidgetStatePropertyAll(Color(0x14FFFFFF)),
         textStyle: WidgetStatePropertyAll(
             TypeScale.button.copyWith(fontSize: 18)),
         shape: const WidgetStatePropertyAll(_controlShape),
@@ -217,11 +232,11 @@ ThemeData buildAppTheme() {
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith((s) =>
             s.contains(WidgetState.selected)
-                ? Palette.accent
+                ? Palette.on
                 : const Color(0x00000000)),
         foregroundColor: WidgetStateProperty.resolveWith((s) =>
             s.contains(WidgetState.selected)
-                ? Palette.onAccent
+                ? Palette.onOn
                 : Palette.textSecondary),
         side: const WidgetStatePropertyAll(
             BorderSide(color: Palette.hairline, width: 1.5)),
@@ -232,33 +247,47 @@ ThemeData buildAppTheme() {
       selectedIcon: const SizedBox.shrink(),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? Palette.onAccent : Palette.textMuted),
-      trackColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? Palette.accent : Palette.raised),
-      trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? Palette.accent : Palette.hairline),
+      // On = off-white track + dark thumb; off = outlined dark track (3:1
+      // non-text contrast); disabled = both at 38% so it never looks on.
+      thumbColor: WidgetStateProperty.resolveWith((s) {
+        final on = s.contains(WidgetState.selected);
+        final c = on ? Palette.onOn : Palette.textMuted;
+        return s.contains(WidgetState.disabled) ? c.withValues(alpha: 0.38) : c;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((s) {
+        final on = s.contains(WidgetState.selected);
+        final c = on ? Palette.on : Palette.deepest;
+        return s.contains(WidgetState.disabled) ? c.withValues(alpha: 0.38) : c;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) {
+        final on = s.contains(WidgetState.selected);
+        final c = on ? Palette.on : Palette.textMuted;
+        return s.contains(WidgetState.disabled) ? c.withValues(alpha: 0.38) : c;
+      }),
+      trackOutlineWidth: const WidgetStatePropertyAll(1.5),
     ),
     checkboxTheme: CheckboxThemeData(
       shape: _controlShape,
       side: const BorderSide(color: Palette.textMuted, width: 2),
       fillColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? Palette.accent : null),
-      checkColor: const WidgetStatePropertyAll(Palette.onAccent),
+          s.contains(WidgetState.selected) ? Palette.on : null),
+      checkColor: const WidgetStatePropertyAll(Palette.onOn),
     ),
     radioTheme: RadioThemeData(
       fillColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? Palette.accent : Palette.textMuted),
+          s.contains(WidgetState.selected) ? Palette.on : Palette.textMuted),
     ),
     sliderTheme: const SliderThemeData(
-      activeTrackColor: Palette.accent,
+      activeTrackColor: Palette.on,
       inactiveTrackColor: Palette.raised,
-      thumbColor: Palette.accent,
-      overlayColor: Color(0x1FFF6B1F),
+      thumbColor: Palette.on,
+      overlayColor: Color(0x1FFFFFFF),
+      activeTickMarkColor: Palette.onOn,
+      inactiveTickMarkColor: Palette.textMuted,
       trackHeight: 4,
-      valueIndicatorColor: Palette.accent,
+      valueIndicatorColor: Palette.on,
       valueIndicatorTextStyle: TextStyle(
-          color: Palette.onAccent,
+          color: Palette.onOn,
           fontFamily: TypeScale.display,
           fontWeight: FontWeight.w700,
           fontSize: 16),
@@ -269,8 +298,8 @@ ThemeData buildAppTheme() {
       subtitleTextStyle: text.bodyMedium?.copyWith(color: Palette.textSecondary),
       contentPadding: const EdgeInsets.symmetric(horizontal: Space.gutter),
       minVerticalPadding: Space.s12,
-      selectedColor: Palette.accent,
-      selectedTileColor: Palette.accentWash,
+      selectedColor: Palette.text,
+      selectedTileColor: Palette.raised,
     ),
     dividerTheme: const DividerThemeData(
         color: Palette.hairline, thickness: 1, space: 1),
@@ -294,7 +323,7 @@ ThemeData buildAppTheme() {
     ),
     chipTheme: const ChipThemeData(
       backgroundColor: Palette.card,
-      selectedColor: Palette.accent,
+      selectedColor: Palette.on,
       side: BorderSide(color: Palette.hairline),
       shape: _controlShape,
       labelStyle: TextStyle(
@@ -306,8 +335,8 @@ ThemeData buildAppTheme() {
           fontFamily: TypeScale.display,
           fontWeight: FontWeight.w700,
           fontSize: 16,
-          color: Palette.onAccent),
-      checkmarkColor: Palette.onAccent,
+          color: Palette.onOn),
+      checkmarkColor: Palette.onOn,
       showCheckmark: false,
     ),
     dialogTheme: DialogThemeData(
@@ -337,7 +366,7 @@ ThemeData buildAppTheme() {
       elevation: 0,
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: Palette.accent,
+      color: Palette.on,
       linearTrackColor: Palette.raised,
       circularTrackColor: Color(0x00000000),
     ),

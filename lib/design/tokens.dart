@@ -20,8 +20,10 @@ abstract final class Palette {
 
   // Text roles.
   static const text = Color(0xFFF2EDE6);
-  static const textSecondary = Color(0xFFABA49A);
-  static const textMuted = Color(0xFF8A847A);
+  static const textSecondary = Color(0xFFB8B1A7);
+
+  /// Meta text and disabled labels; ≥ 5:1 on [card] (review: ≥ #A0A0A0).
+  static const textMuted = Color(0xFFA39C92);
 
   /// Sunrise orange. Near-black text on it reaches 6.5:1; as text on [page]
   /// it reaches 6.5:1 too.
@@ -32,7 +34,14 @@ abstract final class Palette {
   static const accentWash = Color(0x26FF6B1F);
 
   static const positive = Color(0xFF4CC38A);
+
+  /// Errors and destructive actions (never the accent).
   static const negative = Color(0xFFE5484D);
+
+  /// Off-white used for "on" states (toggles, ticks, selected segments) so
+  /// orange is left for the primary action and the next/active item only.
+  static const on = Color(0xFFF2EDE6);
+  static const onOn = Color(0xFF141312);
 }
 
 /// 4-pt spacing scale.
@@ -106,6 +115,14 @@ abstract final class TypeScale {
     fontSize: 22,
     height: 1.15,
     color: Palette.text,
+  );
+
+  /// Right-aligned values in rows (times, percentages, counts).
+  static const value = TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w500,
+    color: Palette.textSecondary,
+    fontFeatures: tabular,
   );
 
   /// Labels on primary buttons.

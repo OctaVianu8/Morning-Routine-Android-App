@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../design/habit_icons.dart';
 import '../design/components.dart';
 import '../models/alarm_config.dart';
 import '../models/habit.dart';
@@ -240,10 +241,7 @@ class _HabitTile extends StatelessWidget {
       onTap: () => onChanged(!done),
       child: Row(
         children: [
-          Opacity(
-            opacity: done ? 0.5 : 1,
-            child: Text(habit.emoji, style: const TextStyle(fontSize: 26)),
-          ),
+          HabitGlyph(habit, dim: done),
           const SizedBox(width: Space.s12),
           Expanded(
             child: Column(
