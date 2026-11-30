@@ -1,0 +1,164 @@
+# MorningGlory — notes for Claude
+
+A morning-routine app whose alarm only stops after camera-counted pushups.
+Flutter app for Android (iOS project exists but has never been built), plus a
+native Wear OS companion app in `wear/` for smart wake-up. `README.md` lists
+the features for humans; this file is the working knowledge for a new session.
+
+## Working with the owner
+
+- The owner is a CS student (OOP, data structures, algorithms, OS, numerical
+  methods); explain at that level, in English.
+- Ask before deciding product behaviour (wording, tone, what a feature does,
+  defaults). Earlier choices are recorded below — don't re-ask those.
+- The owner likes work to be split among cheaper sub-agents (Sonnet) with strict
+  file ownership, while the main session reviews, builds and integrates.
+- Deliver a built APK after each feature round, and say whether the watch APK
+  changed too (the watch only needs reinstalling when `wear/` changed).
+- Merge to `main` only when the owner says so.
+
+## Toolchain and commands
+
+Flutter 3.50 / Dart 3.14, Android SDK platform 37 (compileSdk 37 is required by
+flutter_local_notifications), JDK 17+.
+
+```bash
+flutter analyze
+```
+
+```bash
+flutter test
+```
+
+```bash
+flutter build apk --release --target-platform android-arm64
+```
+
+Watch app (standalone Gradle project, AGP 9.3.1, Kotlin 2.4.20, Gradle 9.5.0):
+
+```bash
+cd wear && ./gradlew :app:testDebugUnitTest :app:assembleRelease
+```
+
+- Always finish with `flutter analyze` clean and all tests green (72 phone
+  tests, 23 watch tests at the time of writing).
+- Maven Central sometimes answers HTTP 429 during Gradle builds: wait and retry,
+  it is not a code error.
+- Don't run two Gradle builds of the same project at once.
+
+## Code conventions and gotchas
+
+- **Material import:** `package:flutter/material.dart` is deprecated in this
+  Flutter version. Import Material widgets from
+  `package:material_ui/material_ui.dart`. `widgets.dart`, `services.dart` and
+  `foundation.dart` are fine.
+- **Plugin APIs move fast**: check the installed source in
+  `~/.pub-cache/hosted/pub.dev/<pkg>-<version>/` before using an API.
+- **Services never throw into the UI**: try/catch + `debugPrint`, and must
+  tolerate `MissingPluginException` (widget tests run without plugins).
+- **State:** `AppState` (`lib/services/app_state.dart`) is the single
+  `ChangeNotifier` (via `provider`), persisted in shared_preferences. Its
+  mutators fire `onAlarmsChanged` / `onHabitsChanged`, wired in `main.dart` to
+  re-schedule alarms, sync the watch plan, apply TTS settings and re-plan
+  reminders. Screens never schedule directly.
+- **Pure logic is unit-tested**: pushup counter, briefing text
+  (`composeBriefing`), evening reminder planner, watch plan selection,
+  light-sleep detector. Keep new decision logic pure and testable.
+- **Signing:** both apps are signed with the committed development key
+  `android/keystore/dev.keystore` (password `android`, alias
+  `androiddebugkey`). The Wear data layer only links apps with the same package
+  name (`com.octavianu.morning_glory`) AND signature, and a stable key lets new
+  builds install over old ones without losing data. Don't change it.
+- **Release builds** have code shrinking off on purpose (the alarm and ML Kit
+  plugins use reflection).
+
+### Alarm plugin (`alarm` 5.15.0) — read before touching alarms
+
+- The plugin keeps TWO copies of each alarm: a native one (DataStore, used to
+  ring) and a Dart one (legacy shared_preferences, key
+  `flutter.__alarm_id__<id>`, ISO local `dateTime`). On `Alarm.init()` it
+  reconciles from the Dart copy and calls `set()` for any future alarm, which
+  STOPS a ringing alarm with the same id.
+- Smart wake-up therefore rewrites the Dart copy before `Alarm.init()`
+  (`AlarmScheduler.init`) and natively in `WearListenerService.updateDartCopy`.
+  This was the bug that made early wake-ups stop after a second.
+- `AlarmScheduler._sync` must never re-set a ringing alarm or an alarm the watch
+  just pulled forward (`keepPulledForwardAlarm`). Today's regular ring is
+  skipped only after the early alarm was actually dismissed
+  (`nextOccurrenceAfterEarlyWake` + recorded dismissal). An alarm must never end
+  up silent.
+- Notification dismissal must not stop the alarm
+  (`androidStopAlarmOnDismiss: false`).
+
+### Other gotchas found the hard way
+
+- **Calendar:** `device_calendar_plus` refuses its own permission calls unless
+  WRITE_CALENDAR is declared. The app only reads, so `MainActivity` requests
+  READ_CALENDAR itself over the `morning_glory/calendar` channel.
+- **Notification ids:** habit reminders use ids ≥ 100000, evening reminders
+  50000–50006. Don't `cancelAll()`.
+- **TTS:** `TtsService.apply` skips when settings are unchanged, so speech in
+  progress (the briefing) isn't interrupted by unrelated syncs.
+
+## Phone ↔ watch protocol (Wearable Data Layer)
+
+Paths are in `wear/.../Protocol.kt` and `WearBridge.kt`; keep both sides in sync.
+
+- `/morningglory/plan` (DataItem, phone → watch): `alarmId`,
+  `alarmTimeMillis`, `windowMinutes` (0 = cancel), `updatedAt`, `dryRun`.
+- `/morningglory/ping` → `/morningglory/pong` (messages); the pong payload is
+  JSON `{"versionCode","versionName"}`.
+- `/morningglory/wake` (message, watch → phone): JSON `{alarmId, reason, at}`;
+  `reason` is `movement` or `movement+hr`.
+- `/morningglory/status` (DataItem, watch → phone):
+  - state and session: `state`, `alarmId`, `alarmTimeMillis`,
+    `windowMinutes`, `dryRun`, `trace`, `epochs`;
+  - outcome: `wokeAt`, `reason`, `decisionAt`;
+  - wake-signal delivery: `sendAttempts`, `sendOkAt`, `lastSendError`,
+    `nodesSeen`, `sessionDryRun`;
+  - device: `battery`, `hrAvailable`, `watchVersionCode`, `watchVersionName`.
+
+**On every watch release:** bump `versionCode`/`versionName` in
+`wear/app/build.gradle.kts` AND `kLatestWatchVersionCode` /
+`kLatestWatchVersionName` in `lib/services/wear_service.dart`. Otherwise the
+phone's "watch app outdated" notice is wrong. Current: 4 / 1.3.0.
+
+Light-sleep rule (watch, `LightSleepDetector.kt`): 30-s epochs, movement in at
+least 2 of the last 4 epochs inside the window. Heart rate only labels the
+decision, because REM has raised heart rate and a still body. Dry run (default on)
+records without waking. Settings → Smart watch shows recent nights and the last
+wake signal's outcome.
+
+## Decisions already made by the owner
+
+- **Escape hatch:** math problems unlock after 60 s of ringing (configurable).
+- **Language:** English only.
+- **Briefing:** spoken after the alarm and from a Play button; energetic "drill
+  coach" tone; full length (~40 s). Covers weather (Open-Meteo, city typed in
+  Settings), calendar and habits + streak. No alarm/sleep facts.
+- **Evening reminder:** 21:00 by default (configurable), only on days not
+  everything is ticked; tapping opens the checklist (no "all done" button).
+- **Fix yesterday:** only yesterday can be edited, and only until the end of
+  today.
+- **Smart wake window:** configurable per alarm (0–60 min). The watch monitors
+  from 1 h before the alarm.
+
+## Open ideas (not started)
+
+- **Smarter sleep detection:** collect labelled nights by reading Samsung
+  Health's sleep stages from Health Connect next to the watch's per-epoch
+  features. Then train a small model (logistic regression / trees, pure Kotlin
+  on the watch), starting from the public Walch et al. 2019 PhysioNet dataset.
+  Heart-rate variability would help most but needs Samsung's Health Sensor
+  SDK; check whether it is usable for a sideloaded personal app.
+- **More natural voice:** option 1 (voice picker) is done. Next options are an
+  on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
+  cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
+  local).
+- **App-blocking of social media:** was suggested and deliberately not built.
+- **Versioning:** the phone app version (`pubspec.yaml`) is still 1.0.0+1;
+  consider bumping it per release.
+- **Unverified on real devices so far:** most features were written and
+  tested without a phone or watch. The early-ring fix, evening reminder tap
+  routing, voice picker, custom sounds and calendar permission still need a
+  real-device check.
