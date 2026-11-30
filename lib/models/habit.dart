@@ -6,6 +6,7 @@ class Habit {
     this.icon = 'check',
     this.enabled = true,
     this.reminderMinutes,
+    this.isPublic = false,
   });
 
   final String id;
@@ -16,6 +17,10 @@ class Habit {
 
   /// Daily reminder time as minutes after midnight; null = no reminder.
   final int? reminderMinutes;
+
+  /// Shown to friends (title, icon, done today). Private by default; private
+  /// habits never leave the phone.
+  final bool isPublic;
 
   /// The habit that is auto-completed when an alarm is dismissed with pushups.
   static const String pushupsId = 'pushups';
@@ -36,6 +41,7 @@ class Habit {
     bool? enabled,
     int? reminderMinutes,
     bool clearReminder = false,
+    bool? isPublic,
   }) =>
       Habit(
         id: id,
@@ -44,6 +50,7 @@ class Habit {
         enabled: enabled ?? this.enabled,
         reminderMinutes:
             clearReminder ? null : (reminderMinutes ?? this.reminderMinutes),
+        isPublic: isPublic ?? this.isPublic,
       );
 
   Map<String, dynamic> toJson() => {
@@ -52,6 +59,7 @@ class Habit {
         'icon': icon,
         'enabled': enabled,
         'reminderMinutes': reminderMinutes,
+        'public': isPublic,
       };
 
   factory Habit.fromJson(Map<String, dynamic> j) => Habit(
@@ -61,6 +69,7 @@ class Habit {
         icon: j['icon'] as String? ?? habitIconKeyForEmoji(j['emoji'] as String?),
         enabled: j['enabled'] as bool? ?? true,
         reminderMinutes: j['reminderMinutes'] as int?,
+        isPublic: j['public'] as bool? ?? false,
       );
 }
 

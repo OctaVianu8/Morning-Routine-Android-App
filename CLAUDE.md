@@ -171,6 +171,16 @@ wake signal's outcome.
 - **Smart wake window:** configurable per alarm (0–60 min). The watch monitors
   from 1 h before the alarm.
 
+- **Friends & streaks (planned 2026-11-30, not built yet):** optional sign-in
+  (the app must keep working fully offline without an account); backend
+  Firebase only (Auth with Google Sign-In, Firestore, Cloud Functions, Cloud
+  Messaging), chosen for one vendor and room for future features; must also
+  work on iOS, but no push on iPhone for now. Friends see streak, "done today" and only the
+  habits the user marked public (per-habit public/private). Friends can send a
+  nudge push, at most once every 4 hours per sender→friend pair, enforced on
+  the server regardless of taps. The owner creates the Supabase/Firebase
+  projects.
+
 ## Open ideas (not started)
 
 - **Smarter sleep detection:** collect labelled nights by reading Samsung
