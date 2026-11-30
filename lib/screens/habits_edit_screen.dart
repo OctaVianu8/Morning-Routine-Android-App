@@ -41,7 +41,13 @@ class HabitsEditScreen extends StatelessWidget {
             ),
             child: ListTile(
               leading: HabitGlyph(h),
-              title: Text(h.title),
+              title: h.isPublic
+                  ? Row(children: [
+                      Flexible(child: Text(h.title)),
+                      const SizedBox(width: Space.s8),
+                      const Tag('Public'),
+                    ])
+                  : Text(h.title),
               subtitle: h.reminderMinutes == null
                   ? null
                   : Text(
@@ -119,6 +125,7 @@ class _HabitSheetState extends State<_HabitSheet> {
       TextEditingController(text: widget.habit?.title ?? '');
   late String _icon = widget.habit?.icon ?? 'check';
   int? _minutes;
+  late bool _public = widget.habit?.isPublic ?? false;
 
   @override
   void initState() {
@@ -144,7 +151,7 @@ class _HabitSheetState extends State<_HabitSheet> {
     if (title.isEmpty) return;
     final base = widget.habit ??
         Habit(id: 'custom_${DateTime.now().millisecondsSinceEpoch}', title: title);
-    var h = base.copyWith(title: title, icon: _icon);
+    var h = base.copyWith(title: title, icon: _icon, isPublic: _public);
     h = _minutes == null
         ? h.copyWith(clearReminder: true)
         : h.copyWith(reminderMinutes: _minutes);
@@ -216,6 +223,13 @@ class _HabitSheetState extends State<_HabitSheet> {
                     child: const Text('No reminder'),
                   ),
               ],
+            ),
+            SwitchRow(
+              title: 'Public',
+              subtitle: "Friends can see this habit and whether it's done",
+              value: _public,
+              onChanged: (v) => setState(() => _public = v),
+              indent: 0,
             ),
             const SizedBox(height: Space.s16),
             Row(

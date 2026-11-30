@@ -49,6 +49,8 @@ This file is the contract between the Firestore rules / Cloud Functions
   notification (title "<name> nudged you", body "Your routine is waiting.")
   to every token in `tokens/{to}`, data `{type: 'nudge', from}`; removes
   tokens FCM reports as invalid. `noDevices` still starts the cooldown.
+  Android notification channel: `friend_nudges` (the app creates it at start).
+  `retryAt` is epoch milliseconds.
 - `deleteAccount()` → `{ok: true}`. Deletes `users`, `codes`, `status`,
   `tokens` of the caller, every friendship containing the caller, every nudge
   from/to the caller, then the Auth user.

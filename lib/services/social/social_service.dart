@@ -1,6 +1,16 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../app_state.dart';
+import '../reminder_service.dart';
+import 'social_logic.dart';
 import 'social_models.dart';
 
 export 'social_models.dart';
@@ -11,52 +21,622 @@ export 'social_models.dart';
 /// CONTRACT FOR THE UI: these public signatures are fixed. Every method
 /// tolerates a missing Firebase (widget tests, no network, signed out):
 /// it never throws, returns an empty/neutral value, and [available] is false.
-///
-/// (Skeleton: the bodies below are placeholders to be implemented.)
 class SocialService {
   SocialService._();
   static final SocialService instance = SocialService._();
 
+  bool _available = false;
+
   /// False when Firebase could not be initialised (tests, no Play services).
-  bool get available => false;
+  bool get available => _available;
 
   /// The signed-in user, or null when signed out.
   final ValueNotifier<SocialProfile?> profile = ValueNotifier(null);
 
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  FirebaseFunctions get _fn => FirebaseFunctions.instanceFor(region: 'europe-west1');
+
+  String? get _uid => profile.value?.uid;
+
+  bool _inited = false;
+  bool _googleReady = false;
+  // ignore: unused_field
+  StreamSubscription<User?>? _authSub;
+  StreamSubscription<String>? _tokenSub;
+  StreamSubscription<RemoteMessage>? _msgSub;
+  String? _fcmToken;
+
+  AppState? _app;
+  Timer? _debounce;
+  Map<String, dynamic>? _lastPushed;
+
   /// Initialise Firebase, listen to auth state, register the FCM token and
   /// foreground nudge notifications. Called once from main(); never throws.
-  Future<void> init() async {}
+  Future<void> init() async {
+    if (_inited) return;
+    _inited = true;
+    try {
+      // No options: on Android the google-services plugin supplies them.
+      await Firebase.initializeApp();
+      _available = true;
+    } catch (e) {
+      debugPrint('SocialService.init: Firebase unavailable ($e)');
+      return;
+    }
+    try {
+      _authSub = _auth.authStateChanges().listen(_onAuth,
+          onError: (Object e) => debugPrint('SocialService auth stream: $e'));
+    } catch (e) {
+      debugPrint('SocialService.init auth listener failed: $e');
+    }
+  }
 
-  Future<SignInResult> signInWithGoogle() async => SignInResult.unavailable;
+  // ---- auth ----
 
-  Future<void> signOut() async {}
+  Future<void> _onAuth(User? user) async {
+    try {
+      if (user == null) {
+        profile.value = null;
+        _lastPushed = null;
+        return;
+      }
+      final p = await _loadOrCreateProfile(user);
+      profile.value = p;
+      _lastPushed = null;
+      unawaited(_setupMessaging());
+      _pushStatus();
+    } catch (e) {
+      debugPrint('SocialService._onAuth failed: $e');
+    }
+  }
+
+  Future<SocialProfile> _loadOrCreateProfile(User user) async {
+    final ref = _db.collection('users').doc(user.uid);
+    final snap = await ref.get();
+    final data = snap.data();
+    if (data != null && data['friendCode'] is String) {
+      return SocialProfile(
+        uid: user.uid,
+        displayName: (data['displayName'] as String?) ?? trimName(user.displayName ?? ''),
+        friendCode: data['friendCode'] as String,
+        email: user.email,
+      );
+    }
+    final name = trimName(user.displayName ?? '');
+    // Codes are create-only; a transaction guarantees we never take a used one.
+    for (var attempt = 0; attempt < 10; attempt++) {
+      final code = generateFriendCode();
+      final codeRef = _db.collection('codes').doc(code);
+      try {
+        final ok = await _db.runTransaction<bool>((tx) async {
+          if ((await tx.get(codeRef)).exists) return false;
+          tx.set(codeRef, {'uid': user.uid});
+          tx.set(ref, {
+            'displayName': name,
+            'friendCode': code,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          return true;
+        });
+        if (ok) {
+          return SocialProfile(
+              uid: user.uid, displayName: name, friendCode: code, email: user.email);
+        }
+      } catch (e) {
+        debugPrint('SocialService: code attempt $attempt failed: $e');
+        if (attempt == 9) rethrow;
+      }
+    }
+    throw StateError('could not allocate a friend code');
+  }
+
+  Future<SignInResult> signInWithGoogle() async {
+    if (!_available) return SignInResult.unavailable;
+    try {
+      final gs = GoogleSignIn.instance;
+      if (!_googleReady) {
+        // On Android the plugin reads the server client id from the
+        // `default_web_client_id` resource generated by google-services.
+        await gs.initialize();
+        _googleReady = true;
+      }
+      final account = await gs.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null) return SignInResult.error;
+      await _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+      return SignInResult.signedIn;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          e.code == GoogleSignInExceptionCode.interrupted) {
+        return SignInResult.cancelled;
+      }
+      debugPrint('SocialService.signIn google failed: $e');
+      return SignInResult.error;
+    } catch (e) {
+      debugPrint('SocialService.signIn failed: $e');
+      return SignInResult.error;
+    }
+  }
+
+  Future<void> signOut() async {
+    if (!_available) return;
+    try {
+      await _removeToken();
+    } catch (e) {
+      debugPrint('SocialService.signOut token removal failed: $e');
+    }
+    try {
+      _debounce?.cancel();
+      await _auth.signOut();
+    } catch (e) {
+      debugPrint('SocialService.signOut auth failed: $e');
+    }
+    try {
+      if (_googleReady) await GoogleSignIn.instance.signOut();
+    } catch (e) {
+      debugPrint('SocialService.signOut google failed: $e');
+    }
+    profile.value = null;
+    _lastPushed = null;
+  }
 
   /// Deletes the account and all server data (Cloud Function). Local data
   /// on the phone is kept. Returns false on failure.
-  Future<bool> deleteAccount() async => false;
+  Future<bool> deleteAccount() async {
+    if (!_available || _uid == null) return false;
+    try {
+      await _fn.httpsCallable('deleteAccount').call<dynamic>();
+    } catch (e) {
+      debugPrint('SocialService.deleteAccount failed: $e');
+      return false;
+    }
+    try {
+      await _tokenSub?.cancel();
+      _tokenSub = null;
+      try {
+        // ignore: deprecated_member_use
+        await FirebaseMessaging.instance.deleteToken();
+      } catch (_) {}
+      await _auth.signOut();
+      if (_googleReady) await GoogleSignIn.instance.signOut();
+    } catch (e) {
+      debugPrint('SocialService.deleteAccount local sign-out: $e');
+    }
+    profile.value = null;
+    _lastPushed = null;
+    return true;
+  }
 
-  Future<void> setDisplayName(String name) async {}
+  Future<void> setDisplayName(String name) async {
+    final p = profile.value;
+    if (!_available || p == null) return;
+    try {
+      final n = trimName(name);
+      await _db.collection('users').doc(p.uid).update({'displayName': n});
+      profile.value = SocialProfile(
+          uid: p.uid, displayName: n, friendCode: p.friendCode, email: p.email);
+      _lastPushed = null;
+      _pushStatus();
+    } catch (e) {
+      debugPrint('SocialService.setDisplayName failed: $e');
+    }
+  }
 
-  /// Accepted friends, highest streak first; empty when signed out.
-  Stream<List<FriendStatus>> friends() => const Stream.empty();
+  // ---- FCM ----
 
-  /// Pending requests, incoming first.
-  Stream<List<FriendRequest>> requests() => const Stream.empty();
+  Future<void> _setupMessaging() async {
+    try {
+      final fm = FirebaseMessaging.instance;
+      try {
+        await fm.requestPermission();
+      } catch (e) {
+        debugPrint('SocialService: FCM permission request failed: $e');
+      }
+      _msgSub ??= FirebaseMessaging.onMessage.listen(_onForegroundMessage,
+          onError: (Object e) => debugPrint('SocialService FCM stream: $e'));
+      // The classic token API is deprecated in favour of FID-based register(),
+      // but sendNudge uses classic FCM tokens (SOCIAL.md), so keep it.
+      // ignore: deprecated_member_use
+      _tokenSub ??= fm.onTokenRefresh.listen((t) {
+        _fcmToken = t;
+        unawaited(_storeToken(t));
+      }, onError: (Object e) => debugPrint('SocialService token refresh: $e'));
+      // ignore: deprecated_member_use
+      final t = await fm.getToken();
+      if (t != null) {
+        _fcmToken = t;
+        await _storeToken(t);
+      }
+    } catch (e) {
+      debugPrint('SocialService._setupMessaging failed: $e');
+    }
+  }
 
-  Future<AddFriendResult> addFriendByCode(String code) async =>
-      AddFriendResult.error;
+  /// Foreground: FCM does not show notification messages while the app is open,
+  /// so show nudges ourselves. Background/terminated: the system tray shows the
+  /// notification payload the function sends; no Dart handler is needed.
+  void _onForegroundMessage(RemoteMessage m) {
+    try {
+      if (m.data['type'] != 'nudge') return;
+      final n = m.notification;
+      unawaited(ReminderService.instance.showNudge(
+        title: n?.title ?? 'Your friend nudged you',
+        body: n?.body ?? 'Your routine is waiting.',
+      ));
+    } catch (e) {
+      debugPrint('SocialService foreground message failed: $e');
+    }
+  }
 
-  Future<void> respond(FriendRequest request, {required bool accept}) async {}
+  Future<void> _storeToken(String token) async {
+    final uid = _uid;
+    if (uid == null) return;
+    try {
+      final ref = _db.collection('tokens').doc(uid);
+      await _db.runTransaction<void>((tx) async {
+        final snap = await tx.get(ref);
+        final existing = ((snap.data()?['tokens'] as List?) ?? const [])
+            .whereType<String>()
+            .where((t) => t != token)
+            .toList();
+        existing.add(token);
+        final capped =
+            existing.length > 10 ? existing.sublist(existing.length - 10) : existing;
+        tx.set(ref, {'tokens': capped, 'updatedAt': FieldValue.serverTimestamp()});
+      });
+    } catch (e) {
+      debugPrint('SocialService._storeToken failed: $e');
+    }
+  }
 
-  Future<void> removeFriend(String friendUid) async {}
+  Future<void> _removeToken() async {
+    final uid = _uid;
+    final token = _fcmToken;
+    if (uid == null || token == null) return;
+    await _db.collection('tokens').doc(uid).set({
+      'tokens': FieldValue.arrayRemove([token]),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
 
-  Future<NudgeOutcome> nudge(String friendUid) async =>
-      const NudgeOutcome(NudgeResult.offline);
-
-  /// When I may nudge this friend again (null = now).
-  Future<DateTime?> nudgeAvailableAt(String friendUid) async => null;
+  // ---- status sync ----
 
   /// Push my streak / done-today / public habits soon (debounced). Called on
   /// every AppState change; does nothing when signed out or unchanged.
-  void scheduleStatusPush(AppState app) {}
+  void scheduleStatusPush(AppState app) {
+    _app = app;
+    if (!_available || profile.value == null) return;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(seconds: 2), _pushStatus);
+  }
+
+  Future<void> _pushStatus() async {
+    final app = _app;
+    final p = profile.value;
+    if (!_available || app == null || p == null) return;
+    try {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final payload = buildStatusPayload(
+        displayName: p.displayName,
+        streak: app.streak,
+        best: app.bestStreak,
+        todayDone: app.isPerfectDay(today),
+        today: today,
+        habits: [
+          for (final h in app.habits)
+            (
+              id: h.id,
+              title: h.title,
+              icon: h.icon,
+              enabled: h.enabled,
+              isPublic: h.isPublic,
+              done: app.isDone(h.id, today),
+            ),
+        ],
+      );
+      if (payloadsEqual(payload, _lastPushed)) return;
+      await _db
+          .collection('status')
+          .doc(p.uid)
+          .set({...payload, 'updatedAt': FieldValue.serverTimestamp()});
+      _lastPushed = payload;
+    } catch (e) {
+      debugPrint('SocialService._pushStatus failed: $e');
+    }
+  }
+
+  // ---- friends ----
+
+  /// Accepted friends, highest streak first; empty when signed out.
+  Stream<List<FriendStatus>> friends() => _perProfile<List<FriendStatus>>(
+        const [],
+        (uid, emit) {
+          final statusSubs = <String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>{};
+          final latest = <String, FriendStatus>{};
+          final loaded = <String>{};
+          var members = <String>[];
+
+          void emitAll() {
+            if (!members.every(loaded.contains)) return;
+            emit(sortFriends(members.map((m) => latest[m]!)));
+          }
+
+          final sub = _db
+              .collection('friendships')
+              .where('members', arrayContains: uid)
+              .where('status', isEqualTo: 'accepted')
+              .snapshots()
+              .listen((snap) {
+            members = [
+              for (final d in snap.docs)
+                ?otherMember(List<String>.from(d.data()['members'] as List), uid)
+            ];
+            for (final gone in statusSubs.keys.where((k) => !members.contains(k)).toList()) {
+              statusSubs.remove(gone)?.cancel();
+              latest.remove(gone);
+              loaded.remove(gone);
+            }
+            for (final m in members) {
+              statusSubs[m] ??= _db.collection('status').doc(m).snapshots().listen((s) {
+                latest[m] = _friendFromDoc(m, s.data());
+                loaded.add(m);
+                emitAll();
+              }, onError: (Object e) {
+                debugPrint('SocialService friend status $m: $e');
+                latest[m] = _friendFromDoc(m, null);
+                loaded.add(m);
+                emitAll();
+              });
+            }
+            emitAll();
+          }, onError: (Object e) {
+            debugPrint('SocialService friends: $e');
+            emit(const []);
+          });
+
+          return () {
+            sub.cancel();
+            for (final s in statusSubs.values) {
+              s.cancel();
+            }
+          };
+        },
+      );
+
+  FriendStatus _friendFromDoc(String uid, Map<String, dynamic>? d) {
+    if (d == null) {
+      return FriendStatus(
+          uid: uid, displayName: 'Friend', streak: 0, best: 0, todayDone: false, publicHabits: const []);
+    }
+    final day = d['day'] as String?;
+    final ts = d['updatedAt'];
+    return FriendStatus(
+      uid: uid,
+      displayName: (d['displayName'] as String?) ?? 'Friend',
+      streak: (d['streak'] as num?)?.toInt() ?? 0,
+      best: (d['best'] as num?)?.toInt() ?? 0,
+      todayDone: friendTodayDone(
+          claimedDone: d['todayDone'] == true, day: day, viewerNow: DateTime.now()),
+      publicHabits: [
+        for (final h in (d['publicHabits'] as List?) ?? const [])
+          if (h is Map)
+            PublicHabit(
+              id: '${h['id']}',
+              title: '${h['title']}',
+              icon: '${h['icon'] ?? 'check'}',
+              // Habit ticks belong to the friend's `day`; same staleness rule.
+              done: h['done'] == true &&
+                  friendTodayDone(claimedDone: true, day: day, viewerNow: DateTime.now()),
+            ),
+      ],
+      day: day,
+      updatedAt: ts is Timestamp ? ts.toDate() : null,
+    );
+  }
+
+  /// Pending requests, incoming first.
+  Stream<List<FriendRequest>> requests() => _perProfile<List<FriendRequest>>(
+        const [],
+        (uid, emit) {
+          final names = <String, String>{};
+          var gen = 0;
+          final sub = _db
+              .collection('friendships')
+              .where('members', arrayContains: uid)
+              .where('status', isEqualTo: 'pending')
+              .snapshots()
+              .listen((snap) async {
+            final my = ++gen;
+            try {
+              final out = <FriendRequest>[];
+              for (final d in snap.docs) {
+                final data = d.data();
+                final other = otherMember(List<String>.from(data['members'] as List), uid);
+                if (other == null) continue;
+                final incoming = data['requester'] != uid;
+                var name = incoming ? (data['requesterName'] as String?) : names[other];
+                if (name == null) {
+                  try {
+                    final u = await _db.collection('users').doc(other).get();
+                    name = u.data()?['displayName'] as String?;
+                  } catch (e) {
+                    debugPrint('SocialService requests name lookup: $e');
+                  }
+                  if (name != null && !incoming) names[other] = name;
+                }
+                out.add(FriendRequest(
+                    pairId: d.id,
+                    otherUid: other,
+                    otherName: name ?? 'Friend',
+                    incoming: incoming));
+              }
+              if (my == gen) emit(sortRequests(out));
+            } catch (e) {
+              debugPrint('SocialService requests: $e');
+            }
+          }, onError: (Object e) {
+            debugPrint('SocialService requests: $e');
+            emit(const []);
+          });
+          return sub.cancel;
+        },
+      );
+
+  /// Runs [start] for the current profile and restarts it when the profile
+  /// (uid) changes; emits [empty] while signed out.
+  Stream<T> _perProfile<T>(
+      T empty, void Function() Function(String uid, void Function(T) emit) start) {
+    late StreamController<T> c;
+    void Function()? stop;
+    String? current;
+
+    void restart() {
+      final uid = _uid;
+      if (uid == current && stop != null) return;
+      stop?.call();
+      stop = null;
+      current = uid;
+      if (!_available || uid == null) {
+        if (!c.isClosed) c.add(empty);
+        return;
+      }
+      try {
+        stop = start(uid, (v) {
+          if (!c.isClosed) c.add(v);
+        });
+      } catch (e) {
+        debugPrint('SocialService stream start failed: $e');
+        if (!c.isClosed) c.add(empty);
+      }
+    }
+
+    c = StreamController<T>(
+      onListen: () {
+        profile.addListener(restart);
+        restart();
+      },
+      onCancel: () {
+        profile.removeListener(restart);
+        stop?.call();
+        stop = null;
+        current = null;
+      },
+    );
+    return c.stream;
+  }
+
+  Future<AddFriendResult> addFriendByCode(String code) async {
+    final me = profile.value;
+    if (!_available || me == null) return AddFriendResult.error;
+    final norm = normalizeFriendCode(code);
+    if (norm == null) return AddFriendResult.notFound;
+    try {
+      final c = await _db.collection('codes').doc(norm).get();
+      final other = c.data()?['uid'] as String?;
+      if (other == null) return AddFriendResult.notFound;
+      if (other == me.uid) return AddFriendResult.self;
+
+      final id = pairId(me.uid, other);
+      // Query (not a direct get): reading a missing doc may be denied by rules.
+      final mine = await _db
+          .collection('friendships')
+          .where('members', arrayContains: me.uid)
+          .get();
+      for (final d in mine.docs) {
+        if (d.id != id) continue;
+        final data = d.data();
+        if (data['status'] == 'accepted') return AddFriendResult.alreadyFriends;
+        if (data['requester'] == me.uid) return AddFriendResult.alreadyPending;
+        await d.reference.update({'status': 'accepted'});
+        return AddFriendResult.accepted;
+      }
+      final members = [me.uid, other]..sort();
+      await _db.collection('friendships').doc(id).set({
+        'members': members,
+        'requester': me.uid,
+        'requesterName': me.displayName,
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return AddFriendResult.sent;
+    } catch (e) {
+      debugPrint('SocialService.addFriendByCode failed: $e');
+      return AddFriendResult.error;
+    }
+  }
+
+  Future<void> respond(FriendRequest request, {required bool accept}) async {
+    if (!_available || profile.value == null) return;
+    try {
+      final ref = _db.collection('friendships').doc(request.pairId);
+      if (accept) {
+        await ref.update({'status': 'accepted'});
+      } else {
+        await ref.delete();
+      }
+    } catch (e) {
+      debugPrint('SocialService.respond failed: $e');
+    }
+  }
+
+  Future<void> removeFriend(String friendUid) async {
+    final me = _uid;
+    if (!_available || me == null) return;
+    try {
+      await _db.collection('friendships').doc(pairId(me, friendUid)).delete();
+    } catch (e) {
+      debugPrint('SocialService.removeFriend failed: $e');
+    }
+  }
+
+  // ---- nudges ----
+
+  Future<NudgeOutcome> nudge(String friendUid) async {
+    if (!_available || profile.value == null) {
+      return const NudgeOutcome(NudgeResult.offline);
+    }
+    try {
+      final r = await _fn.httpsCallable('sendNudge').call<dynamic>({'to': friendUid});
+      final data = r.data;
+      final map = data is Map ? data : const {};
+      final result = nudgeResultFromString(map['result'] as String?);
+      DateTime? retry = _parseTime(map['retryAt']);
+      if (result == NudgeResult.sent || result == NudgeResult.noDevices) {
+        retry ??= DateTime.now().add(kNudgeCooldown);
+      }
+      return NudgeOutcome(result, retryAt: retry);
+    } on FirebaseFunctionsException catch (e) {
+      debugPrint('SocialService.nudge failed: ${e.code} ${e.message}');
+      if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
+        return const NudgeOutcome(NudgeResult.offline);
+      }
+      return const NudgeOutcome(NudgeResult.error);
+    } catch (e) {
+      debugPrint('SocialService.nudge failed: $e');
+      return const NudgeOutcome(NudgeResult.offline);
+    }
+  }
+
+  DateTime? _parseTime(Object? v) {
+    if (v is num) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
+    if (v is String) return DateTime.tryParse(v)?.toLocal();
+    if (v is Timestamp) return v.toDate();
+    return null;
+  }
+
+  /// When I may nudge this friend again (null = now).
+  Future<DateTime?> nudgeAvailableAt(String friendUid) async {
+    final me = _uid;
+    if (!_available || me == null) return null;
+    try {
+      final d = await _db.collection('nudges').doc('${me}_$friendUid').get();
+      final ts = d.data()?['lastSentAt'];
+      return nudgeAvailableFrom(ts is Timestamp ? ts.toDate() : null, DateTime.now());
+    } catch (e) {
+      debugPrint('SocialService.nudgeAvailableAt failed: $e');
+      return null;
+    }
+  }
 }

@@ -50,3 +50,13 @@ app.*.map.json
 # Firebase config: ties the repo to the owner's project; kept local (repo is public)
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
+
+# Firebase backend (firebase/)
+node_modules/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+database-debug.log
+pubsub-debug.log
+.firebase/
+android/.kotlin/

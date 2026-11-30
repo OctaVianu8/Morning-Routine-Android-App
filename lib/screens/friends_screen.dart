@@ -1,0 +1,568 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/components.dart';
+import '../design/habit_icons.dart';
+import '../services/social/social_service.dart';
+import '../services/time_format.dart';
+
+void _snack(BuildContext context, String message) {
+  final m = ScaffoldMessenger.maybeOf(context);
+  m?.hideCurrentSnackBar();
+  m?.showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// Runs the Google sign-in and reports problems. Cancelling is silent.
+Future<void> signInAndReport(BuildContext context) async {
+  final result = await SocialService.instance.signInWithGoogle();
+  if (!context.mounted) return;
+  switch (result) {
+    case SignInResult.signedIn:
+    case SignInResult.cancelled:
+      break;
+    case SignInResult.unavailable:
+      _snack(context,
+          'Sign-in is not available. Check your connection and Google Play services.');
+    case SignInResult.error:
+      _snack(context, 'Sign-in failed. Please try again.');
+  }
+}
+
+/// The signed-out pitch, shared by the Friends tab and Settings → Account.
+class SignInPitch extends StatelessWidget {
+  const SignInPitch({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          Space.gutter, Space.s16, Space.gutter, Space.s16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Train together',
+              style: TextStyle(
+                fontFamily: TypeScale.display,
+                fontWeight: FontWeight.w800,
+                fontSize: 56,
+                height: 1.0,
+                color: Palette.text,
+              )),
+          const SizedBox(height: Space.s12),
+          const Text(
+            "See your friends' streaks and nudge them when their routine is waiting. Optional — the app works without an account.",
+            style: TextStyle(fontSize: 16, color: Palette.textSecondary),
+          ),
+          const SizedBox(height: Space.s16),
+          const Text(
+            'Shared: your name, streak, whether today is done, and habits you mark public. Never alarms, sleep or calendar.',
+            style: TextStyle(fontSize: 14, color: Palette.textMuted),
+          ),
+          const SizedBox(height: Space.s24),
+          FilledButton(
+            onPressed: () => signInAndReport(context),
+            child: const Text('Sign in with Google'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Friends tab.
+class FriendsScreen extends StatelessWidget {
+  const FriendsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final social = SocialService.instance;
+    return ValueListenableBuilder<SocialProfile?>(
+      valueListenable: social.profile,
+      builder: (context, profile, _) {
+        final List<Widget> slivers;
+        if (!social.available) {
+          slivers = const [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(Space.gutter),
+                child: Text(
+                  'Friends need an internet connection and Google Play services.',
+                  style:
+                      TextStyle(fontSize: 16, color: Palette.textSecondary),
+                ),
+              ),
+            ),
+          ];
+        } else if (profile == null) {
+          slivers = const [SliverToBoxAdapter(child: SignInPitch())];
+        } else {
+          slivers = [
+            SliverToBoxAdapter(child: _CodePlate(code: profile.friendCode)),
+            const SliverToBoxAdapter(child: _AddFriend()),
+            SliverToBoxAdapter(child: _Requests(social: social)),
+            SliverToBoxAdapter(
+                child: _FriendsList(social: social, code: profile.friendCode)),
+          ];
+        }
+        return CollapsingPage(title: 'Friends', slivers: slivers);
+      },
+    );
+  }
+}
+
+class _CodePlate extends StatelessWidget {
+  const _CodePlate({required this.code});
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+      child: Plate(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Your code',
+                      style: TextStyle(
+                          fontSize: 13, color: Palette.textSecondary)),
+                  const SizedBox(height: Space.s4),
+                  Text(code,
+                      style: TypeScale.number.copyWith(fontSize: 36),
+                      semanticsLabel: 'Your friend code $code'),
+                ],
+              ),
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.copy_sharp),
+              label: const Text('Copy'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: code));
+                if (context.mounted) _snack(context, 'Code copied');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddFriend extends StatefulWidget {
+  const _AddFriend();
+
+  @override
+  State<_AddFriend> createState() => _AddFriendState();
+}
+
+class _AddFriendState extends State<_AddFriend> {
+  final _controller = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final code = _controller.text.trim();
+    if (code.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    final result = await SocialService.instance.addFriendByCode(code);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result == AddFriendResult.sent ||
+        result == AddFriendResult.accepted) {
+      _controller.clear();
+    }
+    _snack(
+        context,
+        switch (result) {
+          AddFriendResult.sent => 'Request sent',
+          AddFriendResult.accepted => "You're now friends",
+          AddFriendResult.alreadyFriends => "You're already friends",
+          AddFriendResult.alreadyPending => 'A request is already pending',
+          AddFriendResult.notFound => 'No one has that code',
+          AddFriendResult.self => "That's your own code",
+          AddFriendResult.error => 'Could not add friend. Try again.',
+        });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader('Add a friend'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _add(),
+                  decoration: const InputDecoration(
+                      labelText: "Friend's code", hintText: 'MG-XXXX'),
+                ),
+              ),
+              const SizedBox(width: Space.s12),
+              OutlinedButton(
+                onPressed: _busy ? null : _add,
+                child: const Text('Add'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Requests extends StatelessWidget {
+  const _Requests({required this.social});
+  final SocialService social;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<FriendRequest>>(
+      stream: social.requests(),
+      builder: (context, snap) {
+        final list = snap.data ?? const <FriendRequest>[];
+        if (list.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionHeader('Requests'),
+            RowGroup(children: [
+              for (final r in list) _RequestRow(request: r, social: social),
+            ]),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _RequestRow extends StatelessWidget {
+  const _RequestRow({required this.request, required this.social});
+  final FriendRequest request;
+  final SocialService social;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = request;
+    return ListTile(
+      title: Text(r.otherName),
+      subtitle: Text(r.incoming ? 'Wants to be friends' : 'Request sent'),
+      trailing: r.incoming
+          ? Row(mainAxisSize: MainAxisSize.min, children: [
+              TextButton(
+                onPressed: () => social.respond(r, accept: false),
+                child: const Text('Decline'),
+              ),
+              const SizedBox(width: Space.s4),
+              OutlinedButton(
+                onPressed: () => social.respond(r, accept: true),
+                child: const Text('Accept'),
+              ),
+            ])
+          : TextButton(
+              onPressed: () => social.respond(r, accept: false),
+              child: const Text('Cancel'),
+            ),
+    );
+  }
+}
+
+class _FriendsList extends StatelessWidget {
+  const _FriendsList({required this.social, required this.code});
+  final SocialService social;
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<FriendStatus>>(
+      stream: social.friends(),
+      builder: (context, snap) {
+        Widget body;
+        if (snap.hasError) {
+          body = const Padding(
+            padding: EdgeInsets.all(Space.gutter),
+            child: Text("Couldn't load your friends. Check your connection.",
+                style: TextStyle(color: Palette.textSecondary)),
+          );
+        } else if (!snap.hasData &&
+            snap.connectionState == ConnectionState.waiting) {
+          body = const _FriendsSkeleton();
+        } else {
+          final list = [...(snap.data ?? const <FriendStatus>[])]
+            ..sort((a, b) => b.streak.compareTo(a.streak));
+          body = list.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(Space.gutter),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('No friends yet.',
+                          style: TextStyle(
+                              fontFamily: TypeScale.display,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 28,
+                              color: Palette.text)),
+                      const SizedBox(height: Space.s4),
+                      Text('Share your code: $code',
+                          style: const TextStyle(
+                              fontSize: 16, color: Palette.textSecondary)),
+                    ],
+                  ),
+                )
+              : RowGroup(children: [
+                  for (var i = 0; i < list.length; i++)
+                    _FriendRow(
+                        key: ValueKey(list[i].uid),
+                        rank: i + 1,
+                        friend: list[i],
+                        social: social),
+                ]);
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [const SectionHeader('Friends'), body],
+        );
+      },
+    );
+  }
+}
+
+class _FriendsSkeleton extends StatelessWidget {
+  const _FriendsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+      child: Column(
+        children: [
+          for (var i = 0; i < 3; i++)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: Space.s12),
+              child: Row(children: [
+                Skeleton(width: 24, height: 28),
+                SizedBox(width: Space.s16),
+                Expanded(child: Skeleton(height: 20)),
+                SizedBox(width: Space.s16),
+                Skeleton(width: 56, height: 32),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FriendRow extends StatefulWidget {
+  const _FriendRow(
+      {super.key,
+      required this.rank,
+      required this.friend,
+      required this.social});
+  final int rank;
+  final FriendStatus friend;
+  final SocialService social;
+
+  @override
+  State<_FriendRow> createState() => _FriendRowState();
+}
+
+class _FriendRowState extends State<_FriendRow> {
+  DateTime? _nudgeAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCooldown();
+  }
+
+  Future<void> _loadCooldown() async {
+    final at = await widget.social.nudgeAvailableAt(widget.friend.uid);
+    if (mounted) setState(() => _nudgeAt = at);
+  }
+
+  bool get _cooling =>
+      _nudgeAt != null && _nudgeAt!.isAfter(DateTime.now());
+
+  Future<void> _nudge() async {
+    final out = await widget.social.nudge(widget.friend.uid);
+    if (!mounted) return;
+    final name = widget.friend.displayName;
+    String? wait(DateTime? at) => at == null
+        ? null
+        : durationText(at.difference(DateTime.now()));
+    final msg = switch (out.result) {
+      NudgeResult.sent => 'Nudge sent',
+      NudgeResult.cooldown => wait(out.retryAt) == null
+          ? 'You nudged $name recently. Try again later.'
+          : 'You can nudge again in ${wait(out.retryAt)}',
+      NudgeResult.friendDone => '$name has already finished today',
+      NudgeResult.notFriends => "You're not friends with $name",
+      NudgeResult.noDevices =>
+        "$name will see it next time they open the app",
+      NudgeResult.offline => "You're offline. Try again when connected.",
+      NudgeResult.error => 'Could not send the nudge. Try again.',
+    };
+    _snack(context, msg);
+    setState(() {
+      if (out.result == NudgeResult.sent ||
+          out.result == NudgeResult.noDevices) {
+        _nudgeAt = DateTime.now().add(kNudgeCooldown);
+      } else if (out.result == NudgeResult.cooldown && out.retryAt != null) {
+        _nudgeAt = out.retryAt;
+      }
+    });
+  }
+
+  Future<void> _remove() async {
+    final f = widget.friend;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove friend?'),
+        content: Text(
+            "${f.displayName} won't see your progress and you won't see theirs."),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Palette.negative),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove friend'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await widget.social.removeFriend(f.uid);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.friend;
+    final disabled = f.todayDone || _cooling;
+    return InkWell(
+      onLongPress: _remove,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            Space.gutter, Space.s12, Space.s4, Space.s12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text('${widget.rank}',
+                      style: TypeScale.section
+                          .copyWith(color: Palette.textMuted)),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(f.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: Space.s4),
+                      Tag(f.todayDone ? 'Done today' : 'Not yet'),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.local_fire_department_sharp,
+                    size: 22, color: Palette.text),
+                const SizedBox(width: Space.s4),
+                Text('${f.streak}',
+                    style: TypeScale.number.copyWith(fontSize: 36)),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert_sharp),
+                  tooltip: 'More',
+                  onSelected: (_) => _remove(),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'remove',
+                      child: Text('Remove friend',
+                          style: TextStyle(color: Palette.negative)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            if (f.publicHabits.isNotEmpty) ...[
+              const SizedBox(height: Space.s8),
+              Padding(
+                padding: const EdgeInsets.only(left: 28),
+                child: Column(
+                  children: [
+                    for (final h in f.publicHabits)
+                      Padding(
+                        padding:
+                            const EdgeInsets.symmetric(vertical: Space.s4),
+                        child: Row(children: [
+                          Icon(habitIconData(h.icon),
+                              size: 18, color: Palette.textSecondary),
+                          const SizedBox(width: Space.s8),
+                          Expanded(
+                            child: Text(h.title,
+                                style: const TextStyle(
+                                    fontSize: 14,
+                                    color: Palette.textSecondary)),
+                          ),
+                          Icon(
+                              h.done
+                                  ? Icons.check_sharp
+                                  : Icons.radio_button_unchecked_sharp,
+                              size: 18,
+                              color: h.done
+                                  ? Palette.text
+                                  : Palette.textMuted),
+                        ]),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            Padding(
+              padding: const EdgeInsets.only(left: 28, top: Space.s8),
+              child: Row(
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.notifications_active_sharp),
+                    label: const Text('Nudge'),
+                    onPressed: disabled ? null : _nudge,
+                  ),
+                  if (_cooling && !f.todayDone) ...[
+                    const SizedBox(width: Space.s12),
+                    Flexible(
+                      child: Text(
+                          'Again in ${durationText(_nudgeAt!.difference(DateTime.now()))}',
+                          style: const TextStyle(
+                              fontSize: 13, color: Palette.textMuted)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/reminder_service.dart';
 import 'alarms_screen.dart';
+import 'friends_screen.dart';
 import 'settings_screen.dart';
 import 'today_screen.dart';
 
@@ -42,7 +43,12 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       body: IndexedStack(
         index: _index,
-        children: const [TodayScreen(), AlarmsScreen(), SettingsScreen()],
+        children: const [
+          TodayScreen(),
+          AlarmsScreen(),
+          FriendsScreen(),
+          SettingsScreen()
+        ],
       ),
       floatingActionButton: _index == 1
           ? FloatingActionButton(
@@ -63,6 +69,10 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.alarm_sharp),
               selectedIcon: Icon(Icons.alarm_sharp),
               label: 'Alarms'),
+          NavigationDestination(
+              icon: Icon(Icons.group_sharp),
+              selectedIcon: Icon(Icons.group_sharp),
+              label: 'Friends'),
           NavigationDestination(
               icon: Icon(Icons.settings_sharp),
               selectedIcon: Icon(Icons.settings_sharp),

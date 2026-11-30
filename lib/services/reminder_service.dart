@@ -48,6 +48,21 @@ class ReminderService {
         onDidReceiveNotificationResponse: _onResponse,
       );
       _inited = true;
+      // Created up front so friend nudges that arrive while the app is in
+      // the background (shown by FCM, channel 'friend_nudges') land in it.
+      try {
+        await _plugin
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>()
+            ?.createNotificationChannel(const AndroidNotificationChannel(
+              'friend_nudges',
+              'Friend nudges',
+              description: 'A friend reminds you to do your routine',
+              importance: Importance.high,
+            ));
+      } catch (e) {
+        debugPrint('ReminderService: nudge channel failed: $e');
+      }
       try {
         final launch = await _plugin.getNotificationAppLaunchDetails();
         if (launch?.didNotificationLaunchApp == true) {
@@ -187,6 +202,34 @@ class ReminderService {
       }
     } catch (e) {
       debugPrint('ReminderService.syncEvening failed: $e');
+    }
+  }
+
+  int _nudgeCounter = 0;
+
+  /// Shows a friend's nudge immediately (ids 60000-60999). Never throws.
+  Future<void> showNudge({required String title, required String body}) async {
+    try {
+      if (!_inited) await init();
+      if (!_inited) return;
+      final id = 60000 + (_nudgeCounter++ % 1000);
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'friend_nudges',
+            'Friend nudges',
+            channelDescription: 'A friend reminds you to do your routine',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+      );
+    } catch (e) {
+      debugPrint('ReminderService.showNudge failed: $e');
     }
   }
 }

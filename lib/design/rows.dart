@@ -61,7 +61,7 @@ class NavRow extends StatelessWidget {
         if (value != null)
           Padding(
             padding: const EdgeInsets.only(left: Space.s8),
-            child: Text(value!, style: TypeScale.value),
+            child: _TrailingValue(value!),
           ),
         const SizedBox(width: Space.s4),
         const Icon(Icons.chevron_right_sharp, color: Palette.textMuted),
@@ -121,8 +121,29 @@ class ValueRow extends StatelessWidget {
     return ListTile(
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: Text(value, style: TypeScale.value),
+      trailing: _TrailingValue(value),
       onTap: onTap,
+    );
+  }
+}
+
+/// A row's right-hand value: at most 40% of the screen width, one line,
+/// ellipsised, so large text sizes never push the title off the row.
+class _TrailingValue extends StatelessWidget {
+  const _TrailingValue(this.value);
+
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints:
+          BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+      child: Text(value,
+          style: TypeScale.value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.end),
     );
   }
 }

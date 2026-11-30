@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _settingsPages = [
+  'Account',
   'Alarm & dismissal',
   'Voice & briefing',
   'Reminders',
@@ -68,6 +69,10 @@ void main() {
       await tester.tap(find.text('Alarms').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('Work'), findsOneWidget);
+
+      await tester.tap(find.text('Friends').last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Settings').last);
       await tester.pumpAndSettle();

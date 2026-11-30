@@ -11,6 +11,7 @@ import 'services/alarm_scheduler.dart';
 import 'services/app_state.dart';
 import 'services/permission_status.dart';
 import 'services/reminder_service.dart';
+import 'services/social/social_service.dart';
 import 'services/sound_service.dart';
 import 'services/tts_service.dart';
 import 'services/wear_service.dart';
@@ -51,12 +52,20 @@ Future<void> main() async {
   state.onHabitsChanged = () => ReminderService.instance.syncHabits(state.habits);
   state.onEveningInputsChanged = () => ReminderService.instance.syncEvening(state);
 
+  state.addListener(() => SocialService.instance.scheduleStatusPush(state));
+
   runApp(ChangeNotifierProvider.value(value: state, child: const MorningGloryApp()));
 
   unawaited(syncAlarms());
   unawaited(ReminderService.instance.syncHabits(state.habits));
   unawaited(ReminderService.instance.syncEvening(state));
   unawaited(PermissionStatusService.instance.refresh());
+  // Friends: optional and slow-start; never delays the alarm path.
+  unawaited(SocialService.instance
+      .init()
+      .timeout(const Duration(seconds: 20))
+      .catchError((Object e) => debugPrint('SocialService init: $e'))
+      .whenComplete(() => SocialService.instance.scheduleStatusPush(state)));
 }
 
 class MorningGloryApp extends StatefulWidget {
@@ -98,6 +107,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     unawaited(WearService.instance.syncPlan(app.alarms, dryRun: app.settings.smartWakeDryRun));
     unawaited(ReminderService.instance.syncEvening(app));
     unawaited(PermissionStatusService.instance.refresh());
+    SocialService.instance.scheduleStatusPush(app);
   }
 
   Future<void> _checkRinging() async =>
