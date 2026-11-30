@@ -75,8 +75,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   fresh clone needs it downloaded from the Firebase console.
 - Flutter and the Android SDK live in `~/flutter` and `~/Android/Sdk` (not on
   PATH: `export PATH=$HOME/flutter/bin:$PATH`).
-- Always finish with `flutter analyze` clean and all tests green (72 phone
-  tests, 23 watch tests at the time of writing).
+- Always finish with `flutter analyze` clean and all tests green (93 phone,
+  23 watch and 25 Firebase emulator tests at the time of writing).
 - Maven Central sometimes answers HTTP 429 during Gradle builds: wait and retry,
   it is not a code error.
 - Don't run two Gradle builds of the same project at once.
@@ -194,8 +194,8 @@ wake signal's outcome.
   work on iOS, but no push on iPhone for now. Friends see streak, "done today" and only the
   habits the user marked public (per-habit public/private). Friends can send a
   nudge push, at most once every 4 hours per sender→friend pair, enforced on
-  the server regardless of taps. The owner creates the Supabase/Firebase
-  projects.
+  the server regardless of taps. The owner created the Firebase
+  project (Blaze plan, €1 budget alert).
 
 ## Open ideas (not started)
 
