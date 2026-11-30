@@ -103,7 +103,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
                       child: SizedBox(
                         height: Space.s8,
                         child: ColoredBox(
-                          color: i < _index ? Palette.accent : Palette.raised,
+                          color: i < _index ? Palette.on : Palette.raised,
                         ),
                       ),
                     ),

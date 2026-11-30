@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -9,17 +8,41 @@ import '../design/components.dart';
 import '../models/alarm_config.dart';
 import '../models/habit.dart';
 import '../services/app_state.dart';
-import '../services/briefing_service.dart';
 import '../services/calendar_service.dart';
+import '../services/time_format.dart';
 import '../services/weather_service.dart';
-import '../services/tts_service.dart';
+import '../widgets/briefing_button.dart';
+import '../widgets/permission_banner.dart';
 import '../widgets/streak_card.dart';
 import 'alarms_screen.dart';
 import 'habits_edit_screen.dart';
 import 'ring_screen.dart';
 
+/// Kept for habits_edit_screen.dart; delegates to the shared formatter.
 String formatMinutes(BuildContext context, int minutes) =>
-    TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context);
+    formatMinutesOfDay(context, minutes);
+
+enum TodaySection { nextAlarm, streak, briefing, checklist }
+
+/// Which sections come in which order. In the evening, or once the checklist
+/// is complete, the next alarm matters most and the briefing is secondary;
+/// during the day the briefing and the checklist lead.
+List<TodaySection> todayOrder({required DateTime now, required bool checklistDone}) {
+  if (now.hour >= 18 || checklistDone) {
+    return const [
+      TodaySection.nextAlarm,
+      TodaySection.streak,
+      TodaySection.briefing,
+      TodaySection.checklist,
+    ];
+  }
+  return const [
+    TodaySection.briefing,
+    TodaySection.checklist,
+    TodaySection.streak,
+    TodaySection.nextAlarm,
+  ];
+}
 
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
@@ -63,7 +86,7 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
             content: Text(
-                'Yesterday complete \u2014 streak restored: ${s.streak} ${s.streak == 1 ? 'day' : 'days'}')));
+                'Yesterday complete — streak restored: ${s.streak} ${s.streak == 1 ? 'day' : 'days'}')));
     }
   }
 
@@ -73,12 +96,82 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
     return 'Good evening';
   }
 
+  Widget _checklist(AppState s, DateTime day) {
+    final tt = Theme.of(context).textTheme;
+    final habits = s.enabledHabits;
+    return Column(
+      key: const ValueKey('checklist'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          'Morning checklist',
+          padding: const EdgeInsets.fromLTRB(
+              Space.gutter, Space.s24, Space.s4, Space.s8),
+          trailing: IconButton(
+            tooltip: 'Edit habits',
+            icon: const Icon(Icons.edit_sharp),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const HabitsEditScreen())),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, label: Text('Today')),
+              ButtonSegment(value: true, label: Text('Yesterday')),
+            ],
+            selected: {_yesterday},
+            onSelectionChanged: (v) => setState(() => _yesterday = v.first),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.gutter, Space.s8, Space.gutter, Space.s8),
+          child: Text(
+              _yesterday
+                  ? "Missed a tick yesterday? Fix it until midnight.\n"
+                      "Ticking here repairs yesterday's streak"
+                  : 'Missed a tick yesterday? Fix it until midnight.',
+              style: tt.bodySmall?.copyWith(color: Palette.textSecondary)),
+        ),
+        if (habits.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(Space.gutter),
+            child: Text('No habits enabled. Tap the pencil to add some.',
+                style: tt.bodyMedium?.copyWith(color: Palette.textSecondary)),
+          )
+        else
+          RowGroup(children: [
+            for (final h in habits)
+              _HabitRow(
+                habit: h,
+                state: s,
+                day: day,
+                isToday: !_yesterday,
+                onChanged: (v) => _toggle(s, h, v, day),
+              ),
+          ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.gutter, Space.s16, Space.gutter, 0),
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.fitness_center_sharp),
+            label: const Text('Practice pushups'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const RingScreen(alarmId: -1, practice: true))),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final tt = Theme.of(context).textTheme;
     final now = DateTime.now();
-    final habits = s.enabledHabits;
     // The date rolled over while the app stayed open: back to Today.
     final key = AppState.dayKey(now);
     if (key != _dayKey) {
@@ -88,66 +181,49 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
     final day = _yesterday
         ? DateTime(now.year, now.month, now.day - 1)
         : DateTime(now.year, now.month, now.day);
+    final todayDone = s.enabledHabits.isNotEmpty &&
+        s.enabledHabits.every((h) => s.isDone(h.id, DateTime(now.year, now.month, now.day)));
+    final order = todayOrder(now: now, checklistDone: todayDone);
+    final evening = order.first == TodaySection.nextAlarm;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-          Space.gutter, Space.s8, Space.gutter, Space.s24),
-      children: [
-        Text(_greeting(now), style: TypeScale.title),
-        const SizedBox(height: Space.s4),
-        Text(DateFormat.MMMMEEEEd().format(now),
-            style: tt.bodyLarge?.copyWith(color: Palette.textSecondary)),
-        const SizedBox(height: Space.s16),
-        const StreakCard(),
-        if (s.settings.briefingEnabled) ...[
-          const SizedBox(height: Space.s12),
-          const _BriefingCard(),
-        ],
-        const SizedBox(height: Space.s12),
-        _NextAlarmCard(alarms: s.alarms, now: now),
-        const SectionHeader('Morning checklist',
-            padding: EdgeInsets.fromLTRB(0, Space.s24, 0, Space.s12)),
-        SegmentedButton<bool>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: false, label: Text('Today')),
-            ButtonSegment(value: true, label: Text('Yesterday')),
-          ],
-          selected: {_yesterday},
-          onSelectionChanged: (v) => setState(() => _yesterday = v.first),
-        ),
-        if (_yesterday)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.s8),
-            child: Text("Ticking here repairs yesterday's streak",
-                style: tt.bodySmall?.copyWith(color: Palette.textSecondary)),
-          ),
-        const SizedBox(height: Space.s12),
-        if (habits.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.s24),
-            child: Text('No habits enabled. Tap "Edit habits" to add some.',
-                style: tt.bodyMedium?.copyWith(color: Palette.textSecondary)),
-          ),
-        for (final h in habits)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.s8),
-            child: _HabitTile(
-              habit: h,
-              state: s,
-              day: day,
-              isToday: !_yesterday,
-              onChanged: (v) => _toggle(s, h, v, day),
-            ),
-          ),
-        const SizedBox(height: Space.s8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            icon: const Icon(Icons.edit_sharp, size: 20),
-            label: const Text('Edit habits'),
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const HabitsEditScreen())),
+    Widget card(Widget c, Key k) => Padding(
+        key: k,
+        padding: const EdgeInsets.fromLTRB(
+            Space.gutter, 0, Space.gutter, Space.s12),
+        child: c);
+
+    Widget? build1(TodaySection sec) => switch (sec) {
+          TodaySection.nextAlarm =>
+            card(_NextAlarmCard(alarms: s.alarms, now: now), const ValueKey('alarm')),
+          TodaySection.streak => card(const StreakCard(), const ValueKey('streak')),
+          TodaySection.briefing => s.settings.briefingEnabled
+              ? card(_BriefingCard(compact: evening), const ValueKey('briefing'))
+              : null,
+          TodaySection.checklist => _checklist(s, day),
+        };
+
+    // All children keyed: reordering keeps each section's state (the streak
+    // card must keep watching for the "routine complete" transition).
+    return CollapsingPage(
+      title: _greeting(now),
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    Space.gutter, 0, Space.gutter, Space.s16),
+                child: Text(formatLongDate(now),
+                    style: tt.bodyLarge?.copyWith(color: Palette.textSecondary)),
+              ),
+              const Padding(
+                key: ValueKey('banner'),
+                padding: EdgeInsets.symmetric(horizontal: Space.gutter),
+                child: PermissionBanner(),
+              ),
+              for (final sec in order) ?build1(sec),
+            ],
           ),
         ),
       ],
@@ -164,59 +240,65 @@ class _NextAlarmCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     DateTime? next;
+    AlarmConfig? alarm;
     for (final a in alarms.where((a) => a.enabled)) {
       final t = a.nextOccurrence(now);
-      if (next == null || t.isBefore(next)) next = t;
+      if (next == null || t.isBefore(next)) {
+        next = t;
+        alarm = a;
+      }
     }
-    return Plate(
-      child: Row(
-        children: [
+    if (next == null || alarm == null) {
+      return Plate(
+        child: Row(children: [
           const Icon(Icons.alarm_sharp, size: 24, color: Palette.textSecondary),
           const SizedBox(width: Space.s16),
           Expanded(
-            child: next == null
-                ? Text('No alarm set',
-                    style: tt.titleMedium?.copyWith(color: Palette.text))
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        TimeOfDay.fromDateTime(next).format(context),
-                        style: TypeScale.number,
-                      ),
-                      const SizedBox(height: Space.s4),
-                      Text(
-                        'in ${_until(next.difference(now))}',
-                        style: tt.bodyMedium?.copyWith(
-                            color: Palette.textSecondary,
-                            fontFeatures: TypeScale.tabular),
-                      ),
-                    ],
-                  ),
+              child: Text('No alarm set',
+                  style: tt.titleMedium?.copyWith(color: Palette.text))),
+          OutlinedButton(
+            onPressed: () => AlarmsScreen.openEditor(context),
+            child: const Text('Add alarm'),
           ),
-          if (next == null)
-            OutlinedButton(
-              onPressed: () => AlarmsScreen.openEditor(context),
-              child: const Text('Add alarm'),
-            ),
-        ],
-      ),
+        ]),
+      );
+    }
+    final a = alarm;
+    final meta = [
+      if (a.label.trim().isNotEmpty) a.label.trim(),
+      if (a.smartWakeMinutes > 0) 'Smart wake ${a.smartWakeMinutes}${nbsp}min',
+    ].join(' · ');
+    return Plate.accent(
+      onTap: () => AlarmsScreen.openEditor(context, existing: a),
+      semanticLabel: 'Next alarm, edit',
+      child: Row(children: [
+        const Icon(Icons.alarm_sharp, size: 24, color: Palette.textSecondary),
+        const SizedBox(width: Space.s16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(formatClockOf(context, next), style: TypeScale.number),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: Space.s4),
+                Text(meta, style: tt.bodyMedium),
+              ],
+              const SizedBox(height: Space.s4),
+              Text('in ${durationText(next.difference(now))}',
+                  style: tt.bodyMedium?.copyWith(
+                      color: Palette.textSecondary,
+                      fontFeatures: TypeScale.tabular)),
+            ],
+          ),
+        ),
+        const Icon(Icons.chevron_right_sharp, color: Palette.textMuted),
+      ]),
     );
-  }
-
-  static String _until(Duration d) {
-    final mins = (d.inSeconds / 60).ceil();
-    final days = mins ~/ (24 * 60);
-    final h = (mins % (24 * 60)) ~/ 60;
-    final m = mins % 60;
-    if (days > 0) return '$days d $h h';
-    if (h > 0) return '$h h $m min';
-    return '$m min';
   }
 }
 
-class _HabitTile extends StatelessWidget {
-  const _HabitTile({
+class _HabitRow extends StatelessWidget {
+  const _HabitRow({
     required this.habit,
     required this.state,
     required this.day,
@@ -234,61 +316,66 @@ class _HabitTile extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final done = state.isDone(habit.id, day);
     final isPushups = habit.id == Habit.pushupsId;
-    return Plate(
-      chamfer: Radii.chamferSmall,
-      padding: const EdgeInsets.symmetric(
-          horizontal: Space.s12, vertical: Space.s4),
+    return InkWell(
       onTap: () => onChanged(!done),
-      child: Row(
-        children: [
-          HabitGlyph(habit, dim: done),
-          const SizedBox(width: Space.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  habit.title,
-                  style: tt.bodyLarge?.copyWith(
-                    decoration: done ? TextDecoration.lineThrough : null,
-                    color: done ? Palette.textMuted : Palette.text,
-                  ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: Space.gutter, vertical: Space.s8),
+          child: Row(
+            children: [
+              HabitGlyph(habit, dim: done),
+              const SizedBox(width: Space.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Opacity(
+                      opacity: done ? 0.6 : 1,
+                      child: Text(habit.title, style: tt.bodyLarge),
+                    ),
+                    if (habit.reminderMinutes != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Space.s4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.notifications_none_sharp,
+                              size: 16, color: Palette.textSecondary),
+                          const SizedBox(width: Space.s4),
+                          Text(formatMinutes(context, habit.reminderMinutes!),
+                              style: tt.bodySmall?.copyWith(
+                                  color: Palette.textSecondary,
+                                  fontFeatures: TypeScale.tabular)),
+                        ]),
+                      ),
+                  ],
                 ),
-                if (habit.reminderMinutes != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Space.s4),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.notifications_none_sharp,
-                          size: 16, color: Palette.textSecondary),
-                      const SizedBox(width: Space.s4),
-                      Text(formatMinutes(context, habit.reminderMinutes!),
-                          style: tt.bodySmall?.copyWith(
-                              color: Palette.textSecondary,
-                              fontFeatures: TypeScale.tabular)),
-                    ]),
-                  ),
-              ],
-            ),
+              ),
+              if (isPushups && !done && isToday)
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) =>
+                              const RingScreen(alarmId: -1, practice: true))),
+                  child: const Text('Start'),
+                ),
+              Checkbox(
+                value: done,
+                onChanged: (v) => onChanged(v ?? false),
+              ),
+            ],
           ),
-          if (isPushups && !done && isToday)
-            TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const RingScreen(alarmId: -1, practice: true))),
-              child: const Text('Start'),
-            ),
-          Checkbox(
-            value: done,
-            onChanged: (v) => onChanged(v ?? false),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// "Daily briefing" card: weather line, next events and a play button.
+/// "Daily briefing" card: weather, next events and one Play/Stop button.
+/// [compact] (evening / routine done) shows a one-line row that expands.
 class _BriefingCard extends StatefulWidget {
-  const _BriefingCard();
+  const _BriefingCard({this.compact = false});
+  final bool compact;
 
   @override
   State<_BriefingCard> createState() => _BriefingCardState();
@@ -299,7 +386,7 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
   WeatherReport? _weather;
   List<DayEvent>? _events; // null = calendar off / no permission
   bool _calendarMissing = false;
-  bool _playing = false;
+  bool _expanded = false;
   String? _loadedFor;
 
   @override
@@ -363,18 +450,6 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
     if (mounted) await _load();
   }
 
-  Future<void> _play() async {
-    if (_playing) return;
-    setState(() => _playing = true);
-    try {
-      await BriefingService.instance.speak(_app);
-    } finally {
-      if (mounted) setState(() => _playing = false);
-    }
-  }
-
-  Future<void> _stop() => TtsService.instance.stop();
-
   IconData _icon(int code) {
     if (code == 0 || code == 1) return Icons.wb_sunny_sharp;
     if (code == 2 || code == 3) return Icons.cloud_sharp;
@@ -384,13 +459,33 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
     return Icons.water_drop_sharp;
   }
 
+  /// "−4" with a real minus sign.
+  static String _deg(double v) => '${v.round()}'.replaceFirst('-', '−');
+
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final st = context.watch<AppState>().settings;
-    final w = _weather;
 
+    if (widget.compact && !_expanded) {
+      return Plate(
+        chamfer: Radii.chamferSmall,
+        padding: const EdgeInsets.symmetric(
+            horizontal: Space.s16, vertical: Space.s12),
+        onTap: () => setState(() => _expanded = true),
+        child: Row(children: [
+          const Icon(Icons.record_voice_over_sharp,
+              size: 20, color: Palette.textSecondary),
+          const SizedBox(width: Space.s12),
+          Expanded(child: Text('Daily briefing', style: tt.bodyLarge)),
+          const Icon(Icons.expand_more_sharp, color: Palette.textMuted),
+        ]),
+      );
+    }
+
+    final w = _weather;
     String weatherLine;
+    String? weatherDetail;
     IconData weatherIcon = Icons.cloud_sharp;
     if (!st.briefingWeather) {
       weatherLine = '';
@@ -401,83 +496,83 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
     } else {
       weatherIcon = _icon(w.code);
       final d = w.description;
-      weatherLine = '${w.now.round()}\u00b0 \u00b7 '
+      weatherLine = '${_deg(w.now)}$nbsp°C · '
           '${d[0].toUpperCase()}${d.substring(1)}'
-          '${st.cityLabel.isEmpty ? '' : ' \u00b7 ${st.cityLabel.split(',').first}'}';
+          '${st.cityLabel.isEmpty ? '' : ' · ${st.cityLabel.split(',').first}'}';
+      weatherDetail = 'High ${_deg(w.max)}° · Low ${_deg(w.min)}°'
+          '${w.rainChance == null ? '' : ' · ${w.rainChance}%${nbsp}chance of rain'}';
     }
 
     return Plate(
-      child: Padding(
-        padding: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SectionHeader('Daily briefing', padding: EdgeInsets.zero),
-            if (weatherLine.isNotEmpty) ...[
-              const SizedBox(height: Space.s8),
-              Row(children: [
-                Icon(weatherIcon, size: 20, color: Palette.textSecondary),
-                const SizedBox(width: Space.s8),
-                Expanded(child: Text(weatherLine, style: tt.bodyMedium)),
-              ]),
-            ],
-            if (st.briefingCalendar) ...[
-              const SizedBox(height: Space.s8),
-              if (_calendarMissing)
-                Row(children: [
-                  Icon(Icons.event_sharp, size: 20, color: Palette.textSecondary),
-                  const SizedBox(width: Space.s8),
-                  Expanded(
-                      child: Text('Calendar not connected',
-                          style: tt.bodyMedium?.copyWith(color: Palette.textSecondary))),
-                  TextButton(onPressed: _connect, child: const Text('Connect calendar')),
-                ])
-              else if (_events != null && _events!.isEmpty)
-                Row(children: [
-                  Icon(Icons.event_available_sharp, size: 20, color: Palette.textSecondary),
-                  const SizedBox(width: Space.s8),
-                  Text('Calendar is clear', style: tt.bodyMedium),
-                ])
-              else if (_events != null)
-                for (final e in _events!.take(3))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: Space.s4),
-                    child: Row(children: [
-                      SizedBox(
-                        width: 72,
-                        child: Text(
-                            e.allDay ? 'All day' : DateFormat.jm().format(e.start),
-                            style: tt.bodyMedium?.copyWith(
-                                color: Palette.text,
-                                fontFeatures: TypeScale.tabular)),
-                      ),
-                      Expanded(
-                          child: Text(e.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: tt.bodyMedium)),
-                    ]),
-                  ),
-            ],
-            const SizedBox(height: Space.s12),
-            Row(children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader('Daily briefing',
+              padding: EdgeInsets.zero,
+              trailing: widget.compact
+                  ? IconButton(
+                      tooltip: 'Collapse',
+                      icon: const Icon(Icons.expand_less_sharp),
+                      onPressed: () => setState(() => _expanded = false))
+                  : null),
+          if (weatherLine.isNotEmpty) ...[
+            const SizedBox(height: Space.s8),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(weatherIcon, size: 20, color: Palette.textSecondary),
+              const SizedBox(width: Space.s8),
               Expanded(
-                child: FilledButton.icon(
-                  onPressed: _playing ? null : _play,
-                  icon: _playing
-                      ? const DelayedLoader(size: 18)
-                      : const Icon(Icons.play_arrow_sharp),
-                  label: const Text('Play briefing'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(weatherLine, style: tt.bodyMedium),
+                    if (weatherDetail != null)
+                      Text(weatherDetail,
+                          style: tt.bodySmall?.copyWith(color: Palette.textSecondary)),
+                  ],
                 ),
-              ),
-              IconButton(
-                tooltip: 'Stop',
-                icon: const Icon(Icons.stop_circle_sharp),
-                onPressed: _stop,
               ),
             ]),
           ],
-        ),
+          if (st.briefingCalendar) ...[
+            const SizedBox(height: Space.s8),
+            if (_calendarMissing)
+              Row(children: [
+                const Icon(Icons.event_sharp, size: 20, color: Palette.textSecondary),
+                const SizedBox(width: Space.s8),
+                Expanded(
+                    child: Text('Calendar not connected',
+                        style: tt.bodyMedium?.copyWith(color: Palette.textSecondary))),
+                TextButton(onPressed: _connect, child: const Text('Connect calendar')),
+              ])
+            else if (_events != null && _events!.isEmpty)
+              Row(children: [
+                const Icon(Icons.event_available_sharp,
+                    size: 20, color: Palette.textSecondary),
+                const SizedBox(width: Space.s8),
+                Text('Calendar is clear', style: tt.bodyMedium),
+              ])
+            else if (_events != null)
+              for (final e in _events!.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.s4),
+                  child: Row(children: [
+                    SizedBox(
+                      width: 88,
+                      child: Text(e.allDay ? 'All day' : formatClockOf(context, e.start),
+                          style: tt.bodyMedium?.copyWith(
+                              color: Palette.text, fontFeatures: TypeScale.tabular)),
+                    ),
+                    Expanded(
+                        child: Text(e.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.bodyMedium)),
+                  ]),
+                ),
+          ],
+          const SizedBox(height: Space.s12),
+          const BriefingPlayButton(expand: true),
+        ],
       ),
     );
   }

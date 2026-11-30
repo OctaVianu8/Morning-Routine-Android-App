@@ -64,14 +64,32 @@ void main() {
 
   group('voice utils', () {
     test('labels', () {
-      expect(voiceLabel('en-us-x-iom-local', 'en-US'), 'US English · iom');
-      expect(voiceLabel('en-gb-x-rjs-network', 'en-GB'), 'British English · rjs');
-      expect(voiceLabel('en-US-SMTf00', 'en-US'), 'US English · SMTf00');
-      expect(voiceLabel('en-AU-language', 'en-AU'), 'Australian English · language');
-      expect(voiceLabel('en-US', 'en-US'), 'US English');
+      expect(voiceLabel('en-us-x-iom-local', 'en-US'), 'English (US) · iom');
+      expect(voiceLabel('en-gb-x-rjs-network', 'en-GB'), 'English (UK) · rjs');
+      expect(voiceLabel('en-US-SMTf00', 'en-US'), 'English (US) · SMTf00');
+      expect(voiceLabel('en-AU-language', 'en-AU'), 'English (AU) · language');
+      expect(voiceLabel('en-US', 'en-US'), 'English (US)');
       expect(engineLabel('com.samsung.SMT'), 'Samsung text-to-speech');
       expect(engineLabel('com.google.android.tts'), 'Speech Services by Google');
       expect(engineLabel('x.y'), 'x.y');
+    });
+
+    test('friendly label numbers voices per locale by sorted name', () {
+      final raw = [
+        _v('en-us-x-iom-local', 'en-US'),
+        _v('en-us-x-iol-local', 'en-US'),
+        _v('en-us-x-tpd-network', 'en-US'),
+        _v('en-gb-x-rjs-local', 'en-GB'),
+      ];
+      expect(friendlyVoiceLabel('en-us-x-iol-local', 'en-US', raw),
+          'English (US) · Voice 1');
+      expect(friendlyVoiceLabel('en-us-x-iom-local', 'en_US', raw),
+          'English (US) · Voice 2');
+      expect(friendlyVoiceLabel('en-us-x-tpd-network', 'en-US', raw),
+          'English (US) · Voice 3');
+      expect(friendlyVoiceLabel('en-gb-x-rjs-local', 'en-GB', raw),
+          'English (UK) · Voice 1');
+      expect(friendlyVoiceLabel('missing', 'en-US', raw), 'English (US)');
     });
 
     test('filters english, groups, sorts', () {
@@ -90,7 +108,7 @@ void main() {
           ['en-us-x-iom-local', 'en-us-x-iol-local', 'en-us-x-tpd-network']);
       expect(groups.first.voices.last.offline, isFalse);
       expect(groups.first.voices.first.offline, isTrue);
-      expect(groups.first.title, 'US English');
+      expect(groups.first.title, 'English (US)');
     });
 
     test('not installed sorts after installed; empty input', () {

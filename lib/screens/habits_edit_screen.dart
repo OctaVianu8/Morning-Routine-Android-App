@@ -6,7 +6,7 @@ import '../design/components.dart';
 import '../models/habit.dart';
 import '../services/app_state.dart';
 import '../services/reminder_service.dart';
-import 'today_screen.dart' show formatMinutes;
+import '../services/time_format.dart';
 
 class HabitsEditScreen extends StatelessWidget {
   const HabitsEditScreen({super.key});
@@ -16,14 +16,16 @@ class HabitsEditScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     final habits = s.habits;
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit habits')),
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add habit',
         onPressed: () => _edit(context, null),
         child: const Icon(Icons.add_sharp),
       ),
-      body: ReorderableListView.builder(
-        padding: const EdgeInsets.only(bottom: Space.s64 + Space.s32),
+      body: CollapsingPage(
+        title: 'Edit habits',
+        bottomPadding: Space.s64 + Space.s32,
+        slivers: [
+          SliverReorderableList(
         itemCount: habits.length,
         proxyDecorator: (child, index, animation) =>
             Material(color: Palette.raised, child: child),
@@ -43,7 +45,7 @@ class HabitsEditScreen extends StatelessWidget {
               subtitle: h.reminderMinutes == null
                   ? null
                   : Text(
-                      'Reminder ${formatMinutes(context, h.reminderMinutes!)}',
+                      'Reminder ${formatMinutesOfDay(context, h.reminderMinutes!)}',
                       style: const TextStyle(
                           fontFeatures: TypeScale.tabular)),
               onTap: () => _edit(context, h),
@@ -68,6 +70,8 @@ class HabitsEditScreen extends StatelessWidget {
             ),
           );
         },
+          ),
+        ],
       ),
     );
   }
@@ -162,19 +166,36 @@ class _HabitSheetState extends State<_HabitSheet> {
             Text(existing == null ? 'New habit' : 'Edit habit',
                 style: TypeScale.section),
             const SizedBox(height: Space.s16),
-            Row(
+            TextField(
+              controller: _title,
+              autofocus: existing == null,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Title'),
+            ),
+            const SizedBox(height: Space.s16),
+            Wrap(
+              spacing: Space.s8,
+              runSpacing: Space.s8,
               children: [
-                // TODO(icon picker): replaced by the habit icon picker.
-                HabitGlyph(Habit(id: '', title: '', icon: _icon), size: 28),
-                const SizedBox(width: Space.s12),
-                Expanded(
-                  child: TextField(
-                    controller: _title,
-                    autofocus: existing == null,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(labelText: 'Title'),
+                for (final e in habitIcons.entries)
+                  Semantics(
+                    label: e.key,
+                    selected: e.key == _icon,
+                    button: true,
+                    excludeSemantics: true,
+                    child: Pressable(
+                      onTap: () => setState(() => _icon = e.key),
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        color: e.key == _icon ? Palette.on : Palette.raised,
+                        child: Icon(e.value,
+                            color: e.key == _icon
+                                ? Palette.onOn
+                                : Palette.textSecondary),
+                      ),
+                    ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: Space.s16),
@@ -185,7 +206,7 @@ class _HabitSheetState extends State<_HabitSheet> {
                     icon: const Icon(Icons.notifications_sharp),
                     label: Text(_minutes == null
                         ? 'Set reminder'
-                        : 'Reminder ${formatMinutes(context, _minutes!)}'),
+                        : 'Reminder ${formatMinutesOfDay(context, _minutes!)}'),
                     onPressed: _pickTime,
                   ),
                 ),

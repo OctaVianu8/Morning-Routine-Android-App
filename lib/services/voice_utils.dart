@@ -52,16 +52,16 @@ bool isEnglish(String locale) {
 }
 
 const _localeNames = {
-  'en-US': 'US English',
-  'en-GB': 'British English',
-  'en-AU': 'Australian English',
-  'en-IN': 'Indian English',
-  'en-CA': 'Canadian English',
-  'en-IE': 'Irish English',
-  'en-ZA': 'South African English',
-  'en-NZ': 'New Zealand English',
-  'en-NG': 'Nigerian English',
-  'en-SG': 'Singapore English',
+  'en-US': 'English (US)',
+  'en-GB': 'English (UK)',
+  'en-AU': 'English (AU)',
+  'en-IN': 'English (IN)',
+  'en-CA': 'English (CA)',
+  'en-IE': 'English (IE)',
+  'en-ZA': 'English (ZA)',
+  'en-NZ': 'English (NZ)',
+  'en-NG': 'English (NG)',
+  'en-SG': 'English (SG)',
 };
 
 String localeName(String locale) {
@@ -77,8 +77,7 @@ String localeName(String locale) {
   return 'English';
 }
 
-/// "en-us-x-iom-local" -> "US English · iom";
-/// "en-US-SMTf00" -> "US English · SMTf00".
+/// "en-us-x-iom-local" -> "English (US) · iom" (raw id; see [friendlyVoiceLabel]).
 String voiceLabel(String name, String locale) {
   var id = name.trim();
   final google = RegExp(r'^[a-zA-Z]{2,3}[-_][a-zA-Z0-9]{2,4}-x-([a-zA-Z0-9]+)',
@@ -157,3 +156,26 @@ String engineLabel(String pkg) => switch (pkg) {
       'com.samsung.SMT' => 'Samsung text-to-speech',
       _ => pkg,
     };
+
+/// Stable 1-based number of [name] among the voices of [locale]: its index
+/// in that locale's voices (unique names) sorted by name. Null if unknown.
+int? voiceNumber(String name, String locale, Iterable<Object?> rawVoices) {
+  final loc = normalizeLocale(locale).toLowerCase();
+  final names = <String>{};
+  for (final r in rawVoices) {
+    final v = TtsVoice.fromMap(r);
+    if (v != null && v.normalizedLocale.toLowerCase() == loc) names.add(v.name);
+  }
+  final sorted = names.toList()..sort();
+  final i = sorted.indexOf(name);
+  return i < 0 ? null : i + 1;
+}
+
+/// "English (US) · Voice 3": locale label plus [voiceNumber]. Falls back to
+/// just the locale label when the voice is not in [rawVoices].
+String friendlyVoiceLabel(
+    String name, String locale, Iterable<Object?> rawVoices) {
+  final n = voiceNumber(name, locale, rawVoices);
+  final base = localeName(locale);
+  return n == null ? base : '$base · Voice $n';
+}

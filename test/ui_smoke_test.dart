@@ -7,7 +7,33 @@ import 'package:morning_glory/services/app_state.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<AppState> _pump(WidgetTester tester, Size size, {Widget? home}) async {
+const _settingsPages = [
+  'Alarm & dismissal',
+  'Voice & briefing',
+  'Reminders',
+  'Smart watch',
+  'Permissions & reliability',
+];
+
+/// Opens every Settings sub-screen, scrolls through it, and comes back.
+Future<void> _visitSettings(WidgetTester tester) async {
+  for (final page in _settingsPages) {
+    await tester.ensureVisible(find.text(page));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(page));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -400));
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull, reason: page);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<AppState> _pump(WidgetTester tester, Size size,
+    {Widget? home, double textScale = 1}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -15,7 +41,14 @@ Future<AppState> _pump(WidgetTester tester, Size size, {Widget? home}) async {
   final state = await AppState.load();
   await tester.pumpWidget(ChangeNotifierProvider.value(
     value: state,
-    child: MaterialApp(home: home ?? const HomeShell()),
+    child: MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: home ?? const HomeShell(),
+    ),
   ));
   await tester.pump();
   return state;
@@ -38,14 +71,28 @@ void main() {
 
       await tester.tap(find.text('Settings').last);
       await tester.pumpAndSettle();
-      // Scroll through the whole settings list so every tile gets laid out.
-      for (var i = 0; i < 6; i++) {
-        await tester.drag(find.byType(ListView).last, const Offset(0, -400));
-        await tester.pumpAndSettle();
-      }
+      await _visitSettings(tester);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('every tab and settings page reflows at 200% text size',
+      (tester) async {
+    final state = await _pump(tester, const Size(412, 915), textScale: 2);
+    state.upsertAlarm(AlarmConfig(
+        id: 1, hour: 7, minute: 0, weekdays: {1, 2, 3, 4, 5}, label: 'Work'));
+    await tester.pump();
+    for (var i = 0; i < 4; i++) {
+      await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -400));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Alarms').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    await _visitSettings(tester);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('alarm editor opens and saves', (tester) async {
     final state = await _pump(tester, const Size(360, 640));

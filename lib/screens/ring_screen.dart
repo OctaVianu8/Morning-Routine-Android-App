@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../design/components.dart';
+import '../services/time_format.dart';
 import '../models/alarm_config.dart';
 import '../models/habit.dart';
 import '../pushup/pose_camera_view.dart';
@@ -172,7 +173,7 @@ class _RingScreenState extends State<RingScreen> {
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ),
-                  Text(DateFormat.jm().format(_now),
+                  Text(formatClockOf(context, _now),
                       style: TypeScale.number
                           .copyWith(fontSize: compact ? 28 : 44)),
                   if (label.isNotEmpty)

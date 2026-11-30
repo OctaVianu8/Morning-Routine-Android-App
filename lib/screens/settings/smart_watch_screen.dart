@@ -1,15 +1,13 @@
 import 'dart:async';
 
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../design/components.dart';
 import '../../services/app_state.dart';
+import '../../services/time_format.dart';
 import '../../services/wear_service.dart';
-
-// Moved verbatim from settings_screen.dart; to be redesigned into the
-// Smart watch sub-screen + Wake history screen.
+import 'wake_history_screen.dart';
 
 /// Describes the latest watch state as one line, e.g.
 /// "Monitoring, 42 min of data, battery 63%". Pure for testing.
@@ -36,16 +34,34 @@ String describeWatchState(WearStatus s) {
   return parts.join(', ');
 }
 
-class WatchSettingsSection extends StatefulWidget {
-  const WatchSettingsSection({super.key});
-
-  @override
-  State<WatchSettingsSection> createState() => _WatchSettingsState();
+/// "Today", "Yesterday" or a short date; with the clock time.
+String _whenText(BuildContext context, DateTime at, {bool lower = false}) {
+  final now = DateTime.now();
+  final diff = DateTime(now.year, now.month, now.day)
+      .difference(DateTime(at.year, at.month, at.day))
+      .inDays;
+  var day = diff == 0
+      ? 'Today'
+      : diff == 1
+          ? 'Yesterday'
+          : formatShortDate(at);
+  if (lower && diff <= 1) day = day.toLowerCase();
+  return '$day ${formatClockOf(context, at)}';
 }
 
-class _WatchSettingsState extends State<WatchSettingsSection> with WidgetsBindingObserver {
+/// Settings -> Smart watch: connection, dry run and the last wake signal.
+/// The per-night history lives on its own screen (it is data, not a setting).
+class SmartWatchSettingsScreen extends StatefulWidget {
+  const SmartWatchSettingsScreen({super.key});
+
+  @override
+  State<SmartWatchSettingsScreen> createState() => _SmartWatchState();
+}
+
+class _SmartWatchState extends State<SmartWatchSettingsScreen>
+    with WidgetsBindingObserver {
   WearStatus? _status;
-  List<WearNight> _nights = const [];
+  int _nightCount = 0;
   bool _loading = true;
   bool _pinging = false;
 
@@ -70,12 +86,7 @@ class _WatchSettingsState extends State<WatchSettingsSection> with WidgetsBindin
   Future<void> _loadNights() async {
     final n = await WearService.instance.history();
     if (!mounted) return;
-    setState(() => _nights = n.take(7).toList());
-  }
-
-  Future<void> _clear() async {
-    await WearService.instance.clearHistory();
-    await _loadNights();
+    setState(() => _nightCount = n.length);
   }
 
   Future<void> _refresh() async {
@@ -105,34 +116,14 @@ class _WatchSettingsState extends State<WatchSettingsSection> with WidgetsBindin
   String _lastSignal(WearStatus s) {
     final at = s.lastWakeMsgAt;
     if (at == null) return 'No wake signal received yet';
-    final now = DateTime.now();
-    final diff = DateTime(now.year, now.month, now.day)
-        .difference(DateTime(at.year, at.month, at.day))
-        .inDays;
-    final when = diff == 0
-        ? 'Today'
-        : diff == 1
-            ? 'Yesterday'
-            : DateFormat('EEE d MMM', 'en_US').format(at);
-    final time = TimeOfDay.fromDateTime(at).format(context);
-    return 'Last wake signal: $when $time \u2014 ${describeWakeResult(s.lastWakeResult)}';
+    return '${_whenText(context, at)} \u2014 ${describeWakeResult(s.lastWakeResult)}';
   }
 
   String _lastWake(WearStatus s) {
     final at = s.lastEarlyWakeAt;
     if (at == null) return '';
-    final now = DateTime.now();
-    final day = DateTime(at.year, at.month, at.day);
-    final today = DateTime(now.year, now.month, now.day);
-    final diff = today.difference(day).inDays;
-    final when = diff == 0
-        ? 'today'
-        : diff == 1
-            ? 'yesterday'
-            : DateFormat('EEE d MMM', 'en_US').format(at);
-    final time = TimeOfDay.fromDateTime(at).format(context);
     final why = s.lastEarlyWakeReason.isEmpty ? '' : ' (${s.lastEarlyWakeReason})';
-    return 'Last early wake: $when $time$why';
+    return 'Last early wake: ${_whenText(context, at, lower: true)}$why';
   }
 
   Widget _versionRow(BuildContext context, WearStatus s) {
@@ -150,12 +141,9 @@ class _WatchSettingsState extends State<WatchSettingsSection> with WidgetsBindin
             : s.watchVersionName;
         return Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.s64 + Space.s8, 0, Space.gutter, Space.s12),
+              Space.gutter, 0, Space.gutter, Space.s12),
           child: Text('Watch app $name \u2014 up to date',
-              style: const TextStyle(
-                  fontSize: 12,
-                  color: Palette.textSecondary,
-                  fontFeatures: TypeScale.tabular)),
+              style: Theme.of(context).textTheme.bodySmall),
         );
       case WatchVersionState.outdated:
         final installed = s.watchVersionName.isNotEmpty
@@ -196,156 +184,61 @@ class _WatchSettingsState extends State<WatchSettingsSection> with WidgetsBindin
       if (d.isNotEmpty) lines.add(d);
       final w = _lastWake(s);
       if (w.isNotEmpty) lines.add(w);
-      lines.add(_lastSignal(s));
     }
     final app = context.watch<AppState>();
-    return Column(children: [
-      ..._divided([
-        SwitchListTile(
-          secondary: const Icon(Icons.science_sharp),
-          title: const Text('Dry run (record only)'),
-          subtitle: const Text(
-              'The watch records when it would have woken you; the alarm rings at the normal time.'),
-          value: app.settings.smartWakeDryRun,
-          onChanged: (v) =>
-              app.updateSettings(app.settings.copyWith(smartWakeDryRun: v)),
-        ),
-        Column(children: [
-          ListTile(
-            leading: Icon(s?.watchReachable == true
-                ? Icons.watch_sharp
-                : Icons.watch_off_sharp),
-            title: Text(title),
-            subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
-            isThreeLine: lines.length > 1,
-            trailing: _loading ? const DelayedLoader() : null,
-            onTap: _refresh,
-          ),
-          if (s != null) _versionRow(context, s),
-        ]),
-        ListTile(
-          leading: const Icon(Icons.wifi_tethering_sharp),
-          title: const Text('Test connection'),
-          subtitle: const Text('The watch vibrates and answers'),
-          trailing: _pinging ? const DelayedLoader() : null,
-          onTap: _pinging ? null : _ping,
-        ),
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
-                Space.gutter, Space.s16, Space.gutter, Space.s8),
-            child: Text('Recent nights',
-                style: TextStyle(
-                    fontFamily: TypeScale.display,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: Palette.textSecondary)),
-          ),
-          if (_nights.isEmpty)
-            const ListTile(title: Text('No nights recorded yet'))
-          else
-            ..._divided([for (final n in _nights) _NightTile(night: n)]),
-        ]),
-      ]),
-      if (_nights.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.s8),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _clear,
-              icon: const Icon(Icons.delete_sharp),
-              label: const Text('Clear history'),
-            ),
-          ),
-        ),
-    ]);
-  }
-}
-
-class _NightTile extends StatelessWidget {
-  const _NightTile({required this.night});
-  final WearNight night;
-
-  static const _barWidth = 4.0;
-  static const _barHeight = 12.0;
-
-  static Color _color(String c) => switch (c) {
-        'm' => Palette.accent,
-        'h' => Palette.textSecondary,
-        'M' => Palette.text,
-        _ => Palette.hairline,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final t = night.alarmTime;
-    final date = DateFormat('EEE d MMM', 'en_US').format(t);
-    final time = TimeOfDay.fromDateTime(t).format(context);
-    final summary = summarizeTrace(night.trace);
-    const body = TextStyle(
-        fontSize: 14,
-        color: Palette.textSecondary,
-        fontFeatures: TypeScale.tabular);
-    const small = TextStyle(
-        fontSize: 12,
-        color: Palette.textMuted,
-        fontFeatures: TypeScale.tabular);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: Space.gutter, vertical: Space.s12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(
-            '$date \u00b7 alarm $time, ${night.windowMinutes} min window'
-            '${night.dryRun ? ' (dry run)' : ''}',
-            style: body.copyWith(
-                color: Palette.text, fontWeight: FontWeight.w600)),
-        Text(describeNight(night), style: body),
-        if (summary.isNotEmpty) Text(summary, style: small),
-        if (night.trace.isNotEmpty) ...[
-          const SizedBox(height: Space.s8),
-          Wrap(spacing: 2, runSpacing: 2, children: [
-            for (final c in night.trace.split(''))
-              Container(width: _barWidth, height: _barHeight, color: _color(c)),
-          ]),
-          const SizedBox(height: Space.s8),
-          Wrap(spacing: Space.s12, runSpacing: Space.s4, children: [
-            for (final e in const [
-              ('.', 'still'),
-              ('m', 'movement'),
-              ('h', 'raised heart rate'),
-              ('M', 'both'),
-            ])
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                    width: _barWidth, height: _barHeight, color: _color(e.$1)),
-                const SizedBox(width: Space.s4),
-                Text(e.$2, style: small),
+    return Scaffold(
+      body: CollapsingPage(
+        title: 'Smart watch',
+        slivers: [
+          SliverToBoxAdapter(
+            child: RowGroup(children: [
+              Column(children: [
+                ListTile(
+                  leading: Icon(s?.watchReachable == true
+                      ? Icons.watch_sharp
+                      : Icons.watch_off_sharp),
+                  title: Text(title),
+                  subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
+                  trailing: _loading ? const DelayedLoader() : null,
+                  onTap: _refresh,
+                ),
+                if (s != null) _versionRow(context, s),
               ]),
-          ]),
+              ActionRow(
+                icon: Icons.wifi_tethering_sharp,
+                title: 'Test connection',
+                subtitle: 'The watch vibrates and answers',
+                trailing: _pinging ? const DelayedLoader() : null,
+                onTap: _pinging ? null : _ping,
+              ),
+              SwitchRow(
+                title: 'Dry run (record only)',
+                subtitle:
+                    'The watch records when it would have woken you; the alarm rings at the normal time.',
+                value: app.settings.smartWakeDryRun,
+                onChanged: (v) => app
+                    .updateSettings(app.settings.copyWith(smartWakeDryRun: v)),
+              ),
+              ListTile(
+                title: const Text('Last wake signal'),
+                subtitle: Text(s == null ? '' : _lastSignal(s)),
+              ),
+              NavRow(
+                icon: Icons.bedtime_sharp,
+                title: 'Wake history',
+                value: _nightCount == 0
+                    ? null
+                    : '$_nightCount${nbsp}night${_nightCount == 1 ? '' : 's'}',
+                onTap: () async {
+                  await Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const WakeHistoryScreen()));
+                  if (mounted) unawaited(_loadNights());
+                },
+              ),
+            ]),
+          ),
         ],
-      ]),
+      ),
     );
   }
-}
-
-
-List<Widget> _divided(List<Widget> rows) => [
-      for (var i = 0; i < rows.length; i++) ...[
-        if (i > 0) const Divider(indent: Space.gutter, endIndent: Space.gutter),
-        rows[i],
-      ],
-    ];
-
-/// Settings → Smart watch sub-screen. (Stub: filled in by the watch redesign.)
-class SmartWatchSettingsScreen extends StatelessWidget {
-  const SmartWatchSettingsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: CollapsingPage(
-          title: 'Smart watch',
-          slivers: [SliverToBoxAdapter(child: WatchSettingsSection())],
-        ),
-      );
 }

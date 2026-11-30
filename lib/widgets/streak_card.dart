@@ -13,8 +13,6 @@ const _milestones = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365, 500, 1000];
 
 int _nextMilestone(int streak) =>
     _milestones.firstWhere((m) => m > streak, orElse: () => streak + 100);
-int _prevMilestone(int streak) =>
-    _milestones.lastWhere((m) => m <= streak, orElse: () => 0);
 
 bool _reduceMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -70,8 +68,7 @@ class _StreakCardState extends State<StreakCard> {
     final alive = streak > 0;
 
     final next = _nextMilestone(streak);
-    final prev = _prevMilestone(streak);
-    final String message;
+        final String message;
     if (todayDone) {
       message = 'Today is done. See you tomorrow!';
     } else if (alive) {
@@ -114,19 +111,8 @@ class _StreakCardState extends State<StreakCard> {
       const SizedBox(height: Space.s16),
       _WeekRow(days: app.lastDaysPerfect(7)),
       const SizedBox(height: Space.s16),
-      TweenAnimationBuilder<double>(
-        tween: Tween(end: habits == 0 ? 0 : done / habits),
-        duration: reduce ? Duration.zero : Motion.slow,
-        curve: Motion.curve,
-        builder: (_, v, _) => LinearProgressIndicator(
-          value: v,
-          minHeight: 6,
-          borderRadius: BorderRadius.zero,
-          color: Palette.accent,
-          backgroundColor: Palette.raised,
-        ),
-      ),
-      const SizedBox(height: Space.s8),
+      // Progress sits right under its own label; the tally says the numbers,
+      // the bar only shows the fraction (neutral colour: it is data).
       Row(children: [
         Expanded(
           child: Text('$done of $habits done today',
@@ -135,20 +121,36 @@ class _StreakCardState extends State<StreakCard> {
         ),
         const Icon(Icons.emoji_events_sharp, size: 16, color: Palette.textSecondary),
         const SizedBox(width: Space.s4),
-        Text('Best ${app.bestStreak}',
+        Text(streak > 0 && streak >= app.bestStreak
+                ? 'Personal best'
+                : 'Best ${app.bestStreak}',
             style: tt.labelLarge?.copyWith(
                 color: Palette.text, fontFeatures: TypeScale.tabular)),
       ]),
-      const SizedBox(height: Space.s4),
+      const SizedBox(height: Space.s8),
+      TweenAnimationBuilder<double>(
+        tween: Tween(end: habits == 0 ? 0 : done / habits),
+        duration: reduce ? Duration.zero : Motion.slow,
+        curve: Motion.curve,
+        builder: (_, v, _) => LinearProgressIndicator(
+          value: v,
+          minHeight: 6,
+          borderRadius: BorderRadius.zero,
+          color: Palette.text,
+          backgroundColor: Palette.raised,
+        ),
+      ),
+      const SizedBox(height: Space.s12),
       Text(
-        '${next - streak} ${next - streak == 1 ? 'day' : 'days'} to the $next-day milestone'
-        '${prev > 0 ? '  ·  $prev-day badge earned' : ''}',
-        style: tt.bodySmall?.copyWith(color: Palette.textSecondary),
+        '${next - streak} ${next - streak == 1 ? 'day' : 'days'} to the $next-day milestone',
+        style: tt.bodyMedium?.copyWith(color: Palette.textSecondary),
       ),
     ]);
 
     // The accent plate is reserved for a live streak.
-    return alive ? Plate.accent(child: content) : Plate(child: content);
+    // The next alarm owns the accent edge on Today; the flame carries the
+    // streak's colour.
+    return Plate(child: content);
   }
 }
 
@@ -161,7 +163,7 @@ class _WeekRow extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final now = DateTime.now();
     final reduce = _reduceMotion(context);
-    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const letters = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -169,7 +171,9 @@ class _WeekRow extends StatelessWidget {
           Column(children: [
             Text(
               letters[DateTime(now.year, now.month, now.day - (days.length - 1 - i)).weekday - 1],
-              style: tt.labelSmall?.copyWith(color: Palette.textMuted),
+              style: tt.labelSmall?.copyWith(
+                  color: i == days.length - 1 ? Palette.text : Palette.textMuted,
+                  fontWeight: i == days.length - 1 ? FontWeight.w700 : null),
             ),
             const SizedBox(height: Space.s4),
             AnimatedContainer(
@@ -178,7 +182,7 @@ class _WeekRow extends StatelessWidget {
               width: 32,
               height: 32,
               decoration: ShapeDecoration(
-                color: days[i] ? Palette.accent : Palette.raised,
+                color: days[i] ? Palette.on : Palette.raised,
                 shape: plateShape(
                   chamfer: 6,
                   side: i == days.length - 1 && !days[i]
@@ -187,8 +191,15 @@ class _WeekRow extends StatelessWidget {
                 ),
               ),
               child: days[i]
-                  ? const Icon(Icons.check_sharp, size: 20, color: Palette.onAccent)
+                  ? const Icon(Icons.check_sharp, size: 20, color: Palette.onOn)
                   : null,
+            ),
+            // Today is underlined.
+            Container(
+              margin: const EdgeInsets.only(top: Space.s4),
+              width: 20,
+              height: 2,
+              color: i == days.length - 1 ? Palette.text : Colors.transparent,
             ),
           ]),
       ],

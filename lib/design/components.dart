@@ -306,17 +306,32 @@ class _DelayedLoaderState extends State<DelayedLoader> {
 
 /// A small square tag in the display face (e.g. "SMART", "DRY RUN" status).
 class Tag extends StatelessWidget {
-  const Tag(this.label, {super.key, this.accent = false});
+  const Tag(this.label, {super.key, this.accent = false, this.danger = false});
 
   final String label;
+
+  /// The next/active item only.
   final bool accent;
+
+  /// A problem the user must fix (missing permission).
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
+    final bg = danger
+        ? Palette.negative
+        : accent
+            ? Palette.accent
+            : Palette.raised;
+    final fg = danger
+        ? Palette.text
+        : accent
+            ? Palette.onAccent
+            : Palette.textSecondary;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: Space.s8, vertical: 2),
       decoration: BoxDecoration(
-        color: accent ? Palette.accent : Palette.raised,
+        color: bg,
         borderRadius: const BorderRadius.all(Radius.circular(Radii.tag)),
       ),
       child: Text(
@@ -326,7 +341,7 @@ class Tag extends StatelessWidget {
           fontWeight: FontWeight.w700,
           fontSize: 14,
           height: 1.2,
-          color: accent ? Palette.onAccent : Palette.textSecondary,
+          color: fg,
         ),
       ),
     );

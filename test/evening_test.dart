@@ -94,8 +94,10 @@ void main() {
         value: state, child: const MaterialApp(home: HomeShell())));
     await tester.pump();
 
-    await tester.scrollUntilVisible(find.text('Yesterday'), 200,
-        scrollable: find.byType(Scrollable).first);
+    // Today lays its sections out eagerly (a Column in a sliver), so the
+    // segment exists off-screen; bring it into view before tapping.
+    await tester.ensureVisible(find.text('Yesterday'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Yesterday'));
     await tester.pumpAndSettle();
     expect(find.textContaining('repairs yesterday'), findsOneWidget);

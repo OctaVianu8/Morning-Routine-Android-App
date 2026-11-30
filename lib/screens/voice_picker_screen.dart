@@ -38,6 +38,7 @@ class _VoicePickerScreenState extends State<VoicePickerScreen>
   List<String> _engines = const [];
   String? _defaultEngine;
   List<VoiceGroup> _groups = const [];
+  List<Object?> _raw = const [];
   String? _playing; // "name|locale" of the row being previewed
   double? _rate;
   double? _pitch;
@@ -73,6 +74,7 @@ class _VoicePickerScreenState extends State<VoicePickerScreen>
       setState(() {
         _engines = e.engines;
         _defaultEngine = e.defaultEngine;
+        _raw = raw;
         _groups = groupEnglishVoices(raw);
         _loading = false;
       });
@@ -230,7 +232,7 @@ class _VoicePickerScreenState extends State<VoicePickerScreen>
     return ListTile(
       selected: selected,
       leading: _SelectMark(selected),
-      title: Text(v.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: Text(friendlyVoiceLabel(v.name, v.locale, _raw), maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Wrap(
         spacing: Space.s8,
         runSpacing: Space.s4,
@@ -241,7 +243,7 @@ class _VoicePickerScreenState extends State<VoicePickerScreen>
       ),
       trailing: IconButton(
         tooltip: 'Play sample',
-        color: _playing == key ? Palette.accent : Palette.textSecondary,
+        color: _playing == key ? Palette.text : Palette.textSecondary,
         icon: Icon(_playing == key ? Icons.graphic_eq_sharp : Icons.play_arrow_sharp),
         onPressed: () => _play(v),
       ),
@@ -270,7 +272,7 @@ class _SelectMark extends StatelessWidget {
         width: Space.s24,
         height: Space.s24,
         child: selected
-            ? const Icon(Icons.check_sharp, color: Palette.accent)
+            ? const Icon(Icons.check_sharp, color: Palette.text)
             : null,
       );
 }

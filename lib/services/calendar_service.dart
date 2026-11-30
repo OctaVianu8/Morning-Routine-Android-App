@@ -11,6 +11,52 @@ class DayEvent {
   final bool allDay;
 }
 
+/// Drops near-duplicate events (the same meeting synced from two calendars):
+/// same all-day flag and start (same day for all-day events) and titles that
+/// match after ignoring case, punctuation and spacing, where one contains the
+/// other or the normalised edit distance is at most 0.2. The first one wins;
+/// order is preserved. Pure.
+List<DayEvent> dedupeEvents(List<DayEvent> events) {
+  final kept = <DayEvent>[];
+  for (final e in events) {
+    if (!kept.any((k) => _sameEvent(k, e))) kept.add(e);
+  }
+  return kept;
+}
+
+final _nonWord = RegExp(r'[^\p{L}\p{N}]', unicode: true);
+String _norm(String t) => t.toLowerCase().replaceAll(_nonWord, '');
+
+bool _sameEvent(DayEvent a, DayEvent b) {
+  if (a.allDay != b.allDay) return false;
+  final sameTime = a.allDay
+      ? a.start.year == b.start.year &&
+          a.start.month == b.start.month &&
+          a.start.day == b.start.day
+      : a.start.isAtSameMomentAs(b.start);
+  if (!sameTime) return false;
+  final x = _norm(a.title), y = _norm(b.title);
+  if (x == y) return true;
+  if (x.isEmpty || y.isEmpty) return false;
+  if (x.contains(y) || y.contains(x)) return true;
+  final longest = x.length > y.length ? x.length : y.length;
+  return _editDistance(x, y) / longest <= 0.2;
+}
+
+int _editDistance(String a, String b) {
+  var prev = List<int>.generate(b.length + 1, (j) => j);
+  for (var i = 1; i <= a.length; i++) {
+    final cur = List<int>.filled(b.length + 1, 0)..[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      cur[j] = [prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost]
+          .reduce((m, v) => v < m ? v : m);
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
 /// Outcome of asking for calendar access. [blocked] means the system will not
 /// show its dialog (again); the user has to allow it in the app settings.
 enum CalendarAccess { granted, denied, blocked, error }
@@ -105,7 +151,7 @@ class CalendarService {
             allDay: e.isAllDay));
       }
       out.sort((a, b) => a.start.compareTo(b.start));
-      return out;
+      return dedupeEvents(out);
     } catch (e) {
       debugPrint('CalendarService.todayEvents failed: $e');
       return [];

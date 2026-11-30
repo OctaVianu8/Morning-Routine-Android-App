@@ -6,6 +6,7 @@ import '../design/components.dart';
 import '../models/alarm_config.dart';
 import '../services/alarm_sound_store.dart';
 import '../services/app_state.dart';
+import '../services/time_format.dart';
 import '../services/wear_service.dart';
 import 'alarms_screen.dart';
 
@@ -222,7 +223,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   Widget build(BuildContext context) {
     final defaultN = context.watch<AppState>().settings.pushupTarget;
     const secondary = TextStyle(fontSize: 13, color: Palette.textSecondary);
-    final value = TypeScale.section.copyWith(fontFeatures: TypeScale.tabular);
 
     return Scaffold(
       appBar: AppBar(
@@ -239,11 +239,12 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
         padding: const EdgeInsets.fromLTRB(
             Space.gutter, Space.s8, Space.gutter, Space.s32),
         children: [
-          Plate.accent(
+          Plate(
             onTap: _pickTime,
             padding: const EdgeInsets.symmetric(vertical: Space.s24),
             child: Center(
-              child: Text(_time.format(context), style: TypeScale.scoreboard),
+              child: Text(formatClock(context, _time.hour, _time.minute),
+                  style: TypeScale.scoreboard),
             ),
           ),
           const SectionHeader('Repeat',
@@ -313,7 +314,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                       size: 20, color: Palette.textSecondary),
                   const SizedBox(width: Space.s8),
                   Expanded(
-                    child: Text(_customName ?? 'Custom sound',
+                    child: Text(displaySoundName(_customName ?? 'Custom sound'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 14)),
@@ -330,69 +331,47 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
           const SectionHeader('Pushups',
               padding: EdgeInsets.only(top: Space.s24, bottom: Space.s8)),
           Plate(
-            padding: const EdgeInsets.symmetric(
-                horizontal: Space.s16, vertical: Space.s8),
-            child: Column(children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Use default ($defaultN)'),
+            padding: EdgeInsets.zero,
+            child: RowGroup(children: [
+              SwitchRow(
+                title: 'Use default pushups',
+                subtitle: _useDefault ? 'Uses default ($defaultN)' : null,
                 value: _useDefault,
                 onChanged: (v) => setState(() => _useDefault = v),
               ),
               if (!_useDefault)
-                Row(children: [
-                  IconButton(
-                    icon: const Icon(Icons.remove_sharp),
-                    onPressed: _pushups > 1 ? () => setState(() => _pushups--) : null,
-                  ),
-                  Expanded(
-                    child: Slider(
-                      min: 1,
-                      max: 100,
-                      divisions: 99,
-                      value: _pushups.toDouble(),
-                      label: '$_pushups',
-                      onChanged: (v) => setState(() => _pushups = v.round()),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add_sharp),
-                    onPressed: _pushups < 100 ? () => setState(() => _pushups++) : null,
-                  ),
-                  SizedBox(
-                      width: Space.s40,
-                      child: Text('$_pushups', style: value, textAlign: TextAlign.end)),
-                ]),
+                StepperRow(
+                  title: 'Pushups for this alarm',
+                  value: _pushups,
+                  min: 1,
+                  max: 100,
+                  onChanged: (v) => setState(() => _pushups = v),
+                ),
             ]),
           ),
           const SectionHeader('Smart wake-up (watch)',
               padding: EdgeInsets.only(top: Space.s24, bottom: Space.s8)),
           Plate(
+            padding: EdgeInsets.zero,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Slider(
-                    min: 0,
-                    max: 60,
-                    divisions: 12,
-                    value: _smart.toDouble(),
-                    label: _smart == 0 ? 'Off' : '$_smart min',
-                    onChanged: (v) => setState(() => _smart = (v / 5).round() * 5),
-                  ),
-                ),
-                SizedBox(
-                    width: Space.s64 + Space.s8,
-                    child: Text(_smart == 0 ? 'Off' : '$_smart min',
-                        style: value, textAlign: TextAlign.end)),
-              ]),
-              Text(
-                  _smart == 0
-                      ? 'Off'
-                      : 'Ring up to $_smart min early when your watch detects light sleep',
-                  style: secondary),
+              SliderRow(
+                title: 'Window',
+                subtitle: _smart == 0
+                    ? 'Off'
+                    : 'Ring up to $_smart${nbsp}min early when your watch detects light sleep',
+                value: _smart.toDouble(),
+                min: 0,
+                max: 60,
+                divisions: 12,
+                label: _smart == 0 ? 'Off' : '$_smart${nbsp}min',
+                minLabel: 'Off',
+                maxLabel: '60${nbsp}min',
+                onChanged: (v) => setState(() => _smart = (v / 5).round() * 5),
+              ),
               if (_smart > 0 && !_watchReachable)
                 const Padding(
-                  padding: EdgeInsets.only(top: Space.s4),
+                  padding: EdgeInsets.fromLTRB(
+                      Space.gutter, 0, Space.gutter, Space.s12),
                   child: Text(
                       'No watch connected \u2014 the alarm will ring at the set time',
                       style: TextStyle(fontSize: 13, color: Palette.negative)),
@@ -435,11 +414,11 @@ class _DayToggle extends StatelessWidget {
           height: Space.s48,
           alignment: Alignment.center,
           decoration: ShapeDecoration(
-            color: selected ? Palette.accent : Palette.card,
+            color: selected ? Palette.on : Palette.card,
             shape: plateShape(
               chamfer: Radii.chamferSmall,
               side: BorderSide(
-                  color: selected ? Palette.accent : Palette.hairline),
+                  color: selected ? Palette.on : Palette.hairline),
             ),
           ),
           child: Text(label,
@@ -448,7 +427,7 @@ class _DayToggle extends StatelessWidget {
                   fontFamily: TypeScale.display,
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
-                  color: selected ? Palette.onAccent : Palette.textSecondary)),
+                  color: selected ? Palette.onOn : Palette.textSecondary)),
         ),
       ),
     );

@@ -4,11 +4,17 @@ import 'package:provider/provider.dart';
 import '../models/alarm_config.dart';
 import '../services/app_state.dart';
 import '../design/components.dart';
+import '../services/time_format.dart';
 import 'alarm_edit_screen.dart';
 
 String formatTime(BuildContext context, int hour, int minute) =>
-    MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay(hour: hour, minute: minute));
+    formatClock(context, hour, minute);
+
+/// A sound file name without its audio extension ("wake.mp3" -> "wake").
+String displaySoundName(String name) => name.replaceFirst(
+    RegExp(r'\.(mp3|m4a|wav|ogg|oga|aac|flac|opus|wma|amr|3gp|mp4)$',
+        caseSensitive: false),
+    '');
 
 String repeatSummary(Set<int> days) {
   if (days.isEmpty) return 'Once';
@@ -43,8 +49,11 @@ class AlarmsScreen extends StatelessWidget {
     final alarms = app.alarms;
 
     if (alarms.isEmpty) {
-      return Align(
-        alignment: Alignment.centerLeft,
+      return CollapsingPage(
+        title: 'Alarms',
+        bottomPadding: 96,
+        slivers: [
+          SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.all(Space.gutter),
           child: Column(
@@ -62,6 +71,8 @@ class AlarmsScreen extends StatelessWidget {
                         color: Palette.textSecondary)),
               ]),
         ),
+          ),
+        ],
       );
     }
 
@@ -76,20 +87,14 @@ class AlarmsScreen extends StatelessWidget {
       }
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-          Space.gutter, Space.s8, Space.gutter, 96),
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.s8),
-          child: Text(
-            next == null
-                ? 'All alarms are off'
-                : 'Rings in ${relativeTime(next.difference(now))}',
-            style: TypeScale.section.copyWith(
-                color: next == null ? Palette.textSecondary : Palette.accent),
-          ),
-        ),
+    return CollapsingPage(
+      title: 'Alarms',
+      bottomPadding: 96,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, 0),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
         for (final a in alarms)
           Dismissible(
             key: ValueKey(a.id),
@@ -116,12 +121,17 @@ class AlarmsScreen extends StatelessWidget {
               child: _AlarmPlate(
                 alarm: a,
                 isNext: a.id == nextId,
-                pushups: app.pushupTargetFor(a.id),
+                nextIn: a.id == nextId && next != null
+                    ? next.difference(now)
+                    : null,
                 onTap: () => openEditor(context, existing: a),
                 onToggle: (v) => app.upsertAlarm(a.copyWith(enabled: v)),
               ),
             ),
           ),
+            ]),
+          ),
+        ),
       ],
     );
   }
@@ -132,14 +142,14 @@ class _AlarmPlate extends StatelessWidget {
   const _AlarmPlate({
     required this.alarm,
     required this.isNext,
-    required this.pushups,
+    required this.nextIn,
     required this.onTap,
     required this.onToggle,
   });
 
   final AlarmConfig alarm;
   final bool isNext;
-  final int pushups;
+  final Duration? nextIn;
   final VoidCallback onTap;
   final ValueChanged<bool> onToggle;
 
@@ -151,50 +161,31 @@ class _AlarmPlate extends StatelessWidget {
     final content = Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(formatTime(context, a.hour, a.minute),
+          if (nextIn != null && a.enabled) ...[
+            Text('Next \u00b7 in ${durationText(nextIn!)}',
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Palette.accent)),
+            const SizedBox(height: Space.s4),
+          ],
+          Text(formatClock(context, a.hour, a.minute),
               style: TypeScale.number.copyWith(
                   color: a.enabled ? Palette.text : Palette.textMuted)),
           const SizedBox(height: Space.s8),
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(
-                  text: [
-                if (a.label.isNotEmpty) a.label,
-                repeatSummary(a.weekdays),
-                '$pushups pushups',
-              ].join(' \u00b7 ')),
-              if (a.smartWakeMinutes > 0) ...[
-                const TextSpan(text: ' \u00b7 '),
-                const WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: Icon(Icons.watch_sharp,
-                        size: 16, color: Palette.textSecondary)),
-                TextSpan(text: ' \u2264 ${a.smartWakeMinutes} min early'),
-              ],
-            ]),
-            style: secondary,
-          ),
-          if (a.weekdays.isNotEmpty) ...[
-            const SizedBox(height: Space.s8),
-            Wrap(spacing: Space.s4, runSpacing: Space.s4, children: [
-              for (var d = DateTime.monday; d <= DateTime.sunday; d++)
-                _DayCell(_dayNames[d - 1], a.weekdays.contains(d)),
-            ]),
-          ],
-          if (a.hasCustomSound && (a.customSoundName ?? '').isNotEmpty)
+          if (a.label.isNotEmpty) Text(a.label, style: secondary),
+          _DaysLine(a.weekdays),
+          if (a.smartWakeMinutes > 0 || a.pushupsOverride != null)
             Padding(
-              padding: const EdgeInsets.only(top: Space.s8),
-              child: Row(children: [
-                const Icon(Icons.music_note_sharp,
-                    size: 16, color: Palette.textSecondary),
-                const SizedBox(width: Space.s4),
-                Expanded(
-                  child: Text(a.customSoundName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: secondary),
-                ),
-              ]),
+              padding: const EdgeInsets.only(top: Space.s4),
+              child: Text(
+                  [
+                    if (a.smartWakeMinutes > 0)
+                      'Smart wake ${a.smartWakeMinutes}${nbsp}min',
+                    if (a.pushupsOverride != null)
+                      '${a.pushupsOverride}${nbsp}pushups',
+                  ].join(' \u00b7 '),
+                  style: secondary),
             ),
         ]),
       ),
@@ -210,28 +201,32 @@ class _AlarmPlate extends StatelessWidget {
 
 const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/// Small square weekday indicator (read-only).
-class _DayCell extends StatelessWidget {
-  const _DayCell(this.label, this.on);
-  final String label;
-  final bool on;
+/// The one day display on a card: plain text, active days bold and bright,
+/// inactive days muted. Not boxed, so nothing looks tappable.
+class _DaysLine extends StatelessWidget {
+  const _DaysLine(this.days);
+  final Set<int> days;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Space.s4, vertical: 2),
-      decoration: BoxDecoration(
-        color: on ? Palette.raised : const Color(0x00000000),
-        border: Border.all(color: on ? Palette.raised : Palette.hairline),
-        borderRadius: const BorderRadius.all(Radius.circular(Radii.tag)),
-      ),
-      child: Text(label,
+    if (days.isEmpty) {
+      return const Text('Once',
           style: TextStyle(
-              fontFamily: TypeScale.display,
+              fontSize: 14,
+              height: 1.3,
               fontWeight: FontWeight.w700,
-              fontSize: 13,
-              height: 1.2,
-              color: on ? Palette.text : Palette.textMuted)),
-    );
+              color: Palette.text));
+    }
+    return Text.rich(TextSpan(children: [
+      for (var d = DateTime.monday; d <= DateTime.sunday; d++) ...[
+        if (d > DateTime.monday) const TextSpan(text: ' '),
+        TextSpan(
+          text: _dayNames[d - 1],
+          style: TextStyle(
+              fontWeight: days.contains(d) ? FontWeight.w700 : FontWeight.w400,
+              color: days.contains(d) ? Palette.text : Palette.textMuted),
+        ),
+      ],
+    ]), style: const TextStyle(fontSize: 14, height: 1.3));
   }
 }

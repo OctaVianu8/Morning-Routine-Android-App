@@ -37,12 +37,9 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _index = 0);
   }
 
-  static const _titles = ['MorningGlory', 'Alarms', 'Settings'];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_titles[_index])),
       body: IndexedStack(
         index: _index,
         children: const [TodayScreen(), AlarmsScreen(), SettingsScreen()],
