@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../design/components.dart';
 import 'pushup_counter.dart';
 
 /// Front-camera preview that detects pushups with ML Kit pose detection.
@@ -260,8 +261,9 @@ class _PushupCameraViewState extends State<PushupCameraView>
     final c = _controller;
     if (c == null || !c.value.isInitialized) {
       return const ColoredBox(
-        color: Color(0xFF000000),
-        child: Center(child: CircularProgressIndicator()),
+        color: Palette.deepest,
+        child: Center(
+            child: CircularProgressIndicator(color: Palette.accent)),
       );
     }
     // CameraValue.aspectRatio is the sensor's (landscape) ratio; CameraPreview
@@ -272,7 +274,7 @@ class _PushupCameraViewState extends State<PushupCameraView>
     final mirror = _camera?.lensDirection == CameraLensDirection.front;
     return ClipRect(
       child: ColoredBox(
-        color: const Color(0xFF000000),
+        color: Palette.deepest,
         child: SizedBox.expand(
           child: FittedBox(
             fit: BoxFit.cover,
@@ -292,8 +294,8 @@ class _PushupCameraViewState extends State<PushupCameraView>
                         mirror: mirror,
                         color: _phase == PushupPhase.notInPosition ||
                                 _phase == PushupPhase.noBody
-                            ? const Color(0xFFFFB300)
-                            : const Color(0xFF43A047),
+                            ? Palette.text
+                            : Palette.accent,
                       ),
                     ),
                 ],
@@ -307,21 +309,21 @@ class _PushupCameraViewState extends State<PushupCameraView>
 
   Widget _buildError(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xFF000000),
+      color: Palette.deepest,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(Space.s24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.videocam_off, color: Color(0xFFFFFFFF), size: 48),
-              const SizedBox(height: 16),
+              const Icon(Icons.videocam_off_sharp, color: Palette.text, size: 48),
+              const SizedBox(height: Space.s16),
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 16),
+                style: const TextStyle(color: Palette.text, fontSize: 16),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: Space.s16),
               FilledButton(
                 onPressed: () async {
                   if (_permanentlyDenied) {
@@ -384,8 +386,8 @@ class _SkeletonPainter extends CustomPainter {
     final line = Paint()
       ..color = color
       ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round;
-    final dot = Paint()..color = const Color(0xFFFFFFFF);
+      ..strokeCap = StrokeCap.butt;
+    final dot = Paint()..color = Palette.text;
     for (final b in _bones) {
       final a = pose.landmarks[b[0]], c = pose.landmarks[b[1]];
       if (a == null || c == null) continue;

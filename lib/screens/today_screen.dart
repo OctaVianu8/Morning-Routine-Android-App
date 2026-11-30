@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../design/components.dart';
 import '../models/alarm_config.dart';
 import '../models/habit.dart';
 import '../services/app_state.dart';
@@ -74,7 +75,6 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final now = DateTime.now();
     final habits = s.enabledHabits;
@@ -89,33 +89,23 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
         : DateTime(now.year, now.month, now.day);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(
+          Space.gutter, Space.s8, Space.gutter, Space.s24),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_greeting(now), style: tt.headlineMedium),
-                  Text(DateFormat.MMMMEEEEd().format(now),
-                      style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
+        Text(_greeting(now), style: TypeScale.title),
+        const SizedBox(height: Space.s4),
+        Text(DateFormat.MMMMEEEEd().format(now),
+            style: tt.bodyLarge?.copyWith(color: Palette.textSecondary)),
+        const SizedBox(height: Space.s16),
         const StreakCard(),
         if (s.settings.briefingEnabled) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.s12),
           const _BriefingCard(),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.s12),
         _NextAlarmCard(alarms: s.alarms, now: now),
-        const SizedBox(height: 16),
-        Text('Morning checklist', style: tt.titleMedium),
-        const SizedBox(height: 8),
+        const SectionHeader('Morning checklist',
+            padding: EdgeInsets.fromLTRB(0, Space.s24, 0, Space.s12)),
         SegmentedButton<bool>(
           showSelectedIcon: false,
           segments: const [
@@ -127,30 +117,33 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
         ),
         if (_yesterday)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: Space.s8),
             child: Text("Ticking here repairs yesterday's streak",
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                style: tt.bodySmall?.copyWith(color: Palette.textSecondary)),
           ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.s12),
         if (habits.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
+            padding: const EdgeInsets.symmetric(vertical: Space.s24),
             child: Text('No habits enabled. Tap "Edit habits" to add some.',
-                style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                style: tt.bodyMedium?.copyWith(color: Palette.textSecondary)),
           ),
         for (final h in habits)
-          _HabitTile(
-            habit: h,
-            state: s,
-            day: day,
-            isToday: !_yesterday,
-            onChanged: (v) => _toggle(s, h, v, day),
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.s8),
+            child: _HabitTile(
+              habit: h,
+              state: s,
+              day: day,
+              isToday: !_yesterday,
+              onChanged: (v) => _toggle(s, h, v, day),
+            ),
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.s8),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(Icons.edit_sharp, size: 20),
             label: const Text('Edit habits'),
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const HabitsEditScreen())),
@@ -168,48 +161,44 @@ class _NextAlarmCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     DateTime? next;
     for (final a in alarms.where((a) => a.enabled)) {
       final t = a.nextOccurrence(now);
       if (next == null || t.isBefore(next)) next = t;
     }
-    return Card(
-      color: cs.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(Icons.alarm, size: 32, color: cs.onPrimaryContainer),
-            const SizedBox(width: 16),
-            Expanded(
-              child: next == null
-                  ? Text('No alarm set',
-                      style: tt.titleMedium?.copyWith(color: cs.onPrimaryContainer))
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          TimeOfDay.fromDateTime(next).format(context),
-                          style: tt.headlineSmall
-                              ?.copyWith(color: cs.onPrimaryContainer),
-                        ),
-                        Text(
-                          'in ${_until(next.difference(now))}',
-                          style: tt.bodyMedium
-                              ?.copyWith(color: cs.onPrimaryContainer),
-                        ),
-                      ],
-                    ),
+    return Plate(
+      child: Row(
+        children: [
+          const Icon(Icons.alarm_sharp, size: 24, color: Palette.textSecondary),
+          const SizedBox(width: Space.s16),
+          Expanded(
+            child: next == null
+                ? Text('No alarm set',
+                    style: tt.titleMedium?.copyWith(color: Palette.text))
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        TimeOfDay.fromDateTime(next).format(context),
+                        style: TypeScale.number,
+                      ),
+                      const SizedBox(height: Space.s4),
+                      Text(
+                        'in ${_until(next.difference(now))}',
+                        style: tt.bodyMedium?.copyWith(
+                            color: Palette.textSecondary,
+                            fontFeatures: TypeScale.tabular),
+                      ),
+                    ],
+                  ),
+          ),
+          if (next == null)
+            OutlinedButton(
+              onPressed: () => AlarmsScreen.openEditor(context),
+              child: const Text('Add alarm'),
             ),
-            if (next == null)
-              FilledButton(
-                onPressed: () => AlarmsScreen.openEditor(context),
-                child: const Text('Add alarm'),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -241,60 +230,59 @@ class _HabitTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final done = state.isDone(habit.id, day);
     final isPushups = habit.id == Habit.pushupsId;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => onChanged(!done),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            children: [
-              Opacity(
-                opacity: done ? 0.5 : 1,
-                child: Text(habit.emoji, style: const TextStyle(fontSize: 26)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      habit.title,
-                      style: tt.bodyLarge?.copyWith(
-                        decoration: done ? TextDecoration.lineThrough : null,
-                        color: done ? cs.onSurface.withValues(alpha: 0.5) : null,
-                      ),
-                    ),
-                    if (habit.reminderMinutes != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Chip(
-                          visualDensity: VisualDensity.compact,
-                          avatar: const Icon(Icons.notifications_none, size: 16),
-                          label: Text(formatMinutes(context, habit.reminderMinutes!)),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (isPushups && !done && isToday)
-                TextButton(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => const RingScreen(alarmId: -1, practice: true))),
-                  child: const Text('Start'),
-                ),
-              Checkbox(
-                value: done,
-                onChanged: (v) => onChanged(v ?? false),
-              ),
-            ],
+    return Plate(
+      chamfer: Radii.chamferSmall,
+      padding: const EdgeInsets.symmetric(
+          horizontal: Space.s12, vertical: Space.s4),
+      onTap: () => onChanged(!done),
+      child: Row(
+        children: [
+          Opacity(
+            opacity: done ? 0.5 : 1,
+            child: Text(habit.emoji, style: const TextStyle(fontSize: 26)),
           ),
-        ),
+          const SizedBox(width: Space.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  habit.title,
+                  style: tt.bodyLarge?.copyWith(
+                    decoration: done ? TextDecoration.lineThrough : null,
+                    color: done ? Palette.textMuted : Palette.text,
+                  ),
+                ),
+                if (habit.reminderMinutes != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Space.s4),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.notifications_none_sharp,
+                          size: 16, color: Palette.textSecondary),
+                      const SizedBox(width: Space.s4),
+                      Text(formatMinutes(context, habit.reminderMinutes!),
+                          style: tt.bodySmall?.copyWith(
+                              color: Palette.textSecondary,
+                              fontFeatures: TypeScale.tabular)),
+                    ]),
+                  ),
+              ],
+            ),
+          ),
+          if (isPushups && !done && isToday)
+            TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const RingScreen(alarmId: -1, practice: true))),
+              child: const Text('Start'),
+            ),
+          Checkbox(
+            value: done,
+            onChanged: (v) => onChanged(v ?? false),
+          ),
+        ],
       ),
     );
   }
@@ -390,23 +378,22 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
   Future<void> _stop() => TtsService.instance.stop();
 
   IconData _icon(int code) {
-    if (code == 0 || code == 1) return Icons.wb_sunny_outlined;
-    if (code == 2 || code == 3) return Icons.cloud_outlined;
+    if (code == 0 || code == 1) return Icons.wb_sunny_sharp;
+    if (code == 2 || code == 3) return Icons.cloud_sharp;
     if (code == 45 || code == 48) return Icons.foggy;
-    if (code >= 71 && code <= 77 || code == 85 || code == 86) return Icons.ac_unit;
-    if (code >= 95) return Icons.thunderstorm_outlined;
-    return Icons.water_drop_outlined;
+    if (code >= 71 && code <= 77 || code == 85 || code == 86) return Icons.ac_unit_sharp;
+    if (code >= 95) return Icons.thunderstorm_sharp;
+    return Icons.water_drop_sharp;
   }
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final st = context.watch<AppState>().settings;
     final w = _weather;
 
     String weatherLine;
-    IconData weatherIcon = Icons.cloud_outlined;
+    IconData weatherIcon = Icons.cloud_sharp;
     if (!st.briefingWeather) {
       weatherLine = '';
     } else if (!st.hasCity) {
@@ -421,48 +408,50 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
           '${st.cityLabel.isEmpty ? '' : ' \u00b7 ${st.cityLabel.split(',').first}'}';
     }
 
-    return Card(
+    return Plate(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Daily briefing', style: tt.titleMedium),
+            const SectionHeader('Daily briefing', padding: EdgeInsets.zero),
             if (weatherLine.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.s8),
               Row(children: [
-                Icon(weatherIcon, size: 20, color: cs.primary),
-                const SizedBox(width: 8),
+                Icon(weatherIcon, size: 20, color: Palette.textSecondary),
+                const SizedBox(width: Space.s8),
                 Expanded(child: Text(weatherLine, style: tt.bodyMedium)),
               ]),
             ],
             if (st.briefingCalendar) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.s8),
               if (_calendarMissing)
                 Row(children: [
-                  Icon(Icons.event_outlined, size: 20, color: cs.primary),
-                  const SizedBox(width: 8),
+                  Icon(Icons.event_sharp, size: 20, color: Palette.textSecondary),
+                  const SizedBox(width: Space.s8),
                   Expanded(
                       child: Text('Calendar not connected',
-                          style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant))),
+                          style: tt.bodyMedium?.copyWith(color: Palette.textSecondary))),
                   TextButton(onPressed: _connect, child: const Text('Connect calendar')),
                 ])
               else if (_events != null && _events!.isEmpty)
                 Row(children: [
-                  Icon(Icons.event_available_outlined, size: 20, color: cs.primary),
-                  const SizedBox(width: 8),
+                  Icon(Icons.event_available_sharp, size: 20, color: Palette.textSecondary),
+                  const SizedBox(width: Space.s8),
                   Text('Calendar is clear', style: tt.bodyMedium),
                 ])
               else if (_events != null)
                 for (final e in _events!.take(3))
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
+                    padding: const EdgeInsets.only(bottom: Space.s4),
                     child: Row(children: [
                       SizedBox(
                         width: 72,
                         child: Text(
                             e.allDay ? 'All day' : DateFormat.jm().format(e.start),
-                            style: tt.bodyMedium?.copyWith(color: cs.primary)),
+                            style: tt.bodyMedium?.copyWith(
+                                color: Palette.text,
+                                fontFeatures: TypeScale.tabular)),
                       ),
                       Expanded(
                           child: Text(e.title,
@@ -472,23 +461,20 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
                     ]),
                   ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.s12),
             Row(children: [
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _playing ? null : _play,
                   icon: _playing
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.play_arrow),
+                      ? const DelayedLoader(size: 18)
+                      : const Icon(Icons.play_arrow_sharp),
                   label: const Text('Play briefing'),
                 ),
               ),
               IconButton(
                 tooltip: 'Stop',
-                icon: const Icon(Icons.stop_circle_outlined),
+                icon: const Icon(Icons.stop_circle_sharp),
                 onPressed: _stop,
               ),
             ]),

@@ -17,10 +17,9 @@ class VoiceSettingsTile extends StatelessWidget {
         ? 'System default'
         : voiceLabel(name, st.ttsVoiceLocale ?? 'en-US');
     return ListTile(
-      leading: const Icon(Icons.record_voice_over_outlined),
       title: Text('Voice: $current', maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: const Text('Pick a more natural voice, speed and pitch'),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(Icons.chevron_right_sharp),
       onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const VoicePickerScreen())),
     );

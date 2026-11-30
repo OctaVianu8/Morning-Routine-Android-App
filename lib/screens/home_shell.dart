@@ -51,7 +51,7 @@ class _HomeShellState extends State<HomeShell> {
           ? FloatingActionButton(
               onPressed: () => AlarmsScreen.openEditor(context),
               tooltip: 'Add alarm',
-              child: const Icon(Icons.add),
+              child: const Icon(Icons.add_sharp),
             )
           : null,
       bottomNavigationBar: NavigationBar(
@@ -59,16 +59,16 @@ class _HomeShellState extends State<HomeShell> {
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
           NavigationDestination(
-              icon: Icon(Icons.wb_sunny_outlined),
-              selectedIcon: Icon(Icons.wb_sunny),
+              icon: Icon(Icons.wb_sunny_sharp),
+              selectedIcon: Icon(Icons.wb_sunny_sharp),
               label: 'Today'),
           NavigationDestination(
-              icon: Icon(Icons.alarm_outlined),
-              selectedIcon: Icon(Icons.alarm),
+              icon: Icon(Icons.alarm_sharp),
+              selectedIcon: Icon(Icons.alarm_sharp),
               label: 'Alarms'),
           NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
+              icon: Icon(Icons.settings_sharp),
+              selectedIcon: Icon(Icons.settings_sharp),
               label: 'Settings'),
         ],
       ),

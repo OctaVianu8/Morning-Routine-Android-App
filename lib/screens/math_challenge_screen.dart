@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/components.dart';
+
 /// Escape hatch for the ring screen. Pops `true` once every problem is solved;
 /// a wrong answer restarts from problem 1 with fresh problems.
 class MathChallengeScreen extends StatefulWidget {
@@ -69,54 +71,78 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
+    final total = _problems.length;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) Navigator.of(context).pop(false);
       },
       child: Scaffold(
+        backgroundColor: Palette.deepest,
         appBar: AppBar(
           title: const Text('Prove you are awake'),
           leading: BackButton(onPressed: () => Navigator.of(context).pop(false)),
         ),
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(Space.s24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Problem ${_index + 1} of ${_problems.length}',
-                    textAlign: TextAlign.center, style: tt.titleMedium),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(value: _index / _problems.length),
-                const SizedBox(height: 32),
+                Text('Problem ${_index + 1} of $total',
+                    textAlign: TextAlign.center,
+                    style: TypeScale.section
+                        .copyWith(color: Palette.textSecondary)),
+                const SizedBox(height: Space.s12),
+                // One segment per problem; solved ones fill with the accent.
+                Row(children: [
+                  for (var i = 0; i < total; i++) ...[
+                    if (i > 0) const SizedBox(width: Space.s4),
+                    Expanded(
+                      child: SizedBox(
+                        height: Space.s8,
+                        child: ColoredBox(
+                          color: i < _index ? Palette.accent : Palette.raised,
+                        ),
+                      ),
+                    ),
+                  ],
+                ]),
+                const SizedBox(height: Space.s40),
                 Text(_problems[_index].text,
                     textAlign: TextAlign.center,
-                    style: tt.displayMedium?.copyWith(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: _ctrl,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  textAlign: TextAlign.center,
-                  style: tt.headlineMedium,
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    hintText: 'Answer',
+                    style: TypeScale.scoreboard.copyWith(fontSize: 72)),
+                const SizedBox(height: Space.s24),
+                Plate(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s16, vertical: Space.s8),
+                  child: TextField(
+                    controller: _ctrl,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    textAlign: TextAlign.center,
+                    cursorColor: Palette.accent,
+                    style: TypeScale.number.copyWith(fontSize: 48),
+                    decoration: const InputDecoration(
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      hintText: 'Answer',
+                    ),
+                    onSubmitted: (_) => _submit(),
                   ),
-                  onSubmitted: (_) => _submit(),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: Space.s12),
                 SizedBox(
-                  height: 24,
+                  height: Space.s24,
                   child: Text(_error ?? '',
-                      textAlign: TextAlign.center, style: TextStyle(color: cs.error)),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Palette.negative)),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: Space.s8),
                 FilledButton(onPressed: _submit, child: const Text('Submit')),
               ],
             ),

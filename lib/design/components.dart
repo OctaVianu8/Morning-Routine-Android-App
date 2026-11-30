@@ -55,7 +55,12 @@ class Plate extends StatelessWidget {
           side: BorderSide(color: borderColor, width: 1),
         ),
       ),
-      child: Padding(padding: padding, child: child),
+      // Transparent Material so ListTiles/InkWells inside a plate have a
+      // surface to paint on (the plate's own colour is painted above).
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(padding: padding, child: child),
+      ),
     );
     if (onTap != null) {
       plate = Pressable(

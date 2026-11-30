@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../design/components.dart';
 import '../models/alarm_config.dart';
 import '../models/habit.dart';
 import '../pushup/pose_camera_view.dart';
@@ -130,73 +131,123 @@ class _RingScreenState extends State<RingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final settings = _app.settings;
-    const onDark = Colors.white;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     final remainingSec = settings.fallbackDelaySec - _now.difference(_opened).inSeconds;
     final label = _alarm?.label ?? '';
     final size = MediaQuery.sizeOf(context);
     final compact = size.height < 520; // landscape phone
-    final ring = compact ? size.height * 0.34 : 200.0;
+    final gap = compact ? Space.s8 : Space.s16;
+    // Scoreboard digits: as large as the screen allows, readable from the floor.
+    final digits = compact ? size.height * 0.42 : 176.0;
+    final progress = (_count / _target).clamp(0.0, 1.0);
 
     final overlay = _success
-        ? Container(
-            color: Colors.black87,
-            alignment: Alignment.center,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.check_circle, size: 120, color: cs.primary),
-              const SizedBox(height: 16),
-              Text(widget.practice ? 'Practice complete!' : 'Alarm off. Great job!',
-                  style: tt.headlineMedium?.copyWith(color: onDark)),
-            ]),
+        ? ColoredBox(
+            color: Palette.deepest,
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.check_sharp, size: 96, color: Palette.accent),
+                const SizedBox(height: Space.s16),
+                Text(
+                    widget.practice
+                        ? 'Practice complete!'
+                        : 'Alarm off. Great job!',
+                    textAlign: TextAlign.center,
+                    style: TypeScale.title),
+              ]),
+            ),
           )
         : SafeArea(
             child: Padding(
-              padding: EdgeInsets.all(compact ? 8 : 20),
+              padding: EdgeInsets.all(compact ? Space.s8 : Space.s20),
               child: Column(
                 children: [
                   if (widget.practice)
                     Align(
                       alignment: Alignment.centerRight,
-                      child: IconButton.filledTonal(
-                        icon: const Icon(Icons.close),
+                      child: IconButton(
+                        icon: const Icon(Icons.close_sharp, size: 24),
+                        color: Palette.text,
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ),
                   Text(DateFormat.jm().format(_now),
-                      style: (compact ? tt.headlineSmall : tt.displayMedium)
-                          ?.copyWith(color: onDark, fontWeight: FontWeight.w300)),
+                      style: TypeScale.number
+                          .copyWith(fontSize: compact ? 28 : 44)),
                   if (label.isNotEmpty)
-                    Text(label, style: tt.titleMedium?.copyWith(color: onDark)),
+                    Text(label,
+                        style: const TextStyle(
+                            fontSize: 16, color: Palette.textSecondary)),
                   const Spacer(),
-                  SizedBox(
-                    width: ring,
-                    height: ring,
-                    child: Stack(alignment: Alignment.center, children: [
-                      SizedBox.expand(
-                        child: CircularProgressIndicator(
-                          value: (_count / _target).clamp(0.0, 1.0),
-                          strokeWidth: compact ? 8 : 12,
-                          backgroundColor: Colors.white24,
+                  Plate(
+                    color: Palette.deepest.withValues(alpha: 0.78),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: Space.s24,
+                        vertical: compact ? Space.s8 : Space.s16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Reps done, hit by a short scale-up whenever a rep counts.
+                        TweenAnimationBuilder<double>(
+                          key: ValueKey(_count),
+                          tween: Tween(
+                              begin: (_count == 0 || reduce)
+                                  ? 1.0
+                                  : Motion.enterScale,
+                              end: 1.0),
+                          duration: reduce ? Duration.zero : Motion.base,
+                          curve: Motion.curve,
+                          builder: (context, scale, child) =>
+                              Transform.scale(scale: scale, child: child),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '$_count',
+                              style: TypeScale.scoreboard.copyWith(
+                                fontSize: digits,
+                                color: _count > 0
+                                    ? Palette.accent
+                                    : Palette.text,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      Text('$_count / $_target',
-                          style: (compact ? tt.headlineSmall : tt.displaySmall)
-                              ?.copyWith(color: onDark, fontWeight: FontWeight.bold)),
-                    ]),
-                  ),
-                  SizedBox(height: compact ? 6 : 16),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 4 : 10),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(16),
+                        SizedBox(height: gap),
+                        // Progress toward the target.
+                        SizedBox(
+                          height: Space.s8,
+                          child: ColoredBox(
+                            color: Palette.raised,
+                            child: AnimatedFractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: progress,
+                              duration: reduce ? Duration.zero : Motion.base,
+                              curve: Motion.curve,
+                              child: const ColoredBox(color: Palette.accent),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: gap),
+                        Text('/ $_target',
+                            textAlign: TextAlign.center,
+                            style: TypeScale.number.copyWith(
+                                fontSize: compact ? 28 : 44,
+                                color: Palette.textSecondary)),
+                      ],
                     ),
+                  ),
+                  SizedBox(height: gap),
+                  Plate(
+                    color: Palette.deepest.withValues(alpha: 0.78),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: Space.s16,
+                        vertical: compact ? Space.s4 : Space.s12),
                     child: Text(_hint,
                         textAlign: TextAlign.center,
-                        style: (compact ? tt.titleMedium : tt.titleLarge)
-                            ?.copyWith(color: onDark)),
+                        style: TypeScale.section
+                            .copyWith(fontSize: compact ? 18 : 22)),
                   ),
                   const Spacer(),
                   if (!widget.practice && settings.fallbackEnabled)
@@ -206,7 +257,7 @@ class _RingScreenState extends State<RingScreen> {
                         remainingSec > 0
                             ? "Can't do pushups? (available in ${remainingSec}s)"
                             : "Can't do pushups?",
-                        style: const TextStyle(color: Colors.white60),
+                        style: const TextStyle(color: Palette.textSecondary),
                       ),
                     ),
                 ],
@@ -217,7 +268,7 @@ class _RingScreenState extends State<RingScreen> {
     return PopScope(
       canPop: widget.practice,
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: Palette.deepest,
         body: Stack(fit: StackFit.expand, children: [
           PushupCameraView(
             onRep: _onRep,

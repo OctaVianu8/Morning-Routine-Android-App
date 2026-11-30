@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/alarm_config.dart';
 import '../services/app_state.dart';
+import '../design/components.dart';
 import 'alarm_edit_screen.dart';
 
 String formatTime(BuildContext context, int hour, int minute) =>
@@ -39,44 +40,54 @@ class AlarmsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final alarms = app.alarms;
 
     if (alarms.isEmpty) {
-      return Center(
+      return Align(
+        alignment: Alignment.centerLeft,
         child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.alarm_add, size: 72, color: cs.primary),
-            const SizedBox(height: 16),
-            Text('No alarms yet', style: tt.titleLarge),
-            const SizedBox(height: 8),
-            Text('Tap + to set your first alarm.\nIt only stops after you do your pushups.',
-                textAlign: TextAlign.center,
-                style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-          ]),
+          padding: const EdgeInsets.all(Space.gutter),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('No alarms yet',
+                    style: TypeScale.scoreboard.copyWith(fontSize: 64)),
+                const SizedBox(height: Space.s12),
+                const Text(
+                    'Tap + to set your first alarm.\nIt only stops after you do your pushups.',
+                    style: TextStyle(
+                        fontSize: 16,
+                        height: 1.4,
+                        color: Palette.textSecondary)),
+              ]),
         ),
       );
     }
 
     final now = DateTime.now();
     DateTime? next;
+    int? nextId;
     for (final a in alarms.where((a) => a.enabled)) {
       final t = a.nextOccurrence(now);
-      if (next == null || t.isBefore(next)) next = t;
+      if (next == null || t.isBefore(next)) {
+        next = t;
+        nextId = a.id;
+      }
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      padding: const EdgeInsets.fromLTRB(
+          Space.gutter, Space.s8, Space.gutter, 96),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: Space.s8),
           child: Text(
             next == null
                 ? 'All alarms are off'
                 : 'Rings in ${relativeTime(next.difference(now))}',
-            style: tt.titleMedium?.copyWith(color: cs.primary),
+            style: TypeScale.section.copyWith(
+                color: next == null ? Palette.textSecondary : Palette.accent),
           ),
         ),
         for (final a in alarms)
@@ -85,11 +96,11 @@ class AlarmsScreen extends StatelessWidget {
             direction: DismissDirection.endToStart,
             background: Container(
               alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: 24),
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              decoration: BoxDecoration(
-                  color: cs.errorContainer, borderRadius: BorderRadius.circular(16)),
-              child: Icon(Icons.delete, color: cs.onErrorContainer),
+              padding: const EdgeInsets.only(right: Space.s24),
+              margin: const EdgeInsets.symmetric(vertical: Space.s4),
+              decoration: ShapeDecoration(
+                  color: Palette.negative, shape: plateShape()),
+              child: const Icon(Icons.delete_sharp, color: Palette.text),
             ),
             onDismissed: (_) {
               app.deleteAlarm(a.id);
@@ -100,65 +111,127 @@ class AlarmsScreen extends StatelessWidget {
                   action: SnackBarAction(label: 'Undo', onPressed: () => app.upsertAlarm(a)),
                 ));
             },
-            child: Card(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.s4),
+              child: _AlarmPlate(
+                alarm: a,
+                isNext: a.id == nextId,
+                pushups: app.pushupTargetFor(a.id),
                 onTap: () => openEditor(context, existing: a),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                  child: Row(children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(formatTime(context, a.hour, a.minute),
-                            style: tt.displaySmall?.copyWith(
-                                color: a.enabled ? cs.onSurface : cs.onSurfaceVariant)),
-                        const SizedBox(height: 4),
-                        Text.rich(
-                          TextSpan(children: [
-                            TextSpan(
-                                text: [
-                              if (a.label.isNotEmpty) a.label,
-                              repeatSummary(a.weekdays),
-                              '${app.pushupTargetFor(a.id)} pushups',
-                            ].join(' · ')),
-                            if (a.smartWakeMinutes > 0) ...[
-                              const TextSpan(text: ' · '),
-                              WidgetSpan(
-                                  alignment: PlaceholderAlignment.middle,
-                                  child: Icon(Icons.watch_outlined,
-                                      size: 16, color: cs.onSurfaceVariant)),
-                              TextSpan(text: ' \u2264 ${a.smartWakeMinutes} min early'),
-                            ],
-                          ]),
-                          style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                        ),
-                        if (a.hasCustomSound && (a.customSoundName ?? '').isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Row(children: [
-                              Icon(Icons.music_note, size: 14, color: cs.onSurfaceVariant),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(a.customSoundName!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                              ),
-                            ]),
-                          ),
-                      ]),
-                    ),
-                    Switch(
-                      value: a.enabled,
-                      onChanged: (v) => app.upsertAlarm(a.copyWith(enabled: v)),
-                    ),
-                  ]),
-                ),
+                onToggle: (v) => app.upsertAlarm(a.copyWith(enabled: v)),
               ),
             ),
           ),
       ],
+    );
+  }
+}
+
+/// One alarm row: a plate with the time as a scoreboard number.
+class _AlarmPlate extends StatelessWidget {
+  const _AlarmPlate({
+    required this.alarm,
+    required this.isNext,
+    required this.pushups,
+    required this.onTap,
+    required this.onToggle,
+  });
+
+  final AlarmConfig alarm;
+  final bool isNext;
+  final int pushups;
+  final VoidCallback onTap;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = alarm;
+    const secondary = TextStyle(
+        fontSize: 14, height: 1.3, color: Palette.textSecondary);
+    final content = Row(children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(formatTime(context, a.hour, a.minute),
+              style: TypeScale.number.copyWith(
+                  color: a.enabled ? Palette.text : Palette.textMuted)),
+          const SizedBox(height: Space.s8),
+          Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                  text: [
+                if (a.label.isNotEmpty) a.label,
+                repeatSummary(a.weekdays),
+                '$pushups pushups',
+              ].join(' \u00b7 ')),
+              if (a.smartWakeMinutes > 0) ...[
+                const TextSpan(text: ' \u00b7 '),
+                const WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(Icons.watch_sharp,
+                        size: 16, color: Palette.textSecondary)),
+                TextSpan(text: ' \u2264 ${a.smartWakeMinutes} min early'),
+              ],
+            ]),
+            style: secondary,
+          ),
+          if (a.weekdays.isNotEmpty) ...[
+            const SizedBox(height: Space.s8),
+            Wrap(spacing: Space.s4, runSpacing: Space.s4, children: [
+              for (var d = DateTime.monday; d <= DateTime.sunday; d++)
+                _DayCell(_dayNames[d - 1], a.weekdays.contains(d)),
+            ]),
+          ],
+          if (a.hasCustomSound && (a.customSoundName ?? '').isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.s8),
+              child: Row(children: [
+                const Icon(Icons.music_note_sharp,
+                    size: 16, color: Palette.textSecondary),
+                const SizedBox(width: Space.s4),
+                Expanded(
+                  child: Text(a.customSoundName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: secondary),
+                ),
+              ]),
+            ),
+        ]),
+      ),
+      Switch(value: a.enabled, onChanged: onToggle),
+    ]);
+    const padding = EdgeInsets.fromLTRB(
+        Space.s16, Space.s16, Space.s12, Space.s16);
+    return isNext && a.enabled
+        ? Plate.accent(padding: padding, onTap: onTap, child: content)
+        : Plate(padding: padding, onTap: onTap, child: content);
+  }
+}
+
+const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// Small square weekday indicator (read-only).
+class _DayCell extends StatelessWidget {
+  const _DayCell(this.label, this.on);
+  final String label;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Space.s4, vertical: 2),
+      decoration: BoxDecoration(
+        color: on ? Palette.raised : const Color(0x00000000),
+        border: Border.all(color: on ? Palette.raised : Palette.hairline),
+        borderRadius: const BorderRadius.all(Radius.circular(Radii.tag)),
+      ),
+      child: Text(label,
+          style: TextStyle(
+              fontFamily: TypeScale.display,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              height: 1.2,
+              color: on ? Palette.text : Palette.textMuted)),
     );
   }
 }

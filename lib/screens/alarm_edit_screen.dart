@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../design/components.dart';
 import '../models/alarm_config.dart';
 import '../services/alarm_sound_store.dart';
 import '../services/app_state.dart';
@@ -219,10 +220,9 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final defaultN = context.watch<AppState>().settings.pushupTarget;
-    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const secondary = TextStyle(fontSize: 13, color: Palette.textSecondary);
+    final value = TypeScale.section.copyWith(fontFeatures: TypeScale.tabular);
 
     return Scaffold(
       appBar: AppBar(
@@ -230,53 +230,55 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
         actions: [
           if (widget.existing != null)
             IconButton(
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(Icons.delete_sharp),
                 tooltip: 'Delete',
                 onPressed: _delete),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(
+            Space.gutter, Space.s8, Space.gutter, Space.s32),
         children: [
-          Center(
-            child: TextButton(
-              onPressed: _pickTime,
-              child: Text(_time.format(context),
-                  style: tt.displayLarge?.copyWith(color: cs.primary)),
+          Plate.accent(
+            onTap: _pickTime,
+            padding: const EdgeInsets.symmetric(vertical: Space.s24),
+            child: Center(
+              child: Text(_time.format(context), style: TypeScale.scoreboard),
             ),
           ),
-          const SizedBox(height: 8),
-          Text('Repeat', style: tt.titleSmall),
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, children: [
-            for (var d = DateTime.monday; d <= DateTime.sunday; d++)
-              FilterChip(
-                label: Text(dayNames[d - 1]),
-                selected: _days.contains(d),
-                onSelected: (v) => setState(() => v ? _days.add(d) : _days.remove(d)),
+          const SectionHeader('Repeat',
+              padding: EdgeInsets.only(top: Space.s24, bottom: Space.s8)),
+          Row(children: [
+            for (var d = DateTime.monday; d <= DateTime.sunday; d++) ...[
+              if (d > DateTime.monday) const SizedBox(width: Space.s4),
+              Expanded(
+                child: _DayToggle(
+                  label: _dayNames[d - 1],
+                  selected: _days.contains(d),
+                  onTap: () => setState(
+                      () => _days.contains(d) ? _days.remove(d) : _days.add(d)),
+                ),
               ),
+            ],
           ]),
           Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(repeatSummary(_days),
-                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            padding: const EdgeInsets.only(top: Space.s8),
+            child: Text(repeatSummary(_days), style: secondary),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.s24),
           TextField(
             controller: _label,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-                labelText: 'Label', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Label'),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.s16),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: DropdownButtonFormField<String>(
                 key: ValueKey('$_sound$_customPath'),
                 initialValue: _sound,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                    labelText: 'Sound', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Sound'),
                 items: [
                   for (final k in AlarmConfig.alarmSounds.keys)
                     DropdownMenuItem(
@@ -295,26 +297,29 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                 },
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: Space.s8),
             IconButton.filledTonal(
               tooltip: _previewing ? 'Stop preview' : 'Play preview',
-              icon: Icon(_previewing ? Icons.stop : Icons.play_arrow),
+              icon: Icon(_previewing ? Icons.stop_sharp : Icons.play_arrow_sharp),
               onPressed: _togglePreview,
             ),
           ]),
           if (_sound == _customKey && _customPath != null)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: Space.s8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Icon(Icons.music_note, size: 18, color: cs.onSurfaceVariant),
-                  const SizedBox(width: 6),
+                  const Icon(Icons.music_note_sharp,
+                      size: 20, color: Palette.textSecondary),
+                  const SizedBox(width: Space.s8),
                   Expanded(
                     child: Text(_customName ?? 'Custom sound',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodyMedium),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14)),
                   ),
                 ]),
-                Wrap(spacing: 8, children: [
+                Wrap(spacing: Space.s8, children: [
                   TextButton(onPressed: _chooseFile, child: const Text('Change')),
                   TextButton(
                       onPressed: _removeCustom,
@@ -322,74 +327,129 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                 ]),
               ]),
             ),
-          const SizedBox(height: 16),
-          Text('Pushups', style: tt.titleSmall),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Use default ($defaultN)'),
-            value: _useDefault,
-            onChanged: (v) => setState(() => _useDefault = v),
-          ),
-          if (!_useDefault)
-            Row(children: [
-              IconButton(
-                icon: const Icon(Icons.remove_circle_outline),
-                onPressed: _pushups > 1 ? () => setState(() => _pushups--) : null,
+          const SectionHeader('Pushups',
+              padding: EdgeInsets.only(top: Space.s24, bottom: Space.s8)),
+          Plate(
+            padding: const EdgeInsets.symmetric(
+                horizontal: Space.s16, vertical: Space.s8),
+            child: Column(children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Use default ($defaultN)'),
+                value: _useDefault,
+                onChanged: (v) => setState(() => _useDefault = v),
               ),
-              Expanded(
-                child: Slider(
-                  min: 1,
-                  max: 100,
-                  divisions: 99,
-                  value: _pushups.toDouble(),
-                  label: '$_pushups',
-                  onChanged: (v) => setState(() => _pushups = v.round()),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline),
-                onPressed: _pushups < 100 ? () => setState(() => _pushups++) : null,
-              ),
-              SizedBox(
-                  width: 36,
-                  child: Text('$_pushups', style: tt.titleMedium, textAlign: TextAlign.end)),
+              if (!_useDefault)
+                Row(children: [
+                  IconButton(
+                    icon: const Icon(Icons.remove_sharp),
+                    onPressed: _pushups > 1 ? () => setState(() => _pushups--) : null,
+                  ),
+                  Expanded(
+                    child: Slider(
+                      min: 1,
+                      max: 100,
+                      divisions: 99,
+                      value: _pushups.toDouble(),
+                      label: '$_pushups',
+                      onChanged: (v) => setState(() => _pushups = v.round()),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_sharp),
+                    onPressed: _pushups < 100 ? () => setState(() => _pushups++) : null,
+                  ),
+                  SizedBox(
+                      width: Space.s40,
+                      child: Text('$_pushups', style: value, textAlign: TextAlign.end)),
+                ]),
             ]),
-          const SizedBox(height: 16),
-          Text('Smart wake-up (watch)', style: tt.titleSmall),
-          Row(children: [
-            Expanded(
-              child: Slider(
-                min: 0,
-                max: 60,
-                divisions: 12,
-                value: _smart.toDouble(),
-                label: _smart == 0 ? 'Off' : '$_smart min',
-                onChanged: (v) => setState(() => _smart = (v / 5).round() * 5),
-              ),
-            ),
-            SizedBox(
-                width: 56,
-                child: Text(_smart == 0 ? 'Off' : '$_smart min',
-                    style: tt.titleMedium, textAlign: TextAlign.end)),
-          ]),
-          Text(
-              _smart == 0
-                  ? 'Off'
-                  : 'Ring up to $_smart min early when your watch detects light sleep',
-              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-          if (_smart > 0 && !_watchReachable)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('No watch connected \u2014 the alarm will ring at the set time',
-                  style: tt.bodySmall?.copyWith(color: cs.error)),
-            ),
-          const SizedBox(height: 24),
+          ),
+          const SectionHeader('Smart wake-up (watch)',
+              padding: EdgeInsets.only(top: Space.s24, bottom: Space.s8)),
+          Plate(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Slider(
+                    min: 0,
+                    max: 60,
+                    divisions: 12,
+                    value: _smart.toDouble(),
+                    label: _smart == 0 ? 'Off' : '$_smart min',
+                    onChanged: (v) => setState(() => _smart = (v / 5).round() * 5),
+                  ),
+                ),
+                SizedBox(
+                    width: Space.s64 + Space.s8,
+                    child: Text(_smart == 0 ? 'Off' : '$_smart min',
+                        style: value, textAlign: TextAlign.end)),
+              ]),
+              Text(
+                  _smart == 0
+                      ? 'Off'
+                      : 'Ring up to $_smart min early when your watch detects light sleep',
+                  style: secondary),
+              if (_smart > 0 && !_watchReachable)
+                const Padding(
+                  padding: EdgeInsets.only(top: Space.s4),
+                  child: Text(
+                      'No watch connected \u2014 the alarm will ring at the set time',
+                      style: TextStyle(fontSize: 13, color: Palette.negative)),
+                ),
+            ]),
+          ),
+          const SizedBox(height: Space.s32),
           FilledButton.icon(
             onPressed: _save,
-            icon: const Icon(Icons.check),
+            icon: const Icon(Icons.check_sharp),
             label: const Text('Save'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// Square cut-corner weekday toggle (48 high, no ripple).
+class _DayToggle extends StatelessWidget {
+  const _DayToggle(
+      {required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return Semantics(
+      selected: selected,
+      child: Pressable(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: reduce ? Duration.zero : Motion.fast,
+          curve: Motion.curve,
+          height: Space.s48,
+          alignment: Alignment.center,
+          decoration: ShapeDecoration(
+            color: selected ? Palette.accent : Palette.card,
+            shape: plateShape(
+              chamfer: Radii.chamferSmall,
+              side: BorderSide(
+                  color: selected ? Palette.accent : Palette.hairline),
+            ),
+          ),
+          child: Text(label,
+              maxLines: 1,
+              style: TextStyle(
+                  fontFamily: TypeScale.display,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  color: selected ? Palette.onAccent : Palette.textSecondary)),
+        ),
       ),
     );
   }

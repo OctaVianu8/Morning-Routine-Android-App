@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../design/components.dart';
 import '../models/habit.dart';
 import '../services/app_state.dart';
 import '../services/reminder_service.dart';
@@ -18,35 +19,51 @@ class HabitsEditScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add habit',
         onPressed: () => _edit(context, null),
-        child: const Icon(Icons.add),
+        child: const Icon(Icons.add_sharp),
       ),
       body: ReorderableListView.builder(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: Space.s64 + Space.s32),
         itemCount: habits.length,
+        proxyDecorator: (child, index, animation) =>
+            Material(color: Palette.raised, child: child),
         onReorderItem: (o, n) => s.reorderHabits(o, n > o ? n + 1 : n),
         itemBuilder: (context, i) {
           final h = habits[i];
-          return ListTile(
+          return DecoratedBox(
             key: ValueKey(h.id),
-            leading: Text(h.emoji, style: const TextStyle(fontSize: 26)),
-            title: Text(h.title),
-            subtitle: h.reminderMinutes == null
-                ? null
-                : Text('Reminder ${formatMinutes(context, h.reminderMinutes!)}'),
-            onTap: () => _edit(context, h),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Switch(
-                  value: h.enabled,
-                  onChanged: (v) => s.upsertHabit(h.copyWith(enabled: v)),
-                ),
-                const SizedBox(width: 8),
-                ReorderableDragStartListener(
-                  index: i,
-                  child: const Icon(Icons.drag_handle),
-                ),
-              ],
+            decoration: BoxDecoration(
+              border: i == habits.length - 1
+                  ? null
+                  : const Border(bottom: BorderSide(color: Palette.hairline)),
+            ),
+            child: ListTile(
+              leading: Text(h.emoji, style: const TextStyle(fontSize: 24)),
+              title: Text(h.title),
+              subtitle: h.reminderMinutes == null
+                  ? null
+                  : Text(
+                      'Reminder ${formatMinutes(context, h.reminderMinutes!)}',
+                      style: const TextStyle(
+                          fontFeatures: TypeScale.tabular)),
+              onTap: () => _edit(context, h),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Switch(
+                    value: h.enabled,
+                    onChanged: (v) => s.upsertHabit(h.copyWith(enabled: v)),
+                  ),
+                  const SizedBox(width: Space.s8),
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: const SizedBox(
+                      width: Space.s48,
+                      height: Space.s48,
+                      child: Icon(Icons.drag_handle_sharp),
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         },
@@ -137,44 +154,43 @@ class _HabitSheetState extends State<_HabitSheet> {
     final existing = widget.habit;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+          Space.gutter, 0, Space.gutter,
+          Space.s16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(existing == null ? 'New habit' : 'Edit habit',
-                style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 16),
+                style: TypeScale.section),
+            const SizedBox(height: Space.s16),
             Row(
               children: [
                 SizedBox(
-                  width: 80,
+                  width: Space.s64 + Space.s16,
                   child: TextField(
                     controller: _emoji,
                     textAlign: TextAlign.center,
-                    decoration: const InputDecoration(
-                        labelText: 'Emoji', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Emoji'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: Space.s12),
                 Expanded(
                   child: TextField(
                     controller: _title,
                     autofocus: existing == null,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                        labelText: 'Title', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Title'),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.s16),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    icon: const Icon(Icons.notifications_none),
+                    icon: const Icon(Icons.notifications_sharp),
                     label: Text(_minutes == null
                         ? 'Set reminder'
                         : 'Reminder ${formatMinutes(context, _minutes!)}'),
@@ -188,22 +204,22 @@ class _HabitSheetState extends State<_HabitSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.s16),
             Row(
               children: [
                 if (existing != null && existing.id != Habit.pushupsId)
                   TextButton.icon(
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Icons.delete_sharp),
                     label: const Text('Delete'),
                     style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error),
+                        foregroundColor: Palette.negative),
                     onPressed: () => Navigator.pop(context, _EditResult.remove()),
                   ),
                 const Spacer(),
                 TextButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text('Cancel')),
-                const SizedBox(width: 8),
+                const SizedBox(width: Space.s8),
                 FilledButton(onPressed: _save, child: const Text('Save')),
               ],
             ),

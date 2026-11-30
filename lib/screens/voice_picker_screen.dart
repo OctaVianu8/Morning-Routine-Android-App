@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../design/components.dart';
 import '../services/app_state.dart';
 import '../services/tts_service.dart';
 import '../services/voice_utils.dart';
@@ -121,50 +122,51 @@ class _VoicePickerScreenState extends State<VoicePickerScreen>
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final st = app.settings;
-    final theme = Theme.of(context);
     final showEngines = _engines.length > 1;
     final currentEngine = st.ttsEngine ?? _defaultEngine;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Voice')),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.only(bottom: Space.s24),
         children: [
           if (showEngines) ...[
-            const _SectionTitle('Speech engine'),
-            for (final e in _engines)
-              ListTile(
-                leading: Icon(e == currentEngine
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked),
-                title: Text(engineLabel(e)),
-                subtitle: e == _defaultEngine ? const Text('System default') : null,
-                onTap: () => _selectEngine(e == _defaultEngine ? null : e),
-              ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                "For the most natural voices pick Google's engine "
-                '(Speech Services by Google).',
-              ),
+            const SectionHeader('Speech engine'),
+            ..._divided([
+              for (final e in _engines)
+                ListTile(
+                  selected: e == currentEngine,
+                  leading: _SelectMark(e == currentEngine),
+                  title: Text(engineLabel(e)),
+                  subtitle:
+                      e == _defaultEngine ? const Text('System default') : null,
+                  onTap: () => _selectEngine(e == _defaultEngine ? null : e),
+                ),
+            ]),
+            const _Note(
+              "For the most natural voices pick Google's engine "
+              '(Speech Services by Google).',
             ),
           ],
-          const _SectionTitle('Voice'),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text('Tap play to find a male voice you like. Offline voices '
-                'are best: the alarm rings at 7 am, possibly without network.'),
-          ),
+          const SectionHeader('Voice'),
+          const _Note('Tap play to find a male voice you like. Offline voices '
+              'are best: the alarm rings at 7 am, possibly without network.'),
           if (_loading)
             const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
+              padding: EdgeInsets.symmetric(
+                  horizontal: Space.gutter, vertical: Space.s8),
+              child: Column(children: [
+                Skeleton(height: Space.s48),
+                SizedBox(height: Space.s8),
+                Skeleton(height: Space.s48),
+                SizedBox(height: Space.s8),
+                Skeleton(height: Space.s48),
+              ]),
             )
           else ...[
             ListTile(
-              leading: Icon(st.ttsVoiceName == null
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked),
+              selected: st.ttsVoiceName == null,
+              leading: _SelectMark(st.ttsVoiceName == null),
               title: const Text('System default'),
               onTap: () =>
                   app.updateSettings(st.copyWith(clearTtsVoice: true)),
@@ -173,12 +175,14 @@ class _VoicePickerScreenState extends State<VoicePickerScreen>
               _EmptyState(onRetry: _load)
             else
               for (final g in _groups) ...[
-                _SectionTitle(g.title),
-                for (final v in g.voices) _voiceRow(v, st.ttsVoiceName,
-                    st.ttsVoiceLocale, theme, app),
+                SectionHeader(g.title),
+                ..._divided([
+                  for (final v in g.voices)
+                    _voiceRow(v, st.ttsVoiceName, st.ttsVoiceLocale, app),
+                ]),
               ],
           ],
-          const _SectionTitle('Speed and pitch'),
+          const SectionHeader('Speed and pitch'),
           _SliderRow(
             label: 'Speed',
             value: _rate ?? st.ttsRate,
@@ -196,19 +200,19 @@ class _VoicePickerScreenState extends State<VoicePickerScreen>
             onChangeEnd: (v) => app.updateSettings(st.copyWith(ttsPitch: v)),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
             child: Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.tonalIcon(
                 onPressed: _test,
-                icon: const Icon(Icons.play_arrow),
+                icon: const Icon(Icons.play_arrow_sharp),
                 label: const Text('Test'),
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.s8),
           ListTile(
-            leading: const Icon(Icons.download_outlined),
+            leading: const Icon(Icons.download_sharp),
             title: const Text('Get more voices'),
             subtitle: const Text('Install voice data or change the engine in '
                 'the system text-to-speech settings'),
@@ -219,27 +223,26 @@ class _VoicePickerScreenState extends State<VoicePickerScreen>
     );
   }
 
-  Widget _voiceRow(TtsVoice v, String? selName, String? selLocale,
-      ThemeData theme, AppState app) {
+  Widget _voiceRow(
+      TtsVoice v, String? selName, String? selLocale, AppState app) {
     final selected = v.name == selName && v.locale == selLocale;
     final key = '${v.name}|${v.locale}';
     return ListTile(
-      leading: Icon(selected
-          ? Icons.radio_button_checked
-          : Icons.radio_button_unchecked),
+      selected: selected,
+      leading: _SelectMark(selected),
       title: Text(v.label, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Wrap(
-        spacing: 6,
-        runSpacing: 4,
+        spacing: Space.s8,
+        runSpacing: Space.s4,
         children: [
-          _Badge(v.offline ? 'Offline' : 'Needs internet',
-              good: v.offline, theme: theme),
-          if (v.notInstalled) _Badge('Not downloaded', good: false, theme: theme),
+          Tag(v.offline ? 'Offline' : 'Needs internet'),
+          if (v.notInstalled) const Tag('Not downloaded'),
         ],
       ),
       trailing: IconButton(
         tooltip: 'Play sample',
-        icon: Icon(_playing == key ? Icons.graphic_eq : Icons.play_circle_outline),
+        color: _playing == key ? Palette.accent : Palette.textSecondary,
+        icon: Icon(_playing == key ? Icons.graphic_eq_sharp : Icons.play_arrow_sharp),
         onPressed: () => _play(v),
       ),
       onTap: () => app.updateSettings(app.settings
@@ -248,36 +251,40 @@ class _VoicePickerScreenState extends State<VoicePickerScreen>
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-  final String text;
+/// Rows with a hairline between each pair.
+List<Widget> _divided(List<Widget> rows) => [
+      for (var i = 0; i < rows.length; i++) ...[
+        if (i > 0)
+          const Divider(indent: Space.gutter, endIndent: Space.gutter),
+        rows[i],
+      ],
+    ];
+
+/// Selected state mark: accent check, or an empty slot of the same size so
+/// every row's text lines up.
+class _SelectMark extends StatelessWidget {
+  const _SelectMark(this.selected);
+  final bool selected;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-        child: Text(text,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w600)),
+  Widget build(BuildContext context) => SizedBox(
+        width: Space.s24,
+        height: Space.s24,
+        child: selected
+            ? const Icon(Icons.check_sharp, color: Palette.accent)
+            : null,
       );
 }
 
-class _Badge extends StatelessWidget {
-  const _Badge(this.text, {required this.good, required this.theme});
+class _Note extends StatelessWidget {
+  const _Note(this.text);
   final String text;
-  final bool good;
-  final ThemeData theme;
   @override
-  Widget build(BuildContext context) {
-    final c = good ? theme.colorScheme.primary : theme.colorScheme.outline;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        border: Border.all(color: c),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(text, style: theme.textTheme.labelSmall?.copyWith(color: c)),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            Space.gutter, 0, Space.gutter, Space.s8),
+        child: Text(text,
+            style: const TextStyle(fontSize: 14, color: Palette.textSecondary)),
+      );
 }
 
 class _SliderRow extends StatelessWidget {
@@ -294,9 +301,9 @@ class _SliderRow extends StatelessWidget {
   final ValueChanged<double> onChanged, onChangeEnd;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
         child: Row(children: [
-          SizedBox(width: 56, child: Text(label)),
+          SizedBox(width: Space.s64, child: Text(label)),
           Expanded(
             child: Slider(
               value: value.clamp(min, max),
@@ -317,17 +324,17 @@ class _EmptyState extends StatelessWidget {
   final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.s16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('No English voices found. The speech engine may be '
                 'missing voice data. Use "Get more voices" below to install '
                 'some, then come back.'),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.s8),
             TextButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh_sharp),
               label: const Text('Retry'),
             ),
           ],

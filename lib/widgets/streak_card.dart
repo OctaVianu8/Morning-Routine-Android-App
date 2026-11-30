@@ -1,25 +1,27 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../design/components.dart';
 import '../services/app_state.dart';
 import '../services/sound_service.dart';
 import '../services/tts_service.dart';
 
 const _milestones = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365, 500, 1000];
-const _fire = [Color(0xFFFFB03A), Color(0xFFFF6B2C), Color(0xFFE53935)];
 
 int _nextMilestone(int streak) =>
     _milestones.firstWhere((m) => m > streak, orElse: () => streak + 100);
 int _prevMilestone(int streak) =>
     _milestones.lastWhere((m) => m <= streak, orElse: () => 0);
 
-/// The streak hero on the Today tab: animated flame, count-up number, the last
-/// seven days, progress to the next milestone — and a confetti celebration the
-/// moment today's routine is completed.
+bool _reduceMotion(BuildContext context) =>
+    MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+/// The streak scoreboard on the Today tab: flame, count-up number, the last
+/// seven days as a tally, progress to the next milestone, and a celebration
+/// the moment today's routine is completed.
 class StreakCard extends StatefulWidget {
   const StreakCard({super.key});
 
@@ -27,16 +29,13 @@ class StreakCard extends StatefulWidget {
   State<StreakCard> createState() => _StreakCardState();
 }
 
-class _StreakCardState extends State<StreakCard> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+class _StreakCardState extends State<StreakCard> {
   bool? _wasPerfect;
   Timer? _pending;
 
   @override
   void dispose() {
     _pending?.cancel();
-    _pulse.dispose();
     super.dispose();
   }
 
@@ -62,22 +61,13 @@ class _StreakCardState extends State<StreakCard> with SingleTickerProviderStateM
     final app = context.watch<AppState>();
     _track(app);
 
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final reduce = _reduceMotion(context);
     final streak = app.streak;
     final todayDone = app.isPerfectDay(DateTime.now());
     final habits = app.enabledHabits.length;
     final done = app.doneCount();
     final alive = streak > 0;
-    final fg = alive ? Colors.white : cs.onSurface;
-    final fgDim = alive ? Colors.white70 : cs.onSurfaceVariant;
-
-    // The flame only breathes while there is a streak to protect.
-    if (alive && !_pulse.isAnimating) {
-      _pulse.repeat(reverse: true);
-    } else if (!alive && _pulse.isAnimating) {
-      _pulse.stop();
-    }
 
     final next = _nextMilestone(streak);
     final prev = _prevMilestone(streak);
@@ -90,109 +80,88 @@ class _StreakCardState extends State<StreakCard> with SingleTickerProviderStateM
       message = 'Complete every habit today to light the flame';
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: alive
-            ? const LinearGradient(
-                begin: Alignment.topLeft, end: Alignment.bottomRight, colors: _fire)
-            : null,
-        color: alive ? null : cs.surfaceContainerHighest,
-        boxShadow: alive
-            ? [
-                BoxShadow(
-                    color: _fire[1].withValues(alpha: 0.45),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8))
-              ]
-            : null,
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          ScaleTransition(
-            scale: Tween(begin: 1.0, end: 1.14)
-                .animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
-            child: Opacity(
-              opacity: alive ? 1 : 0.35,
-              child: const Text('🔥', style: TextStyle(fontSize: 56)),
-            ),
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(Icons.local_fire_department_sharp,
+            size: 48, color: alive ? Palette.accent : Palette.textMuted),
+        const SizedBox(width: Space.s8),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              // The one authored reveal on Today: the number counts up.
+              TweenAnimationBuilder<double>(
+                tween: Tween(end: streak.toDouble()),
+                duration: reduce ? Duration.zero : Motion.reveal,
+                curve: Motion.curve,
+                builder: (_, v, _) => Text('${v.round()}',
+                    style: TypeScale.scoreboard
+                        .copyWith(color: alive ? Palette.text : Palette.textMuted)),
+              ),
+              const SizedBox(width: Space.s8),
+              Flexible(
+                child: Text('day streak',
+                    overflow: TextOverflow.ellipsis,
+                    style: TypeScale.section.copyWith(color: Palette.textSecondary)),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween(end: streak.toDouble()),
-                  duration: const Duration(milliseconds: 900),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, v, _) => Text('${v.round()}',
-                      style: tt.displayMedium
-                          ?.copyWith(color: fg, fontWeight: FontWeight.w800, height: 1)),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text('day streak',
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleMedium?.copyWith(color: fgDim)),
-                ),
-              ]),
-              const SizedBox(height: 2),
-              Text(message, style: tt.bodyMedium?.copyWith(color: fgDim)),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 16),
-        _WeekRow(days: app.lastDaysPerfect(7), alive: alive),
-        const SizedBox(height: 16),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: habits == 0 ? 0 : done / habits),
-            duration: const Duration(milliseconds: 500),
-            curve: Curves.easeOut,
-            builder: (_, v, _) => LinearProgressIndicator(
-              value: v,
-              minHeight: 10,
-              color: alive ? Colors.white : cs.primary,
-              backgroundColor: alive ? Colors.white24 : cs.surfaceContainerLow,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(
-            child: Text('$done of $habits done today',
-                style: tt.labelLarge?.copyWith(color: fg)),
-          ),
-          Text('🏆 Best ${app.bestStreak}', style: tt.labelLarge?.copyWith(color: fg)),
-        ]),
-        const SizedBox(height: 4),
-        Text(
-          '${next - streak} ${next - streak == 1 ? 'day' : 'days'} to the $next-day milestone'
-          '${prev > 0 ? '  ·  $prev-day badge earned' : ''}',
-          style: tt.bodySmall?.copyWith(color: fgDim),
         ),
       ]),
-    );
+      const SizedBox(height: Space.s8),
+      Text(message, style: tt.bodyMedium?.copyWith(color: Palette.textSecondary)),
+      const SizedBox(height: Space.s16),
+      _WeekRow(days: app.lastDaysPerfect(7)),
+      const SizedBox(height: Space.s16),
+      TweenAnimationBuilder<double>(
+        tween: Tween(end: habits == 0 ? 0 : done / habits),
+        duration: reduce ? Duration.zero : Motion.slow,
+        curve: Motion.curve,
+        builder: (_, v, _) => LinearProgressIndicator(
+          value: v,
+          minHeight: 6,
+          borderRadius: BorderRadius.zero,
+          color: Palette.accent,
+          backgroundColor: Palette.raised,
+        ),
+      ),
+      const SizedBox(height: Space.s8),
+      Row(children: [
+        Expanded(
+          child: Text('$done of $habits done today',
+              style: tt.labelLarge?.copyWith(
+                  color: Palette.text, fontFeatures: TypeScale.tabular)),
+        ),
+        const Icon(Icons.emoji_events_sharp, size: 16, color: Palette.textSecondary),
+        const SizedBox(width: Space.s4),
+        Text('Best ${app.bestStreak}',
+            style: tt.labelLarge?.copyWith(
+                color: Palette.text, fontFeatures: TypeScale.tabular)),
+      ]),
+      const SizedBox(height: Space.s4),
+      Text(
+        '${next - streak} ${next - streak == 1 ? 'day' : 'days'} to the $next-day milestone'
+        '${prev > 0 ? '  ·  $prev-day badge earned' : ''}',
+        style: tt.bodySmall?.copyWith(color: Palette.textSecondary),
+      ),
+    ]);
+
+    // The accent plate is reserved for a live streak.
+    return alive ? Plate.accent(child: content) : Plate(child: content);
   }
 }
 
 class _WeekRow extends StatelessWidget {
-  const _WeekRow({required this.days, required this.alive});
+  const _WeekRow({required this.days});
   final List<bool> days;
-  final bool alive;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final now = DateTime.now();
+    final reduce = _reduceMotion(context);
     const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    final on = alive ? Colors.white : cs.primary;
-    final onIcon = alive ? _fire[2] : cs.onPrimary;
-    final off = alive ? Colors.white24 : cs.surfaceContainerLow;
-    final text = alive ? Colors.white70 : cs.onSurfaceVariant;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -200,22 +169,26 @@ class _WeekRow extends StatelessWidget {
           Column(children: [
             Text(
               letters[DateTime(now.year, now.month, now.day - (days.length - 1 - i)).weekday - 1],
-              style: tt.labelSmall?.copyWith(color: text),
+              style: tt.labelSmall?.copyWith(color: Palette.textMuted),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.s4),
             AnimatedContainer(
-              duration: const Duration(milliseconds: 350),
-              curve: Curves.easeOutBack,
+              duration: reduce ? Duration.zero : Motion.base,
+              curve: Motion.curve,
               width: 32,
               height: 32,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: days[i] ? on : off,
-                border: i == days.length - 1 && !days[i]
-                    ? Border.all(color: on, width: 2)
-                    : null,
+              decoration: ShapeDecoration(
+                color: days[i] ? Palette.accent : Palette.raised,
+                shape: plateShape(
+                  chamfer: 6,
+                  side: i == days.length - 1 && !days[i]
+                      ? const BorderSide(color: Palette.text, width: 1.5)
+                      : BorderSide.none,
+                ),
               ),
-              child: days[i] ? Icon(Icons.check_rounded, size: 20, color: onIcon) : null,
+              child: days[i]
+                  ? const Icon(Icons.check_sharp, size: 20, color: Palette.onAccent)
+                  : null,
             ),
           ]),
       ],
@@ -223,8 +196,8 @@ class _WeekRow extends StatelessWidget {
   }
 }
 
-/// Full-screen "you kept the streak" moment: confetti, a bouncing flame,
-/// haptics, the success jingle and a spoken line.
+/// Full-screen "you kept the streak" moment: a scoreboard plate with the
+/// number counting up, haptics, the success jingle and a spoken line.
 Future<void> showStreakCelebration(BuildContext context, int streak) {
   HapticFeedback.heavyImpact();
   SoundService.instance.success();
@@ -238,150 +211,71 @@ Future<void> showStreakCelebration(BuildContext context, int streak) {
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close',
-    barrierColor: Colors.black87,
-    transitionDuration: const Duration(milliseconds: 250),
+    barrierColor: Palette.deepest.withValues(alpha: 0.94),
+    transitionDuration: _reduceMotion(context) ? Duration.zero : Motion.enter,
+    transitionBuilder: (context, anim, _, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: anim, curve: Motion.curve), child: child),
     pageBuilder: (_, _, _) => _Celebration(streak: streak, milestone: milestone),
   );
 }
 
-class _Celebration extends StatefulWidget {
+class _Celebration extends StatelessWidget {
   const _Celebration({required this.streak, required this.milestone});
   final int streak;
   final bool milestone;
 
   @override
-  State<_Celebration> createState() => _CelebrationState();
-}
-
-class _CelebrationState extends State<_Celebration> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))
-        ..forward();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    final pop = CurvedAnimation(
-        parent: _c, curve: const Interval(0, 0.35, curve: Curves.elasticOut));
-    final next = _nextMilestone(widget.streak);
-    return Stack(fit: StackFit.expand, children: [
-      IgnorePointer(
-        child: CustomPaint(painter: _ConfettiPainter(_c, widget.milestone ? 160 : 90)),
-      ),
-      Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ScaleTransition(
-                scale: pop,
-                child: Container(
-                  width: 190,
-                  height: 190,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const RadialGradient(colors: _fire),
-                    boxShadow: [
-                      BoxShadow(color: _fire[1].withValues(alpha: 0.7), blurRadius: 60, spreadRadius: 8)
-                    ],
-                  ),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('🔥', style: TextStyle(fontSize: 54, height: 1.1)),
-                    Text('${widget.streak}',
-                        style: tt.displayMedium?.copyWith(
-                            color: Colors.white, fontWeight: FontWeight.w900, height: 1)),
-                  ]),
+    final reduce = _reduceMotion(context);
+    final next = _nextMilestone(streak);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(Space.s32),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Plate.accent(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Space.s32, vertical: Space.s24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.local_fire_department_sharp,
+                    size: 56, color: Palette.accent),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: reduce ? streak.toDouble() : 0, end: streak.toDouble()),
+                  duration: reduce ? Duration.zero : Motion.reveal,
+                  curve: Motion.curve,
+                  builder: (_, v, _) =>
+                      Text('${v.round()}', style: TypeScale.scoreboard),
                 ),
-              ),
-              const SizedBox(height: 28),
-              Text(
-                widget.milestone
-                    ? '${widget.streak}-day milestone!'
-                    : widget.streak == 1
-                        ? 'Streak started!'
-                        : '${widget.streak}-day streak!',
-                textAlign: TextAlign.center,
-                style: tt.headlineMedium
-                    ?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Morning routine complete. '
-                '${next - widget.streak} more ${next - widget.streak == 1 ? 'day' : 'days'} '
-                'to the $next-day milestone.',
-                textAlign: TextAlign.center,
-                style: tt.bodyLarge?.copyWith(color: Colors.white70),
-              ),
-              const SizedBox(height: 28),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white, foregroundColor: _fire[2]),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Text('Keep it going'),
-                ),
-              ),
-            ]),
-          ),
+              ]),
+            ),
+            const SizedBox(height: Space.s24),
+            Text(
+              milestone
+                  ? '$streak-day milestone!'
+                  : streak == 1
+                      ? 'Streak started!'
+                      : '$streak-day streak!',
+              textAlign: TextAlign.center,
+              style: TypeScale.title,
+            ),
+            const SizedBox(height: Space.s8),
+            Text(
+              'Morning routine complete. '
+              '${next - streak} more ${next - streak == 1 ? 'day' : 'days'} '
+              'to the $next-day milestone.',
+              textAlign: TextAlign.center,
+              style: tt.bodyLarge?.copyWith(color: Palette.textSecondary),
+            ),
+            const SizedBox(height: Space.s24),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Keep it going'),
+            ),
+          ]),
         ),
       ),
-    ]);
+    );
   }
-}
-
-class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter(this.t, this.count) : super(repaint: t);
-  final Animation<double> t;
-  final int count;
-
-  static const _colors = [
-    Color(0xFFFFD54F), Color(0xFFFF8A3D), Color(0xFFE53935),
-    Color(0xFF4FC3F7), Color(0xFF81C784), Color(0xFFBA68C8), Colors.white,
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Deterministic per-particle parameters: same seed every frame.
-    final rnd = math.Random(7);
-    final paint = Paint();
-    for (var i = 0; i < count; i++) {
-      final x0 = rnd.nextDouble();
-      final delay = rnd.nextDouble() * 0.35;
-      final speed = 0.7 + rnd.nextDouble() * 0.7;
-      final sway = 12 + rnd.nextDouble() * 28;
-      final phase = rnd.nextDouble() * math.pi * 2;
-      final w = 6 + rnd.nextDouble() * 6;
-      final spin = 4 + rnd.nextDouble() * 10;
-      final color = _colors[rnd.nextInt(_colors.length)];
-      final p = ((t.value - delay) / (1 - delay)).clamp(0.0, 1.0);
-      if (p <= 0) continue;
-      final y = -20 + p * speed * (size.height + 60);
-      final x = x0 * size.width + math.sin(phase + p * 9) * sway;
-      paint.color = color.withValues(alpha: p > 0.85 ? (1 - p) / 0.15 : 1);
-      canvas
-        ..save()
-        ..translate(x, y)
-        ..rotate(phase + p * spin)
-        // Squash one axis over time so pieces look like they tumble.
-        ..scale(1, math.cos(phase + p * spin * 1.7).abs().clamp(0.2, 1.0));
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(
-              Rect.fromCenter(center: Offset.zero, width: w, height: w * 1.6),
-              const Radius.circular(1.5)),
-          paint);
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ConfettiPainter old) => false;
 }

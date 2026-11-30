@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../design/components.dart';
 import '../services/app_state.dart';
 import '../services/reminder_service.dart';
 
@@ -18,13 +19,7 @@ class EveningReminderSettings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-          child: Text('Reminders',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w600)),
-        ),
+        const SectionHeader('Reminders'),
         SwitchListTile(
           title: const Text('Evening reminder'),
           subtitle: const Text("Only on days you haven't ticked everything"),
@@ -34,10 +29,17 @@ class EveningReminderSettings extends StatelessWidget {
             if (v) unawaited(ReminderService.instance.requestPermissions());
           },
         ),
+        const Divider(indent: Space.gutter, endIndent: Space.gutter),
         ListTile(
-          leading: const Icon(Icons.nights_stay_outlined),
           title: const Text('Reminder time'),
-          trailing: Text(TimeOfDay(hour: m ~/ 60, minute: m % 60).format(context)),
+          trailing: Text(
+            TimeOfDay(hour: m ~/ 60, minute: m % 60).format(context),
+            style: TypeScale.section.copyWith(
+              fontSize: 20,
+              fontFeatures: TypeScale.tabular,
+              color: st.eveningReminderEnabled ? Palette.text : Palette.textMuted,
+            ),
+          ),
           enabled: st.eveningReminderEnabled,
           onTap: !st.eveningReminderEnabled
               ? null
