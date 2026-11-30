@@ -59,6 +59,22 @@ Single watch test class:
 cd wear && ./gradlew :app:testDebugUnitTest --tests '*LightSleepDetectorTest'
 ```
 
+Firebase backend (`firebase/`, project `morningglory-e997e`; needs
+`npm install` in `firebase/functions` and `firebase/tests` once). Tests run on
+an offline emulator; deploys go to the real project, so show the owner first:
+
+```bash
+firebase emulators:exec --project demo-morningglory --only auth,firestore,functions "npm --prefix firebase/tests test"
+```
+
+```bash
+firebase deploy --project morningglory-e997e --only firestore:rules,firestore:indexes,functions
+```
+
+- `android/app/google-services.json` is local only (the repo is public); a
+  fresh clone needs it downloaded from the Firebase console.
+- Flutter and the Android SDK live in `~/flutter` and `~/Android/Sdk` (not on
+  PATH: `export PATH=$HOME/flutter/bin:$PATH`).
 - Always finish with `flutter analyze` clean and all tests green (72 phone
   tests, 23 watch tests at the time of writing).
 - Maven Central sometimes answers HTTP 429 during Gradle builds: wait and retry,
@@ -171,7 +187,7 @@ wake signal's outcome.
 - **Smart wake window:** configurable per alarm (0–60 min). The watch monitors
   from 1 h before the alarm.
 
-- **Friends & streaks (planned 2026-11-30, not built yet):** optional sign-in
+- **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
   Firebase only (Auth with Google Sign-In, Firestore, Cloud Functions, Cloud
   Messaging), chosen for one vendor and room for future features; must also
