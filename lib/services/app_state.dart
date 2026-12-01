@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/alarm_config.dart';
 import '../models/app_settings.dart';
 import '../models/habit.dart';
+import 'habit_logic.dart';
 
 /// Single source of truth for persisted app data (alarms, habits, daily
 /// completions, settings). Exposed to the widget tree with `provider`.
@@ -22,6 +23,7 @@ class AppState extends ChangeNotifier {
   static const _kSettings = 'settings';
   static const _kDone = 'completions';
   static const _kBest = 'bestStreak';
+  static const _kAttempt = 'activeAttempt';
 
   List<AlarmConfig> _alarms = [];
   List<Habit> _habits = [];
@@ -29,6 +31,7 @@ class AppState extends ChangeNotifier {
   // 'yyyy-MM-dd' -> ids of habits completed that day.
   Map<String, Set<String>> _done = {};
   int _best = 0;
+  HabitAttempt? _attempt;
 
   VoidCallback? onAlarmsChanged;
   VoidCallback? onHabitsChanged;
@@ -40,6 +43,7 @@ class AppState extends ChangeNotifier {
   List<Habit> get habits => List.unmodifiable(_habits);
   List<Habit> get enabledHabits => _habits.where((h) => h.enabled).toList();
   AppSettings get settings => _settings;
+  HabitAttempt? get activeAttempt => _attempt;
 
   static Future<AppState> load() async {
     final s = AppState(await SharedPreferences.getInstance());
@@ -65,6 +69,10 @@ class AppState extends ChangeNotifier {
       final st = _prefs.getString(_kSettings);
       if (st != null) {
         _settings = AppSettings.fromJson(jsonDecode(st) as Map<String, dynamic>);
+      }
+      final at = _prefs.getString(_kAttempt);
+      if (at != null) {
+        _attempt = HabitAttempt.fromJson(jsonDecode(at) as Map<String, dynamic>);
       }
       final d = _prefs.getString(_kDone);
       if (d != null) {
@@ -150,6 +158,36 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     onHabitsChanged?.call();
     onEveningInputsChanged?.call();
+  }
+
+  // ---- interactive habit attempt ----
+
+  /// Returns false (and changes nothing) if another attempt is running.
+  bool startAttempt(HabitAttempt a) {
+    if (_attempt != null) return false;
+    _attempt = a;
+    _prefs.setString(_kAttempt, jsonEncode(a.toJson()));
+    notifyListeners();
+    return true;
+  }
+
+  void endAttempt({required bool success}) {
+    final a = _attempt;
+    if (a == null) return;
+    _attempt = null;
+    _prefs.remove(_kAttempt);
+    if (success) setDone(a.habitId, true);
+    notifyListeners();
+  }
+
+  /// Ticks a focus block that finished while the app was closed.
+  void reconcileFocus(DateTime now) {
+    final a = _attempt;
+    final end = a?.endsAt;
+    if (a == null || a.kind != HabitKind.focus || end == null) return;
+    if (focusOutcome(endsAt: end, gaveUp: false, now: now) == FocusOutcome.done) {
+      endAttempt(success: true);
+    }
   }
 
   // ---- completions ----

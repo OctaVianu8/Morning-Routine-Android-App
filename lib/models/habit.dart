@@ -1,3 +1,26 @@
+enum HabitKind { check, focus, phoneDown, steps }
+
+extension HabitKindX on HabitKind {
+  bool get isInteractive => this != HabitKind.check;
+}
+
+enum PartOfDay {
+  morning('Morning'),
+  afternoon('Afternoon'),
+  evening('Evening'),
+  anytime('Anytime');
+
+  const PartOfDay(this.label);
+  final String label;
+}
+
+T _enumByName<T extends Enum>(List<T> values, Object? name, T fallback) {
+  for (final v in values) {
+    if (v.name == name) return v;
+  }
+  return fallback;
+}
+
 /// A morning habit shown on the Today checklist.
 class Habit {
   const Habit({
@@ -7,6 +30,10 @@ class Habit {
     this.enabled = true,
     this.reminderMinutes,
     this.isPublic = false,
+    this.kind = HabitKind.check,
+    this.target,
+    this.blockedPackages = const [],
+    this.partOfDay = PartOfDay.morning,
   });
 
   final String id;
@@ -22,6 +49,17 @@ class Habit {
   /// habits never leave the phone.
   final bool isPublic;
 
+  /// How the habit is completed; interactive kinds only tick when finished.
+  final HabitKind kind;
+
+  /// Minutes (focus, phoneDown) or steps (steps); null for check.
+  final int? target;
+
+  /// Android package names blocked during a focus block.
+  final List<String> blockedPackages;
+
+  final PartOfDay partOfDay;
+
   /// The habit that is auto-completed when an alarm is dismissed with pushups.
   static const String pushupsId = 'pushups';
 
@@ -30,9 +68,13 @@ class Habit {
     Habit(id: 'water', title: 'Drink a glass of water', icon: 'water'),
     Habit(id: 'bed', title: 'Make the bed', icon: 'bed'),
     Habit(id: 'yogurt', title: 'Drink yogurt', icon: 'drink'),
-    Habit(id: 'outside', title: 'Go outside for 5 minutes', icon: 'sun'),
+    Habit(id: 'outside', title: 'Go outside for 5 minutes', icon: 'sun',
+        kind: HabitKind.phoneDown, target: 5),
     Habit(id: 'stretch', title: 'Stretch for 2 minutes', icon: 'yoga', enabled: false),
-    Habit(id: 'nophone', title: 'No social media for 30 minutes', icon: 'nophone', enabled: false),
+    Habit(id: 'nophone', title: 'No social media for 30 minutes', icon: 'nophone',
+        enabled: false, kind: HabitKind.focus, target: 30, partOfDay: PartOfDay.anytime),
+    Habit(id: 'walk', title: 'Walk 1,000 steps', icon: 'walk', enabled: false,
+        kind: HabitKind.steps, target: 1000, partOfDay: PartOfDay.afternoon),
   ];
 
   Habit copyWith({
@@ -42,6 +84,10 @@ class Habit {
     int? reminderMinutes,
     bool clearReminder = false,
     bool? isPublic,
+    HabitKind? kind,
+    int? target,
+    List<String>? blockedPackages,
+    PartOfDay? partOfDay,
   }) =>
       Habit(
         id: id,
@@ -51,6 +97,10 @@ class Habit {
         reminderMinutes:
             clearReminder ? null : (reminderMinutes ?? this.reminderMinutes),
         isPublic: isPublic ?? this.isPublic,
+        kind: kind ?? this.kind,
+        target: target ?? this.target,
+        blockedPackages: blockedPackages ?? this.blockedPackages,
+        partOfDay: partOfDay ?? this.partOfDay,
       );
 
   Map<String, dynamic> toJson() => {
@@ -60,6 +110,10 @@ class Habit {
         'enabled': enabled,
         'reminderMinutes': reminderMinutes,
         'public': isPublic,
+        'kind': kind.name,
+        'target': target,
+        'blocked': blockedPackages,
+        'partOfDay': partOfDay.name,
       };
 
   factory Habit.fromJson(Map<String, dynamic> j) => Habit(
@@ -70,6 +124,12 @@ class Habit {
         enabled: j['enabled'] as bool? ?? true,
         reminderMinutes: j['reminderMinutes'] as int?,
         isPublic: j['public'] as bool? ?? false,
+        kind: _enumByName(HabitKind.values, j['kind'], HabitKind.check),
+        target: j['target'] as int?,
+        blockedPackages:
+            (j['blocked'] as List?)?.cast<String>() ?? const [],
+        partOfDay:
+            _enumByName(PartOfDay.values, j['partOfDay'], PartOfDay.morning),
       );
 }
 

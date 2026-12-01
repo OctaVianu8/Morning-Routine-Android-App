@@ -207,12 +207,12 @@ class ReminderService {
 
   int _nudgeCounter = 0;
 
-  /// Shows a friend's nudge immediately (ids 60000-60999). Never throws.
+  /// Shows a friend's nudge immediately (ids 60100-60999). Never throws.
   Future<void> showNudge({required String title, required String body}) async {
     try {
       if (!_inited) await init();
       if (!_inited) return;
-      final id = 60000 + (_nudgeCounter++ % 1000);
+      final id = 60100 + (_nudgeCounter++ % 900); // 60000-60099 reserved for habits
       await _plugin.show(
         id: id,
         title: title,
@@ -230,6 +230,46 @@ class ReminderService {
       );
     } catch (e) {
       debugPrint('ReminderService.showNudge failed: $e');
+    }
+  }
+
+  static const focusDoneId = 60000;
+
+  /// Notifies when a focus block ends, even if the app is closed. Never throws.
+  Future<void> scheduleFocusDone(DateTime at, String habitTitle) async {
+    try {
+      if (!_inited) await init();
+      if (!_inited) return;
+      await _plugin.zonedSchedule(
+        id: focusDoneId,
+        title: 'Focus block done',
+        body: '$habitTitle — ticked off. Nice.',
+        scheduledDate: tz.TZDateTime(
+            tz.local, at.year, at.month, at.day, at.hour, at.minute, at.second),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'focus_done',
+            'Focus block done',
+            channelDescription: 'Tells you when a focus block has finished',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    } catch (e) {
+      debugPrint('ReminderService.scheduleFocusDone failed: $e');
+    }
+  }
+
+  Future<void> cancelFocusDone() async {
+    try {
+      if (!_inited) await init();
+      if (!_inited) return;
+      await _plugin.cancel(id: focusDoneId);
+    } catch (e) {
+      debugPrint('ReminderService.cancelFocusDone failed: $e');
     }
   }
 }

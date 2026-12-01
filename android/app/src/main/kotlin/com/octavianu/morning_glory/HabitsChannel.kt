@@ -1,0 +1,102 @@
+package com.octavianu.morning_glory
+
+import android.Manifest
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+
+// Channel "morning_glory/habits": app blocker, screen pinning, step counter.
+object HabitsChannel {
+    fun register(activity: Activity, messenger: BinaryMessenger) {
+        MethodChannel(messenger, "morning_glory/habits").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "blockerEnabled" -> result.success(blockerEnabled(activity))
+                    "openBlockerSettings" -> result.success(startSafely(activity, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                    "launchableApps" -> result.success(launchableApps(activity))
+                    "startFocus" -> {
+                        val packages = call.argument<List<String>>("packages") ?: emptyList()
+                        val endsAt = (call.argument<Number>("endsAt")!!).toLong()
+                        prefs(activity).edit().putLong("endsAt", endsAt)
+                            .putStringSet("packages", packages.toSet()).apply()
+                        result.success(null)
+                    }
+                    "stopFocus" -> {
+                        prefs(activity).edit().clear().apply()
+                        result.success(null)
+                    }
+                    "pin" -> result.success(try { activity.startLockTask(); true } catch (e: Exception) { false })
+                    "unpin" -> result.success(try { activity.stopLockTask(); true } catch (e: Exception) { false })
+                    "isPinned" -> {
+                        val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                        result.success(am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE)
+                    }
+                    "stepCount" -> stepCount(activity, result)
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("HabitsChannel", "${call.method} failed", e)
+                result.error("habits_error", e.message, null)
+            }
+        }
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("habit_blocker", Context.MODE_PRIVATE)
+
+    private fun blockerEnabled(c: Context): Boolean {
+        val enabled = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        val me = ComponentName(c, AppBlockerService::class.java).flattenToString()
+        return enabled.split(':').any { it.equals(me, ignoreCase = true) }
+    }
+
+    private fun startSafely(c: Context, i: Intent) = try {
+        c.startActivity(i); true
+    } catch (e: Exception) { false }
+
+    private fun launchableApps(c: Context): List<Map<String, String>> {
+        val pm = c.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(intent, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { it.first != c.packageName }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase() }
+            .map { mapOf("package" to it.first, "label" to it.second) }
+    }
+
+    private fun stepCount(c: Context, result: MethodChannel.Result) {
+        val sm = c.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+        if (sensor == null ||
+            c.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+        ) return result.success(null)
+        val handler = Handler(Looper.getMainLooper())
+        var replied = false
+        lateinit var listener: SensorEventListener
+        fun finish(value: Int?) {
+            if (replied) return
+            replied = true
+            sm.unregisterListener(listener)
+            handler.removeCallbacksAndMessages(null)
+            result.success(value)
+        }
+        listener = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) = finish(e.values[0].toInt())
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+        }
+        if (!sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)) return finish(null)
+        handler.postDelayed({ finish(null) }, 2000)
+    }
+}

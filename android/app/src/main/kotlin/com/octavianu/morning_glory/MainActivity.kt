@@ -16,6 +16,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         WearBridge.register(applicationContext, messenger)
+        HabitsChannel.register(this, messenger)
 
         // Read-only calendar permission. The calendar plugin's own permission
         // API insists on WRITE_CALENDAR as well; the app only ever reads, so it
