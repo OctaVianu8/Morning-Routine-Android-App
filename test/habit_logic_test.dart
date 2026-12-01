@@ -86,6 +86,19 @@ void main() {
       expect(s2.isDone('water', late), isTrue);
     });
 
+    test('a phone-down attempt does not survive an app restart', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await AppState.load();
+      s.startAttempt(HabitAttempt(
+          habitId: 'outside',
+          kind: HabitKind.phoneDown,
+          startedAt: start,
+          endsAt: start.add(const Duration(minutes: 5))));
+      final s2 = await AppState.load();
+      expect(s2.activeAttempt, isNull);
+      expect(s2.isDone('outside'), isFalse);
+    });
+
     test('reconcileFocus before endsAt does nothing', () async {
       SharedPreferences.setMockInitialValues({});
       final s = await AppState.load();

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +6,7 @@ import '../design/habit_icons.dart';
 import '../design/components.dart';
 import '../models/habit.dart';
 import '../services/app_state.dart';
+import '../services/habit_runner.dart';
 import '../services/reminder_service.dart';
 import '../services/time_format.dart';
 
@@ -126,6 +128,22 @@ class _HabitSheetState extends State<_HabitSheet> {
   late String _icon = widget.habit?.icon ?? 'check';
   int? _minutes;
   late bool _public = widget.habit?.isPublic ?? false;
+  late HabitKind _kind = widget.habit?.kind ?? HabitKind.check;
+  late PartOfDay _part = widget.habit?.partOfDay ?? PartOfDay.morning;
+  late List<String> _blocked = [...?widget.habit?.blockedPackages];
+  late final TextEditingController _target =
+      TextEditingController(text: widget.habit?.target?.toString() ?? '');
+  String? _targetError;
+
+  static const _kindNames = {
+    HabitKind.check: 'Checkbox',
+    HabitKind.focus: 'Focus block',
+    HabitKind.phoneDown: 'Phone-down timer',
+    HabitKind.steps: 'Step walk',
+  };
+  static int _defaultTarget(HabitKind k) =>
+      switch (k) { HabitKind.focus => 30, HabitKind.phoneDown => 5, _ => 1000 };
+  String get _unit => _kind == HabitKind.steps ? 'steps' : 'min';
 
   @override
   void initState() {
@@ -136,6 +154,7 @@ class _HabitSheetState extends State<_HabitSheet> {
   @override
   void dispose() {
     _title.dispose();
+    _target.dispose();
     super.dispose();
   }
 
@@ -149,13 +168,36 @@ class _HabitSheetState extends State<_HabitSheet> {
   void _save() {
     final title = _title.text.trim();
     if (title.isEmpty) return;
+    var target = int.tryParse(_target.text.trim());
+    if (_kind.isInteractive && (target == null || target <= 0)) {
+      setState(() => _targetError = 'Enter a number above 0');
+      return;
+    }
+    if (!_kind.isInteractive) target = null;
     final base = widget.habit ??
         Habit(id: 'custom_${DateTime.now().millisecondsSinceEpoch}', title: title);
-    var h = base.copyWith(title: title, icon: _icon, isPublic: _public);
+    var h = base.copyWith(
+        title: title,
+        icon: _icon,
+        isPublic: _public,
+        kind: _kind,
+        target: target,
+        partOfDay: _part,
+        blockedPackages: _kind == HabitKind.focus ? _blocked : const []);
     h = _minutes == null
         ? h.copyWith(clearReminder: true)
         : h.copyWith(reminderMinutes: _minutes);
     Navigator.pop(context, _EditResult.save(h));
+  }
+
+  Future<void> _pickApps() async {
+    final picked = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AppPicker(selected: _blocked),
+    );
+    if (picked != null) setState(() => _blocked = picked);
   }
 
   @override
@@ -206,6 +248,49 @@ class _HabitSheetState extends State<_HabitSheet> {
               ],
             ),
             const SizedBox(height: Space.s16),
+            DropdownButtonFormField<HabitKind>(
+              initialValue: _kind,
+              decoration: const InputDecoration(labelText: 'Type'),
+              items: [
+                for (final e in _kindNames.entries)
+                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: (k) {
+                if (k == null) return;
+                setState(() {
+                  _kind = k;
+                  _targetError = null;
+                  if (k.isInteractive) _target.text = _defaultTarget(k).toString();
+                });
+              },
+            ),
+            if (_kind.isInteractive) ...[
+              const SizedBox(height: Space.s12),
+              TextField(
+                controller: _target,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                    labelText: 'Target', suffixText: _unit, errorText: _targetError),
+              ),
+            ],
+            if (_kind == HabitKind.focus)
+              ActionRow(
+                title: 'Blocked apps (${_blocked.length})',
+                icon: Icons.block_sharp,
+                onTap: _pickApps,
+              ),
+            const SizedBox(height: Space.s12),
+            DropdownButtonFormField<PartOfDay>(
+              initialValue: _part,
+              decoration: const InputDecoration(labelText: 'Part of day'),
+              items: [
+                for (final p in PartOfDay.values)
+                  DropdownMenuItem(value: p, child: Text(p.label)),
+              ],
+              onChanged: (p) => setState(() => _part = p ?? _part),
+            ),
+            const SizedBox(height: Space.s16),
             Row(
               children: [
                 Expanded(
@@ -253,6 +338,73 @@ class _HabitSheetState extends State<_HabitSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Multi-select of installed apps; pops the chosen package names.
+class _AppPicker extends StatefulWidget {
+  const _AppPicker({required this.selected});
+  final List<String> selected;
+
+  @override
+  State<_AppPicker> createState() => _AppPickerState();
+}
+
+class _AppPickerState extends State<_AppPicker> {
+  late final Set<String> _sel = {...widget.selected};
+  List<({String package, String label})>? _apps;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    HabitRunner.instance.launchableApps().then((a) {
+      if (mounted) setState(() => _apps = a);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final apps = _apps;
+    final shown = [
+      for (final a in apps ?? const <({String package, String label})>[])
+        if (a.label.toLowerCase().contains(_query.toLowerCase())) a,
+    ];
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.8,
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+          child: TextField(
+            decoration: const InputDecoration(
+                labelText: 'Search apps', prefixIcon: Icon(Icons.search_sharp)),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+        ),
+        Expanded(
+          child: apps == null
+              ? const Center(child: CircularProgressIndicator())
+              : apps.isEmpty
+                  ? const Center(child: Text('App list unavailable'))
+                  : ListView(children: [
+                      for (final a in shown)
+                        CheckboxListTile(
+                          title: Text(a.label),
+                          value: _sel.contains(a.package),
+                          onChanged: (v) => setState(() => v == true
+                              ? _sel.add(a.package)
+                              : _sel.remove(a.package)),
+                        ),
+                    ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(Space.gutter),
+          child: FilledButton(
+              onPressed: () => Navigator.pop(context, _sel.toList()),
+              child: Text('Done (${_sel.length})')),
+        ),
+      ]),
     );
   }
 }

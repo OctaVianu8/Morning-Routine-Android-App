@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'design/theme.dart';
+import 'models/habit.dart';
+import 'screens/focus_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/ring_screen.dart';
 import 'services/alarm_scheduler.dart';
@@ -87,7 +89,10 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     WidgetsBinding.instance.addObserver(this);
     _ringSub = AlarmScheduler.instance.ringingIds.listen(_onRinging);
     // The app may have been launched *by* a ringing alarm (full-screen intent).
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkRinging());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkRinging();
+      _checkFocus();
+    });
   }
 
   @override
@@ -101,6 +106,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     _checkRinging();
+    _checkFocus();
     // Repeating alarms are re-armed from Dart, so top up whenever we come back.
     final app = context.read<AppState>();
     unawaited(AlarmScheduler.instance.sync(app.alarms, app.settings));
@@ -108,6 +114,20 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     unawaited(ReminderService.instance.syncEvening(app));
     unawaited(PermissionStatusService.instance.refresh());
     SocialService.instance.scheduleStatusPush(app);
+  }
+
+  /// Ticks a focus block that ended while away; shows the running one if any.
+  void _checkFocus() {
+    final app = context.read<AppState>();
+    app.reconcileFocus(DateTime.now());
+    final a = app.activeAttempt;
+    final nav = navigatorKey.currentState;
+    if (a == null || a.kind != HabitKind.focus || FocusScreen.showing || nav == null) {
+      return;
+    }
+    final habit = app.habits.where((h) => h.id == a.habitId).firstOrNull;
+    if (habit == null) return;
+    nav.push(MaterialPageRoute<void>(builder: (_) => FocusScreen(habit: habit)));
   }
 
   Future<void> _checkRinging() async =>

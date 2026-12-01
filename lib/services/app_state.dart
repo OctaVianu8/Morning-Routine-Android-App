@@ -72,7 +72,14 @@ class AppState extends ChangeNotifier {
       }
       final at = _prefs.getString(_kAttempt);
       if (at != null) {
-        _attempt = HabitAttempt.fromJson(jsonDecode(at) as Map<String, dynamic>);
+        final a = HabitAttempt.fromJson(jsonDecode(at) as Map<String, dynamic>);
+        // Screen pinning ends with the process, so a saved phone-down attempt
+        // was abandoned; restoring it would let it tick after its end time.
+        if (a.kind == HabitKind.phoneDown) {
+          _prefs.remove(_kAttempt);
+        } else {
+          _attempt = a;
+        }
       }
       final d = _prefs.getString(_kDone);
       if (d != null) {

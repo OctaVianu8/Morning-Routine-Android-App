@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:morning_glory/models/alarm_config.dart';
+import 'package:morning_glory/models/habit.dart';
+import 'package:morning_glory/screens/focus_screen.dart';
 import 'package:morning_glory/screens/home_shell.dart';
 import 'package:morning_glory/screens/math_challenge_screen.dart';
 import 'package:morning_glory/services/app_state.dart';
@@ -57,6 +59,26 @@ Future<AppState> _pump(WidgetTester tester, Size size,
 
 void main() {
   streakTests();
+  testWidgets('FocusScreen with no blocked apps disables Start', (tester) async {
+    await _pump(tester, const Size(412, 915),
+        home: FocusScreen(
+            habit: Habit(
+                id: 'f', title: 'Focus', kind: HabitKind.focus, target: 30)));
+    final btn = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(btn.onPressed, isNull);
+    expect(find.text('Choose apps in Edit habits'), findsOneWidget);
+  });
+
+  testWidgets('Today groups habits by part of day', (tester) async {
+    final state = await _pump(tester, const Size(412, 915));
+    state.upsertHabit(Habit(
+        id: 'w', title: 'Walk', kind: HabitKind.steps, target: 1000,
+        partOfDay: PartOfDay.afternoon));
+    await tester.pump();
+    expect(find.text('Morning'), findsWidgets);
+    expect(find.text('Afternoon'), findsOneWidget);
+  });
+
   for (final size in const [Size(360, 640), Size(412, 915)]) {
     testWidgets('tabs render without layout errors at $size', (tester) async {
       final state = await _pump(tester, size);

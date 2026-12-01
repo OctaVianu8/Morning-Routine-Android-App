@@ -9,12 +9,14 @@ import '../models/alarm_config.dart';
 import '../models/habit.dart';
 import '../services/app_state.dart';
 import '../services/calendar_service.dart';
+import '../services/habit_logic.dart';
 import '../services/time_format.dart';
 import '../services/weather_service.dart';
 import '../widgets/briefing_button.dart';
 import '../widgets/permission_banner.dart';
 import '../widgets/streak_card.dart';
 import 'alarms_screen.dart';
+import 'habit_runner_routes.dart';
 import 'habits_edit_screen.dart';
 import 'ring_screen.dart';
 
@@ -143,16 +145,21 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
                 style: tt.bodyMedium?.copyWith(color: Palette.textSecondary)),
           )
         else
-          RowGroup(children: [
-            for (final h in habits)
-              _HabitRow(
-                habit: h,
-                state: s,
-                day: day,
-                isToday: !_yesterday,
-                onChanged: (v) => _toggle(s, h, v, day),
-              ),
-          ]),
+          for (final (part, group) in groupByPartOfDay(habits)) ...[
+            SectionHeader(part.label,
+                padding: const EdgeInsets.fromLTRB(
+                    Space.gutter, Space.s16, Space.gutter, Space.s8)),
+            RowGroup(children: [
+              for (final h in group)
+                _HabitRow(
+                  habit: h,
+                  state: s,
+                  day: day,
+                  isToday: !_yesterday,
+                  onChanged: (v) => _toggle(s, h, v, day),
+                ),
+            ]),
+          ],
         Padding(
           padding: const EdgeInsets.fromLTRB(
               Space.gutter, Space.s16, Space.gutter, 0),
@@ -316,8 +323,11 @@ class _HabitRow extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final done = state.isDone(habit.id, day);
     final isPushups = habit.id == Habit.pushupsId;
+    // Interactive habits are earned in their runner, not ticked by hand (today only).
+    final runner = habit.kind.isInteractive && isToday;
+    final running = state.activeAttempt?.habitId == habit.id;
     return InkWell(
-      onTap: () => onChanged(!done),
+      onTap: runner ? () => openHabitRunner(context, habit) : () => onChanged(!done),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
@@ -351,6 +361,11 @@ class _HabitRow extends StatelessWidget {
                   ],
                 ),
               ),
+              if (runner && !done)
+                TextButton(
+                  onPressed: () => openHabitRunner(context, habit),
+                  child: Text(running ? 'Running' : 'Start'),
+                ),
               if (isPushups && !done && isToday)
                 TextButton(
                   onPressed: () => Navigator.of(context).push(
@@ -361,7 +376,7 @@ class _HabitRow extends StatelessWidget {
                 ),
               Checkbox(
                 value: done,
-                onChanged: (v) => onChanged(v ?? false),
+                onChanged: runner ? null : (v) => onChanged(v ?? false),
               ),
             ],
           ),
