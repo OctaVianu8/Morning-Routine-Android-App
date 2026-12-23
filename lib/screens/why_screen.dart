@@ -179,10 +179,10 @@ class _WhyScreenState extends State<WhyScreen> {
   }
 }
 
-/// The five-minute "Done?".
+/// The five-minute "Done?" of a limit, or without one, the doomscrolling check.
 class CheckInScreen extends StatefulWidget {
-  const CheckInScreen({super.key, required this.limitId, this.package});
-  final String limitId;
+  const CheckInScreen({super.key, this.limitId, this.package});
+  final String? limitId;
   final String? package;
 
   @override
@@ -198,7 +198,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
     _busy = true;
     final route = ModalRoute.of(context)!;
     final nav = Navigator.of(context);
-    await HabitRunner.instance.endVisit(widget.limitId);
+    final id = widget.limitId;
+    if (id != null) await HabitRunner.instance.endVisit(id);
     if (route.isActive) nav.removeRoute(route);
   }
 
@@ -208,8 +209,11 @@ class _CheckInScreenState extends State<CheckInScreen> {
       _busy = true;
       _error = false;
     });
-    final ok = await _allowAndOpen(context,
-        () => HabitRunner.instance.extendVisit(widget.limitId), widget.package);
+    final id = widget.limitId;
+    final ok = await _allowAndOpen(
+        context,
+        () async => id == null || await HabitRunner.instance.extendVisit(id) == true,
+        widget.package);
     if (mounted) {
       setState(() {
         _busy = false;
@@ -220,15 +224,19 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final id = widget.limitId;
     return Scaffold(
       body: RunnerBody(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _heading('Done?'),
+            _heading(id == null ? 'Still scrolling?' : 'Done?'),
             const SizedBox(height: Space.s8),
-            Text(_nameOf(context, widget.limitId),
+            Text(
+                id == null
+                    ? "You've been scrolling for over 5 minutes."
+                    : _nameOf(context, id),
                 textAlign: TextAlign.center,
                 style: Theme.of(context)
                     .textTheme
@@ -238,7 +246,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
             FilledButton(onPressed: _leave, child: const Text('Leave')),
             const SizedBox(height: Space.s8),
             OutlinedButton(
-                onPressed: _more, child: const Text('5 more minutes')),
+                onPressed: _more, child: Text(id == null ? '3 more minutes' : '5 more minutes')),
             if (_error)
               Padding(
                 padding: const EdgeInsets.only(top: Space.s16),

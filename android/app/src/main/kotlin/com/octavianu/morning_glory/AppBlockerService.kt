@@ -37,6 +37,7 @@ class AppBlockerService : AccessibilityService() {
     private var readAt = 0L
     private var trailing = false
     private var receiving = false
+    private val scroll = ScrollWatch()
     private val lastBlock = mutableMapOf<String, Long>()
 
     private val refreshTask = Runnable { refresh() }
@@ -108,6 +109,7 @@ class AppBlockerService : AccessibilityService() {
                 AccessibilityEvent.TYPE_WINDOWS_CHANGED -> refresh()
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ->
                     if (pkg in BrowserAddress.barIds) readSoon()
+                AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (pkg in ScrollWatch.apps) scrolled(pkg!!)
             }
         } catch (e: Exception) {
             Log.w(TAG, "event failed", e)
@@ -115,6 +117,13 @@ class AppBlockerService : AccessibilityService() {
     }
 
     override fun onInterrupt() {}
+
+    private fun scrolled(pkg: String) {
+        if (!store.scrollCheck || store.target?.pkg != pkg) return
+        if (!scroll.scrolled(SystemClock.elapsedRealtime())) return
+        store.setBlocked("", pkg, null, "scroll")
+        openMorningGlory()
+    }
 
     // Focus blocks are read on every event (no cache) so stopFocus applies immediately.
     private fun focusBlock(pkg: String): Boolean {
@@ -158,6 +167,8 @@ class AppBlockerService : AccessibilityService() {
                 return
             }
             readAt = SystemClock.uptimeMillis()
+            // Typing is not doomscrolling.
+            if (windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) scroll.reset()
             // Keyboards, system panels and overlays are not application windows: keep the last app.
             val root = windows.firstOrNull {
                 it.type == AccessibilityWindowInfo.TYPE_APPLICATION && (it.isActive || it.isFocused)
@@ -244,6 +255,7 @@ class AppBlockerService : AccessibilityService() {
         val wait = (lastBlock[key] ?: -BLOCK_PAUSE_MS) + BLOCK_PAUSE_MS - now
         if (wait > 0) return wait
         lastBlock[key] = now
+        scroll.reset()
         store.setBlocked(limit.id, target.pkg, site, kind)
         if (kind != "block" || site == null || !leavePage(target.pkg)) {
             openMorningGlory()

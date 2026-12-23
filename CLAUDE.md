@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (194 phone,
+- Always finish with `flutter analyze` clean and all tests green (197 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -118,13 +118,16 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Limits:** Android owns the rules and counting (`LimitRules`, `UsageClock`,
   `LimitStore`), Dart only shows them; contract in
   `docs/superpowers/specs/2026-12-23-limits-and-websites-design.md`. Android unit
-  tests (40): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
+  tests (44): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
   and `normalizeSite` (Dart) must match. The `usage` prefs file is excluded from
   backups; keep it that way.
 - **Presets are data** (`AppState.limitPresets`, defaults in `limit.dart`): the owner
   wants to edit them in Settings later, so no screen may name a preset or its numbers.
 - **Visits** (`UsageClock.Visit`): one stay in a limit's targets, over after 30 s away;
   carries the "why" answer, the open count and the 5-minute check-in.
+- **Scroll events need `flagIncludeNotImportantViews`** (`app_blocker.xml`): without it Android
+  silently drops the ones YouTube Shorts sends.
+- **Blocked event `kind: scroll`** belongs to no limit (`limitId` is empty).
 - **Notes** live in the native `notes` prefs file (not Flutter's), because only that can
   be kept out of Google backup.
 - **SnackBars with an action** never close by themselves in this Flutter version: always
@@ -239,8 +242,11 @@ wake signal's outcome.
   setup must stay at two taps. Presets Light 60, Balanced 30 + why (suggested), Strict
   15 + 5 opens + 22:00-07:00 + why, Block. Notes are text only and of two kinds: morning
   notes (Alarms tab; given once, newest first, read before the briefing and on screen until
-  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.4 Reels/Shorts and doomscrolling; 1.5 strict mode; 1.6 better habits;
+  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.5 strict mode; 1.6 better habits;
   1.7 sleep-aware days.
+- **1.4 is only the doomscrolling check** (2026-12-23; the owner turned down a separate
+  Reels/Shorts limit as too much). `ScrollWatch`: 5 min of scroll events with no pause over
+  2 min and no keyboard, in its list of apps; asks again every 3 min. On by default, one switch.
 
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
@@ -264,7 +270,7 @@ wake signal's outcome.
   on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
   cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
   local).
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.3.0+4. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.4.0+5. Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and
