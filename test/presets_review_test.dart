@@ -327,7 +327,7 @@ void main() {
       expect(find.textContaining('Balanced'), findsNothing);
       expect(
         find.widgetWithText(FilledButton, 'Zen · suggested'),
-        findsOneWidget,
+        findsNothing, // a filled one looks already selected
       );
       await _tap(tester, find.text('Yonder'));
       expect(state.limits.single.preset, 'y');

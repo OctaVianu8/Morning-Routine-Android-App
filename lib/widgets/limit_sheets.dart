@@ -205,7 +205,7 @@ void _edit(NavigatorState nav, LimitEditScreen editor) =>
 List<Widget> _presetButtons(BuildContext context, List<LimitPreset> presets,
     void Function(LimitPreset) onTap,
     {AppLimit? current}) {
-  // Only one orange button, whatever the saved list says.
+  // Only one is suggested, whatever the saved list says.
   final suggested = presets.where((p) => p.suggested).firstOrNull;
   return [
     for (final p in presets)
@@ -244,9 +244,14 @@ List<Widget> _presetButtons(BuildContext context, List<LimitPreset> presets,
           );
           return Semantics(
             selected: chosen,
-            child: p == suggested
-                ? FilledButton(onPressed: () => onTap(p), child: child)
-                : OutlinedButton(onPressed: () => onTap(p), child: child),
+            // Only the one in use stands out; a filled suggestion looked selected.
+            child: OutlinedButton(
+                style: chosen
+                    ? OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Palette.on, width: 2))
+                    : null,
+                onPressed: () => onTap(p),
+                child: child),
           );
         }(),
       ),
