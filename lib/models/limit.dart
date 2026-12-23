@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 /// Earning extra time. Android enforces the minutes and the daily maximum;
 /// these are what the app asks for and says.
@@ -97,6 +98,10 @@ class LimitStatus {
   final String? blocked;
   final DateTime? blockedUntil;
   final bool canEarn;
+
+  /// Today's minutes including earned time, for a limit of [minutes] a day.
+  int minutesToday(int minutes) =>
+      math.max(minutes, ((usedSeconds + (secondsLeft ?? 0)) / 60).round());
 
   factory LimitStatus.fromJson(Map<String, dynamic> j) {
     int? n(String k) => j[k] is num ? (j[k] as num).toInt() : null;

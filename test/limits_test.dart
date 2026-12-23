@@ -158,6 +158,15 @@ void _awayAndBack(WidgetTester tester) {
 }
 
 void main() {
+  test('shown minutes include earned time', () {
+    LimitStatus s(int used, int? left) =>
+        LimitStatus(usedSeconds: used, secondsLeft: left);
+    expect(s(600, 1200).minutesToday(30), 30); // nothing earned
+    expect(s(180, 180).minutesToday(1), 6); // 1 min + 5 earned, in use
+    expect(s(360, 0).minutesToday(1), 6); // earned time used up
+    expect(s(60, null).minutesToday(1), 1);
+  });
+
   test('limit JSON follows the contract and survives missing fields', () {
     final json = jsonDecode(jsonEncode(_news.toJson())) as Map<String, dynamic>;
     expect(json, {
@@ -272,7 +281,7 @@ void main() {
     expect(native.count('usage'), 0, reason: 'hidden tab');
     await _openLimits(tester);
     expect(find.text('12 min left'), findsOneWidget);
-    expect(find.text('30 / 30 min'), findsOneWidget);
+    expect(find.text('30 / 42 min'), findsOneWidget); // 12 earned
     expect(find.text('0 of 5 opens left'), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget); // Add limit
 

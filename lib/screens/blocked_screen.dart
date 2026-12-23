@@ -112,7 +112,7 @@ class _BlockedScreenState extends State<BlockedScreen>
         'hours' => _until(s),
         'minutes' => limit?.minutes == null
             ? 'No time left today'
-            : '${s.usedSeconds ~/ 60} of ${limit!.minutes} min used today',
+            : '${s.usedSeconds ~/ 60} of ${s.minutesToday(limit!.minutes!)} min used today',
         'opens' => limit?.opens == null
             ? 'No opens left today'
             : '${s.opens} of ${limit!.opens} opens used today',

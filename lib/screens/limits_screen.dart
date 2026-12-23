@@ -435,11 +435,11 @@ class _LimitPlate extends StatelessWidget {
             const SizedBox(height: Space.s8),
             ExcludeSemantics(
               child: LinearProgressIndicator(
-                  value: (s.usedSeconds / (minutes * 60)).clamp(0.0, 1.0),
+                  value: (s.usedSeconds / (s.minutesToday(minutes) * 60)).clamp(0.0, 1.0),
                   minHeight: Space.s8),
             ),
             const SizedBox(height: Space.s4),
-            Text('${s.usedSeconds ~/ 60} / $minutes min', style: small),
+            Text('${s.usedSeconds ~/ 60} / ${s.minutesToday(minutes)} min', style: small),
           ],
           if (s != null && opens != null)
             Text('${(opens - s.opens).clamp(0, opens)} of $opens opens left',

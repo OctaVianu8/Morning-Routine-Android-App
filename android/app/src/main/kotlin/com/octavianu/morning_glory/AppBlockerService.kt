@@ -181,9 +181,25 @@ class AppBlockerService : AccessibilityService() {
 
     private fun readSite(root: AccessibilityNodeInfo, pkg: String) {
         val id = BrowserAddress.barIds[pkg] ?: return
-        // A hidden bar (scrolled away) keeps the last site; a focused one is being typed in.
-        val bar = root.findAccessibilityNodeInfosByViewId(id).firstOrNull() ?: return
-        if (!bar.isFocused) site = BrowserAddress.siteOf(bar.text?.toString() ?: "")
+        val bar = root.findAccessibilityNodeInfosByViewId(id).firstOrNull()
+        if (bar == null) {
+            // Full-screen video hides the bar but is still the page. The tab switcher and
+            // the new-tab page have no page at all.
+            if (!showsPage(root)) site = null
+        } else if (!bar.isFocused) { // focused: being typed in
+            site = BrowserAddress.siteOf(bar.text?.toString() ?: "")
+        }
+    }
+
+    // Looks only at view types, nearest first, and stops at the page itself.
+    private fun showsPage(root: AccessibilityNodeInfo): Boolean {
+        val queue = ArrayDeque(listOf(root))
+        repeat(MAX_NODES) {
+            val node = queue.removeFirstOrNull() ?: return false
+            if (node.className == "android.webkit.WebView") return true
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return false
     }
 
     // Blocks or warns for the current target; returns the ms until something can change.
@@ -295,6 +311,7 @@ class AppBlockerService : AccessibilityService() {
         const val TAG = "AppBlocker"
         const val SYSTEM_UI = "com.android.systemui"
         const val READ_MS = 500L
+        const val MAX_NODES = 300
         const val BLOCK_PAUSE_MS = 1500L
         const val LEAVE_PAGE_MS = 600L
         const val WARN_MS = 5 * 60_000L
