@@ -73,11 +73,14 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 
 - `android/app/google-services.json` is local only (the repo is public); a
   fresh clone needs it downloaded from the Firebase console.
-- Flutter and the Android SDK live in `~/flutter/flutter` and `~/android-sdk`
-  (not on PATH: `export PATH=$HOME/flutter/flutter/bin:$PATH`). Flutter is
-  configured to use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system
-  Java 21 is a JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to it.
-- Always finish with `flutter analyze` clean and all tests green (110 phone,
+- Flutter and the Android SDK are not on PATH, and the owner's two computers
+  differ, so check which paths exist:
+  - `~/flutter` and `~/Android/Sdk`: `export PATH=$HOME/flutter/bin:$PATH`.
+  - `~/flutter/flutter` and `~/android-sdk`:
+    `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
+    use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
+    JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
+- Always finish with `flutter analyze` clean and all tests green (119 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Maven Central sometimes answers HTTP 429 during Gradle builds: wait and retry,
   it is not a code error.
@@ -182,6 +185,9 @@ wake signal's outcome.
 ## Decisions already made by the owner
 
 - **Escape hatch:** math problems unlock after 60 s of ringing (configurable).
+- **No camera while ringing:** math is offered at once, even when it is turned off
+  in Settings, so the alarm can always be stopped.
+- **Leaving the phone-down timer:** hold to quit (2 s); the habit fails.
 - **Language:** English only.
 - **Briefing:** spoken after the alarm and from a Play button; energetic "drill
   coach" tone; full length (~40 s). Covers weather (Open-Meteo, city typed in
@@ -227,8 +233,9 @@ wake signal's outcome.
   on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
   cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
   local).
-- **Versioning:** the phone app version (`pubspec.yaml`) is still 1.0.0+1;
-  consider bumping it per release.
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.1.0+2. Every push to
+  `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
+  which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and
   tested without a phone or watch. The early-ring fix, evening reminder tap
   routing, voice picker, custom sounds and calendar permission still need a
