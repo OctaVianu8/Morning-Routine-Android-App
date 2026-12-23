@@ -54,6 +54,7 @@ class _WakeHistoryScreenState extends State<WakeHistoryScreen> {
       ..clearSnackBars();
     final bar = controller.showSnackBar(SnackBar(
       content: const Text('History cleared'),
+      persist: false,
       action: SnackBarAction(
         label: 'Undo',
         onPressed: () {

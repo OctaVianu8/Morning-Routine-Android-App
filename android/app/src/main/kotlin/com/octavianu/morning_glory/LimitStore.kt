@@ -13,7 +13,7 @@ class LimitStore private constructor(private val context: Context) {
     private val rules = context.getSharedPreferences("limits", Context.MODE_PRIVATE)
     private val usage = context.getSharedPreferences("usage", Context.MODE_PRIVATE)
     private val clock = UsageClock()
-    private var blocked: Map<String, String?>? = null
+    private var blocked: Map<String, String?>? = null // the screen MorningGlory should show
     private var blockedAt = 0L
     private var savedAt = 0L
 
@@ -22,6 +22,14 @@ class LimitStore private constructor(private val context: Context) {
 
     val limits get() = clock.limits
     val target get() = clock.target
+
+    var exempt
+        get() = clock.exempt
+        set(value) {
+            clock.exempt = value
+        }
+
+    private val notePrefs = context.getSharedPreferences("notes", Context.MODE_PRIVATE)
 
     init {
         try {
@@ -47,9 +55,9 @@ class LimitStore private constructor(private val context: Context) {
     private fun wall() = System.currentTimeMillis()
     private fun elapsed() = SystemClock.elapsedRealtime()
 
-    fun switchTo(next: Target?) {
+    fun switchTo(next: Target?, ownScreen: Boolean = false) {
         val changed = next != clock.target
-        clock.switchTo(next, wall(), elapsed())
+        clock.switchTo(next, wall(), elapsed(), ownScreen)
         if (changed || elapsed() - savedAt >= SAVE_MS) save()
     }
 
@@ -112,6 +120,48 @@ class LimitStore private constructor(private val context: Context) {
         return true
     }
 
+    fun question(t: Target) = clock.question(t, elapsed())
+
+    fun checkIn(t: Target) = clock.checkIn(t, elapsed())
+
+    fun msToCheckIn(t: Target) = clock.msToCheckIn(t, elapsed())
+
+    fun answerWhy(id: String, reason: String): Boolean {
+        tick()
+        val limit = limits.find { it.id == id } ?: return false
+        if (!clock.answer(limit, reason, wall(), elapsed())) return false
+        clearBlocked()
+        save()
+        return true
+    }
+
+    fun extendVisit(id: String): Boolean {
+        tick()
+        val limit = limits.find { it.id == id } ?: return false
+        return clock.extend(limit, elapsed()).also { if (it) clearBlocked() }
+    }
+
+    fun endVisit(id: String): Boolean {
+        tick()
+        val limit = limits.find { it.id == id } ?: return false
+        clock.endVisit(limit)
+        clearBlocked()
+        return true
+    }
+
+    fun weeklyJson(weeksAgo: Int): String {
+        tick()
+        return clock.week(weeksAgo, wall()).toString()
+    }
+
+    fun notes(): String = notePrefs.getString("json", "[]")!!
+
+    // Throws on invalid input and then keeps the old notes.
+    fun saveNotes(json: String) {
+        checkNotes(json)
+        notePrefs.edit().putString("json", json).apply()
+    }
+
     var historyEnabled
         get() = clock.history
         set(value) {
@@ -126,8 +176,8 @@ class LimitStore private constructor(private val context: Context) {
         save()
     }
 
-    fun setBlocked(limitId: String, pkg: String, site: String?) {
-        blocked = mapOf("limitId" to limitId, "package" to pkg, "site" to site)
+    fun setBlocked(limitId: String, pkg: String, site: String?, kind: String) {
+        blocked = mapOf("limitId" to limitId, "package" to pkg, "site" to site, "kind" to kind)
         blockedAt = elapsed()
     }
 
@@ -148,5 +198,23 @@ class LimitStore private constructor(private val context: Context) {
 
         fun get(context: Context) =
             instance ?: LimitStore(context.applicationContext).also { instance = it }
+    }
+}
+
+private const val MAX_NOTES = 200
+private const val MAX_NOTE_CHARS = 2000
+
+// The notes are written by Dart; this only keeps something unreadable or huge from replacing them.
+fun checkNotes(json: String) {
+    require(json.length <= 2 * MAX_NOTES * MAX_NOTE_CHARS) { "notes too long" }
+    val a = JSONArray(json)
+    require(a.length() <= MAX_NOTES) { "too many notes" }
+    for (i in 0 until a.length()) {
+        val note = a.getJSONObject(i)
+        val id = note.get("id")
+        val text = note.get("text")
+        require(id is String && id.isNotEmpty() && id.length <= 100) { "bad note id" }
+        require(text is String && text.length <= MAX_NOTE_CHARS) { "bad note text" }
+        require(note.get("spoken") is Boolean) { "bad note" }
     }
 }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older. App and website usage never leaves the phone. -->
+<!-- Android 11 and older. App and website usage and notes never leave the phone. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="usage.xml" />
+    <exclude domain="sharedpref" path="notes.xml" />
 </full-backup-content>

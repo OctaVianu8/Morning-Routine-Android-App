@@ -27,6 +27,7 @@ class AppState extends ChangeNotifier {
   static const _kAttempt = 'activeAttempt';
   static const _kRequired = 'requiredHabits';
   static const _kLimits = 'limits';
+  static const _kPresets = 'limitPresets';
   static const _baseline = '0000-00-00';
 
   List<AlarmConfig> _alarms = [];
@@ -39,6 +40,7 @@ class AppState extends ChangeNotifier {
   // the first recorded change.
   Map<String, Set<String>> _required = {};
   List<AppLimit> _limits = [];
+  List<LimitPreset> _presets = defaultLimitPresets;
   int _best = 0;
   // Keys whose saved value was damaged when loaded.
   final _damaged = <String>{};
@@ -71,6 +73,10 @@ class AppState extends ChangeNotifier {
     _load(_kBest, () => _best = _prefs.getInt(_kBest) ?? 0);
     _load(_kAlarms, () => _alarms = _readList(_kAlarms, AlarmConfig.fromJson) ?? []);
     _load(_kLimits, () => _limits = _readList(_kLimits, AppLimit.fromJson) ?? []);
+    _load(_kPresets, () {
+      final saved = _readList(_kPresets, LimitPreset.fromJson);
+      if (saved != null && saved.isNotEmpty) _presets = saved;
+    });
     _habits = List.of(Habit.recommended);
     _load(_kHabits, () {
       final saved = _readList(_kHabits, Habit.fromJson);
@@ -193,6 +199,7 @@ class AppState extends ChangeNotifier {
   // ---- limits ----
 
   List<AppLimit> get limits => List.unmodifiable(_limits);
+  List<LimitPreset> get limitPresets => List.unmodifiable(_presets);
   bool get limitsDamaged => _damaged.contains(_kLimits);
 
   /// What Android should apply. Null after a damaged load, so a list that
@@ -274,6 +281,18 @@ class AppState extends ChangeNotifier {
     final start = starts.lastWhere((k) => k.compareTo(key) <= 0,
         orElse: () => starts.first);
     return _required[start]!;
+  }
+
+  /// Ids of the habits that counted on [day], deleted ones included.
+  Set<String> requiredIds(DateTime day) => Set.unmodifiable(_requiredOn(day));
+
+  /// The first day with anything recorded; earlier days are unknown, not empty.
+  DateTime? get firstRecordedDay {
+    final keys = [
+      for (final k in [..._done.keys, ..._required.keys])
+        if (k != _baseline) k,
+    ]..sort();
+    return keys.isEmpty ? null : DateTime.tryParse(keys.first);
   }
 
   /// The habits that count on [day]; ones added or enabled later don't.

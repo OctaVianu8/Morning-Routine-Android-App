@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/alarm_config.dart';
+import '../models/note.dart';
 import '../services/app_state.dart';
+import '../services/habit_runner.dart';
 import '../design/components.dart';
 import '../services/time_format.dart';
 import 'alarm_edit_screen.dart';
+import 'notes_screen.dart';
 
 String formatTime(BuildContext context, int hour, int minute) =>
     formatClock(context, hour, minute);
@@ -47,6 +50,12 @@ class AlarmsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final alarms = app.alarms;
+    const notes = SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.only(top: Space.s16),
+        child: _MorningNotesRow(),
+      ),
+    );
 
     if (alarms.isEmpty) {
       return CollapsingPage(
@@ -72,6 +81,7 @@ class AlarmsScreen extends StatelessWidget {
               ]),
         ),
           ),
+          notes,
         ],
       );
     }
@@ -113,6 +123,7 @@ class AlarmsScreen extends StatelessWidget {
                 ..clearSnackBars()
                 ..showSnackBar(SnackBar(
                   content: const Text('Alarm deleted'),
+                  persist: false,
                   action: SnackBarAction(label: 'Undo', onPressed: () => app.upsertAlarm(a)),
                 ));
             },
@@ -132,9 +143,55 @@ class AlarmsScreen extends StatelessWidget {
             ]),
           ),
         ),
+        notes,
       ],
     );
   }
+}
+
+/// Shows the note the next alarm will bring, and opens the list.
+class _MorningNotesRow extends StatefulWidget {
+  const _MorningNotesRow();
+
+  @override
+  State<_MorningNotesRow> createState() => _MorningNotesRowState();
+}
+
+class _MorningNotesRowState extends State<_MorningNotesRow> {
+  String? _subtitle;
+
+  @override
+  void initState() {
+    super.initState();
+    HabitRunner.instance.notesVersion.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    HabitRunner.instance.notesVersion.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final all = await HabitRunner.instance.notes();
+    if (!mounted) return;
+    final next = all == null ? null : waitingNotes(all).firstOrNull;
+    setState(() => _subtitle = all == null
+        ? null
+        : next == null
+            ? 'Write a note for tomorrow'
+            : 'Next: "${next.text}"');
+  }
+
+  @override
+  Widget build(BuildContext context) => ActionRow(
+        title: 'Morning notes',
+        subtitle: _subtitle,
+        icon: Icons.edit_note_sharp,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const NotesScreen(forBlock: false))),
+      );
 }
 
 /// One alarm row: a plate with the time as a scoreboard number.

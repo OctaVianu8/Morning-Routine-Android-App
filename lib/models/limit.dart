@@ -36,6 +36,8 @@ class AppLimit {
     this.minutes,
     this.opens,
     this.hours,
+    this.asksWhy = false,
+    this.preset,
   });
 
   final String id;
@@ -47,6 +49,31 @@ class AppLimit {
   final int? minutes;
   final int? opens;
   final LimitHours? hours;
+
+  /// Ask "Why am I here?" before letting it open.
+  final bool asksWhy;
+
+  /// Id of the preset the rules came from; null = custom.
+  final String? preset;
+
+  AppLimit withPreset(LimitPreset p) => AppLimit(
+        id: id,
+        name: name,
+        packages: packages,
+        sites: sites,
+        minutes: p.minutes,
+        opens: p.opens,
+        hours: p.hours,
+        asksWhy: p.asksWhy,
+        preset: p.id,
+      );
+
+  /// Whether the rules are still exactly those of [p].
+  bool follows(LimitPreset p) =>
+      minutes == p.minutes &&
+      opens == p.opens &&
+      asksWhy == p.asksWhy &&
+      '${hours?.toJson()}' == '${p.hours?.toJson()}';
 
   bool coversApp(String package) => packages.contains(package);
 
@@ -62,6 +89,8 @@ class AppLimit {
         'minutes': minutes,
         'opens': opens,
         'hours': hours?.toJson(),
+        'asksWhy': asksWhy,
+        'preset': ?preset,
       };
 
   factory AppLimit.fromJson(Map<String, dynamic> j) => AppLimit(
@@ -74,8 +103,82 @@ class AppLimit {
         hours: j['hours'] == null
             ? null
             : LimitHours.fromJson(j['hours'] as Map<String, dynamic>),
+        asksWhy: j['asksWhy'] == true,
+        preset: j['preset'] as String?,
       );
 }
+
+String newLimitId() => 'limit_${DateTime.now().millisecondsSinceEpoch}';
+
+/// Rules that can be applied to a limit with one tap.
+class LimitPreset {
+  const LimitPreset({
+    required this.id,
+    required this.name,
+    this.minutes,
+    this.opens,
+    this.hours,
+    this.asksWhy = false,
+    this.suggested = false,
+  });
+
+  final String id;
+  final String name;
+  final int? minutes;
+  final int? opens;
+  final LimitHours? hours;
+  final bool asksWhy;
+  final bool suggested;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'minutes': minutes,
+        'opens': opens,
+        'hours': hours?.toJson(),
+        'asksWhy': asksWhy,
+        'suggested': suggested,
+      };
+
+  factory LimitPreset.fromJson(Map<String, dynamic> j) => LimitPreset(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        minutes: j['minutes'] as int?,
+        opens: j['opens'] as int?,
+        hours: j['hours'] == null
+            ? null
+            : LimitHours.fromJson(j['hours'] as Map<String, dynamic>),
+        asksWhy: j['asksWhy'] == true,
+        suggested: j['suggested'] == true,
+      );
+}
+
+/// Used until a list is saved; nothing else may name a preset.
+const defaultLimitPresets = [
+  LimitPreset(id: 'light', name: 'Light', minutes: 60),
+  LimitPreset(
+      id: 'balanced',
+      name: 'Balanced',
+      minutes: 30,
+      asksWhy: true,
+      suggested: true),
+  LimitPreset(
+      id: 'strict',
+      name: 'Strict',
+      minutes: 15,
+      opens: 5,
+      hours: LimitHours(days: {1, 2, 3, 4, 5, 6, 7}, from: 22 * 60, to: 7 * 60),
+      asksWhy: true),
+  LimitPreset(id: 'block', name: 'Block', minutes: 0),
+];
+
+/// The answers to "Why am I here?", by the key Android stores.
+const whyReasons = {
+  'reply': 'Reply to someone',
+  'post': 'Post something',
+  'lookup': 'Look something up',
+  'bored': 'Just bored',
+};
 
 /// What Android says about one limit right now.
 class LimitStatus {

@@ -170,7 +170,7 @@ class AppBlockerService : AccessibilityService() {
             }
             val current = appPkg
             val counted = current != null && current != packageName && current != launcher
-            store.switchTo(if (counted) Target(current, site) else null)
+            store.switchTo(if (counted) Target(current, site) else null, current == packageName)
             val next = evaluate()
             handler.postDelayed(refreshTask, next.coerceIn(50, LimitStore.SAVE_MS))
         } catch (e: Exception) {
@@ -202,17 +202,20 @@ class AppBlockerService : AccessibilityService() {
         return false
     }
 
-    // Blocks or warns for the current target; returns the ms until something can change.
+    // Blocks, asks or warns for the current target; returns the ms until something can change.
     private fun evaluate(): Long {
         val target = store.target ?: return LimitStore.SAVE_MS
         // Also here, in case the window event that normally triggers it never came.
         if (focusBlock(target.pkg)) return BLOCK_PAUSE_MS
         val covering = store.limits.filter { it.covers(target) }.map { it to store.status(it) }
         val block = covering.filter { it.second.blocked != null }.minByOrNull { it.second.blocked!! }
-        if (block != null) return if (target.pkg in exempt) LimitStore.SAVE_MS else block(block.first, target)
+        if (block != null) return if (target.pkg in exempt) LimitStore.SAVE_MS else show(block.first, target, "block")
+        store.question(target)?.let { return show(it, target, "why") }
+        store.checkIn(target)?.let { return show(it, target, "checkin") }
 
         var next = LimitStore.SAVE_MS
         val now = System.currentTimeMillis()
+        store.msToCheckIn(target)?.let { if (it > 0) next = minOf(next, it) }
         for ((limit, status) in covering) {
             status.msLeft?.let { next = minOf(next, it) }
             limit.hours?.let { h ->
@@ -231,7 +234,8 @@ class AppBlockerService : AccessibilityService() {
         return next
     }
 
-    private fun block(limit: Limit, target: Target): Long {
+    // Opens the screen of this kind over the target. Only a block leaves the web page.
+    private fun show(limit: Limit, target: Target, kind: String): Long {
         // A limit on the app wins; otherwise only the page has to go.
         val site = target.site.takeIf { target.pkg !in limit.packages }
         val key = site ?: target.pkg
@@ -240,8 +244,8 @@ class AppBlockerService : AccessibilityService() {
         val wait = (lastBlock[key] ?: -BLOCK_PAUSE_MS) + BLOCK_PAUSE_MS - now
         if (wait > 0) return wait
         lastBlock[key] = now
-        store.setBlocked(limit.id, target.pkg, site)
-        if (site == null || !leavePage(target.pkg)) {
+        store.setBlocked(limit.id, target.pkg, site, kind)
+        if (kind != "block" || site == null || !leavePage(target.pkg)) {
             openMorningGlory()
         } else {
             this.site = null
@@ -282,7 +286,7 @@ class AppBlockerService : AccessibilityService() {
         )
         manager.notify(
             WARN_ID,
-            builder.setSmallIcon(R.mipmap.ic_launcher)
+            builder.setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(limit.name)
                 .setContentText("$minutes ${if (minutes == 1L) "minute" else "minutes"} left today.")
                 .setContentIntent(open)
@@ -306,7 +310,7 @@ class AppBlockerService : AccessibilityService() {
             "com.android.packageinstaller", "com.google.android.packageinstaller",
             "com.samsung.android.packageinstaller", "com.android.permissioncontroller",
             "com.google.android.permissioncontroller",
-        )
+        ).also { store.exempt = it }
     }
 
     private companion object {

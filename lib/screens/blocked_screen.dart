@@ -6,6 +6,7 @@ import '../models/limit.dart';
 import '../services/app_state.dart';
 import '../services/habit_runner.dart';
 import '../services/time_format.dart';
+import '../widgets/future_note.dart';
 import '../widgets/runner_parts.dart';
 import 'earn_screen.dart';
 
@@ -206,6 +207,8 @@ class _BlockedScreenState extends State<BlockedScreen>
             ] else if (s != null && _noEarn(s) != null)
               Text(_noEarn(s)!,
                   textAlign: TextAlign.center, style: secondary),
+            // Below the main button, so a long note never pushes it away.
+            const FutureNote(),
             const SizedBox(height: Space.s16),
             TextButton(
                 onPressed: () => Navigator.of(context).pop(),

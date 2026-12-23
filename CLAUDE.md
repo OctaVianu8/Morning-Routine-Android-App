@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (147 phone,
+- Always finish with `flutter analyze` clean and all tests green (194 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -118,9 +118,17 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Limits:** Android owns the rules and counting (`LimitRules`, `UsageClock`,
   `LimitStore`), Dart only shows them; contract in
   `docs/superpowers/specs/2026-12-23-limits-and-websites-design.md`. Android unit
-  tests (18): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
+  tests (40): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
   and `normalizeSite` (Dart) must match. The `usage` prefs file is excluded from
   backups; keep it that way.
+- **Presets are data** (`AppState.limitPresets`, defaults in `limit.dart`): the owner
+  wants to edit them in Settings later, so no screen may name a preset or its numbers.
+- **Visits** (`UsageClock.Visit`): one stay in a limit's targets, over after 30 s away;
+  carries the "why" answer, the open count and the 5-minute check-in.
+- **Notes** live in the native `notes` prefs file (not Flutter's), because only that can
+  be kept out of Google backup.
+- **SnackBars with an action** never close by themselves in this Flutter version: always
+  pass `persist: false`.
 - Browser address-bar ids are in `BrowserAddress.kt`; only Chrome's is verified.
   `WearListenerService` receives the watch's wake message natively, even when
   the Flutter app isn't running.
@@ -160,7 +168,9 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   READ_CALENDAR itself over the `morning_glory/calendar` channel.
 - **Notification ids:** habit reminders use ids ≥ 100000, evening reminders
   50000–50006, interactive habits 60000–60099 (focus done = 60000), friend
-  nudges 60100–60999, limit warning 61000. Don't `cancelAll()`.
+  nudges 60100–60999, limit warning 61000, weekly review 61010. Don't `cancelAll()`.
+- **Notification icon:** use `ic_notification`, never the launcher icon: Android keeps
+  only the outline, and the launcher icon's is a solid shape.
 - **TTS:** `TtsService.apply` skips when settings are unchanged, so speech in
   progress (the briefing) isn't interrupted by unrelated syncs.
 
@@ -224,8 +234,12 @@ wake signal's outcome.
 - **Limits (2026-12-23):** one budget per group of apps and sites; 20 pushups = 5
   more minutes, twice a day per limit, that day only, camera only (no math). Not
   during blocked hours, "always blocked" or a focus block. History keeps site
-  names and times only. Next: 1.3 "Why am I here?", future-you messages, weekly
-  review; 1.4 Reels/Shorts and doomscrolling; 1.5 strict mode; 1.6 better habits;
+  names and times only.
+- **1.3 (2026-12-23, spec `docs/superpowers/specs/2026-12-23-presets-why-review-design.md`):**
+  setup must stay at two taps. Presets Light 60, Balanced 30 + why (suggested), Strict
+  15 + 5 opens + 22:00-07:00 + why, Block. Notes are text only and of two kinds: morning
+  notes (Alarms tab; given once, newest first, read before the briefing and on screen until
+  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.4 Reels/Shorts and doomscrolling; 1.5 strict mode; 1.6 better habits;
   1.7 sleep-aware days.
 
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
@@ -250,7 +264,7 @@ wake signal's outcome.
   on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
   cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
   local).
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.2.0+3. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.3.0+4. Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and

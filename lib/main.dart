@@ -10,7 +10,9 @@ import 'screens/blocked_screen.dart';
 import 'screens/earn_screen.dart';
 import 'screens/focus_screen.dart';
 import 'screens/home_shell.dart';
+import 'screens/review_screen.dart';
 import 'screens/ring_screen.dart';
+import 'screens/why_screen.dart';
 import 'services/alarm_scheduler.dart';
 import 'services/app_state.dart';
 import 'services/habit_runner.dart';
@@ -58,6 +60,16 @@ Future<void> main() async {
     if (json != null) unawaited(HabitRunner.instance.setLimits(json));
   }
 
+  (bool, int)? weekly;
+  void syncWeekly() {
+    final s = state.settings;
+    final wanted = (s.weeklyReviewEnabled, s.weeklyReviewMinutes);
+    if (wanted == weekly) return;
+    weekly = wanted;
+    unawaited(ReminderService.instance.syncWeekly(s));
+  }
+
+  state.addListener(syncWeekly);
   state.onAlarmsChanged = syncAlarms;
   state.onLimitsChanged = syncLimits;
   state.onHabitsChanged = () => ReminderService.instance.syncHabits(state.habits);
@@ -71,6 +83,7 @@ Future<void> main() async {
   syncLimits();
   unawaited(ReminderService.instance.syncHabits(state.habits));
   unawaited(ReminderService.instance.syncEvening(state));
+  syncWeekly();
   unawaited(PermissionStatusService.instance.refresh());
   // Friends: optional and slow-start; never delays the alarm path.
   unawaited(SocialService.instance
@@ -101,11 +114,13 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _ringSub = (widget.ringing ?? AlarmScheduler.instance.ringingIds).listen(_onRinging);
+    ReminderService.instance.openReviewRequest.addListener(_checkReview);
     // The app may have been launched *by* a ringing alarm (full-screen intent).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkRinging();
       _checkFocus();
       _checkBlocked();
+      _checkReview();
     });
   }
 
@@ -113,6 +128,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ringSub?.cancel();
+    ReminderService.instance.openReviewRequest.removeListener(_checkReview);
     super.dispose();
   }
 
@@ -155,8 +171,23 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     final focus = context.read<AppState>().activeAttempt?.kind == HabitKind.focus;
     if (nav == null || focus) return;
     closeLimitScreens(nav);
-    nav.push(limitRoute<void>(
-        (_) => BlockedScreen(limitId: e.limitId, package: e.package, site: e.site)));
+    nav.push(limitRoute<void>((_) => switch (e.kind) {
+          'why' => WhyScreen(limitId: e.limitId, package: e.package),
+          'checkin' => CheckInScreen(limitId: e.limitId, package: e.package),
+          _ => BlockedScreen(
+              limitId: e.limitId, package: e.package, site: e.site),
+        }));
+  }
+
+  /// Opens the review a notification asked for. While an alarm's screen is up
+  /// the request waits; an alarm that starts later simply covers the review.
+  void _checkReview() {
+    final request = ReminderService.instance.openReviewRequest;
+    final nav = navigatorKey.currentState;
+    if (!request.value || _showing != null || nav == null) return;
+    request.value = false;
+    if (ReviewScreen.showing) return;
+    nav.push(MaterialPageRoute<void>(builder: (_) => const ReviewScreen()));
   }
 
   Future<void> _checkRinging() async =>
@@ -179,7 +210,10 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
         .whenComplete(() {
       _showing = null;
       // Another alarm may have started while this one was on screen.
-      _checkRinging().then((_) => _checkBlocked());
+      _checkRinging().then((_) {
+        _checkBlocked();
+        _checkReview();
+      });
     });
   }
 

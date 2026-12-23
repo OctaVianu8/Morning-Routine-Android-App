@@ -18,6 +18,7 @@ data class Limit(
     val minutes: Int?,
     val opens: Int?,
     val hours: Hours?,
+    val asksWhy: Boolean = false,
 ) {
     fun covers(t: Target) =
         t.pkg in packages || (t.site != null && sites.any { BrowserAddress.matches(t.site, it) })
@@ -29,6 +30,7 @@ class Counters(
     var passUntil: Long = 0, // in used seconds
     var earns: Int = 0,
     var warned: Boolean = false,
+    val reasons: MutableMap<String, Int> = mutableMapOf(), // "why am I here" answers
 )
 
 // Declared in priority order.
@@ -143,7 +145,7 @@ object LimitRules {
         return Limit(
             id, o.optString("name"), strings("packages"),
             strings("sites").map { BrowserAddress.siteOf(it) ?: it.lowercase() }.toSet(),
-            count("minutes"), count("opens"), hours,
+            count("minutes"), count("opens"), hours, o.optBoolean("asksWhy", false),
         )
     }
 

@@ -6,9 +6,11 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../models/app_settings.dart';
 import '../models/habit.dart';
 import 'app_state.dart';
 import 'evening_plan.dart';
+import 'weekly_review.dart';
 
 /// Daily habit reminders as local notifications. Never throws.
 class ReminderService {
@@ -22,8 +24,15 @@ class ReminderService {
   /// tab; HomeShell consumes it (and resets it to false).
   final ValueNotifier<bool> openTodayRequest = ValueNotifier<bool>(false);
 
-  void _onResponse(NotificationResponse r) {
-    if (r.payload == eveningPayload) openTodayRequest.value = true;
+  /// Set by a tap on the weekly notification; main.dart consumes it.
+  final ValueNotifier<bool> openReviewRequest = ValueNotifier<bool>(false);
+
+  void _onResponse(NotificationResponse r) => handlePayload(r.payload);
+
+  @visibleForTesting
+  void handlePayload(String? payload) {
+    if (payload == eveningPayload) openTodayRequest.value = true;
+    if (payload == reviewPayload) openReviewRequest.value = true;
   }
 
   Future<void> init() async {
@@ -38,7 +47,7 @@ class ReminderService {
       }
       await _plugin.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('ic_notification'),
           iOS: DarwinInitializationSettings(
             requestAlertPermission: false,
             requestSoundPermission: false,
@@ -202,6 +211,39 @@ class ReminderService {
       }
     } catch (e) {
       debugPrint('ReminderService.syncEvening failed: $e');
+    }
+  }
+
+  /// Re-plans the Sunday review notification. Never throws.
+  Future<void> syncWeekly(AppSettings s) async {
+    try {
+      if (!_inited) await init();
+      if (!_inited) return;
+      await _plugin.cancel(id: reviewId);
+      if (!s.weeklyReviewEnabled) return;
+      final when = nextReview(DateTime.now(), s.weeklyReviewMinutes);
+      await _plugin.zonedSchedule(
+        id: reviewId,
+        title: 'Your week',
+        body: 'Tap to see how it went.',
+        scheduledDate: tz.TZDateTime(tz.local, when.year, when.month, when.day,
+            when.hour, when.minute),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'weekly_review',
+            'Weekly review',
+            channelDescription: 'A look back at your week, on Sundays',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        payload: reviewPayload,
+      );
+    } catch (e) {
+      debugPrint('ReminderService.syncWeekly failed: $e');
     }
   }
 

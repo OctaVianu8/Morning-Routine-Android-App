@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
+import '../models/note.dart';
 import 'app_state.dart';
 import 'calendar_service.dart';
+import 'habit_runner.dart';
 import 'tts_service.dart';
 import 'wear_service.dart';
 import 'weather_service.dart';
@@ -218,11 +220,41 @@ class BriefingService {
   Future<String> buildText(AppState app, {bool afterAlarm = false}) async =>
       composeBriefing(await gather(app, afterAlarm: afterAlarm));
 
-  Future<void> speak(AppState app, {bool afterAlarm = false}) async {
+  /// Speaks the briefing, after [note] if there is one.
+  Future<void> speak(AppState app, {bool afterAlarm = false, Note? note}) async {
     try {
-      await TtsService.instance.speak(await buildText(app, afterAlarm: afterAlarm));
+      final text = await buildText(app, afterAlarm: afterAlarm);
+      await TtsService.instance.speak(withNote(text, note));
     } catch (e) {
       debugPrint('BriefingService.speak failed: $e');
+    }
+  }
+
+  static const noteBudget = Duration(seconds: 1);
+
+  /// The next morning note, if any. Never throws or hangs.
+  Future<Note?> nextNote() async {
+    try {
+      final all = await HabitRunner.instance
+          .notes()
+          .timeout(noteBudget, onTimeout: () => null);
+      return all == null ? null : waitingNotes(all).firstOrNull;
+    } catch (e) {
+      debugPrint('BriefingService.nextNote failed: $e');
+      return null;
+    }
+  }
+
+  /// Keeps [note] from coming up after another alarm.
+  Future<void> noteGiven(Note note) async {
+    try {
+      // Read again, so a note added or deleted meanwhile is not undone.
+      final all = await HabitRunner.instance.notes();
+      if (all == null) return;
+      await HabitRunner.instance
+          .saveNotes(afterGiving(all, note, DateTime.now()));
+    } catch (e) {
+      debugPrint('BriefingService.noteGiven failed: $e');
     }
   }
 
@@ -234,6 +266,13 @@ class BriefingService {
         .today(st.cityLat!, st.cityLon!)
         .then<void>((_) {}, onError: (Object _) {}));
   }
+}
+
+/// [note] goes first: people stop listening before the briefing ends.
+String withNote(String text, Note? note) {
+  if (note == null) return text;
+  final end = RegExp(r'[.!?]$').hasMatch(note.text) ? '' : '.';
+  return 'A note from you: ${note.text}$end $text'.trim();
 }
 
 /// "an 8 day streak", "an 11 day streak", "a 7 day streak".

@@ -9,6 +9,7 @@ import '../design/components.dart';
 import '../services/time_format.dart';
 import '../models/alarm_config.dart';
 import '../models/habit.dart';
+import '../models/note.dart';
 import '../pushup/pose_camera_view.dart';
 import '../pushup/pushup_counter.dart';
 import '../services/alarm_scheduler.dart';
@@ -16,6 +17,7 @@ import '../services/app_state.dart';
 import '../services/briefing_service.dart';
 import '../services/sound_service.dart';
 import '../services/tts_service.dart';
+import 'alarm_note_screen.dart';
 import 'math_challenge_screen.dart';
 
 /// Full-screen screen shown while an alarm rings. Stops the alarm only after
@@ -90,6 +92,7 @@ class _RingScreenState extends State<RingScreen> {
     if (mounted) setState(() => _success = true);
     final settings = _app.settings;
     SoundService.instance.success();
+    Note? note;
     if (!widget.practice) {
       await AlarmScheduler.instance.stop(widget.alarmId);
       if (pushupsDone) _app.setDone(Habit.pushupsId, true);
@@ -97,24 +100,35 @@ class _RingScreenState extends State<RingScreen> {
       if (alarm != null) {
         _app.upsertAlarm(alarm.repeats ? alarm : alarm.copyWith(enabled: false));
       }
+      note = await BriefingService.instance.nextNote();
       if (settings.briefingEnabled) {
-        unawaited(BriefingService.instance.speak(_app, afterAlarm: true));
-      } else if (settings.speakHabitsAfterAlarm) {
-        final remaining = _app.enabledHabits
-            .where((h) => !_app.isDone(h.id))
-            .map((h) => h.title)
-            .toList();
-        final msg = StringBuffer('Great job! Alarm off.');
-        if (remaining.isNotEmpty) {
-          msg.write(' Next up: ${remaining.join(', ')}.');
+        unawaited(BriefingService.instance
+            .speak(_app, afterAlarm: true, note: note));
+      } else {
+        final msg = StringBuffer();
+        if (settings.speakHabitsAfterAlarm) {
+          final remaining = _app.enabledHabits
+              .where((h) => !_app.isDone(h.id))
+              .map((h) => h.title)
+              .toList();
+          msg.write('Great job! Alarm off.');
+          if (remaining.isNotEmpty) {
+            msg.write(' Next up: ${remaining.join(', ')}.');
+          }
         }
-        TtsService.instance.speak(msg.toString());
+        unawaited(TtsService.instance.speak(withNote(msg.toString(), note)));
       }
     } else {
       TtsService.instance.speak('Great job!');
     }
     await Future<void>.delayed(const Duration(seconds: 2));
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    final nav = Navigator.of(context);
+    if (note == null) return nav.pop();
+    unawaited(BriefingService.instance.noteGiven(note));
+    // Replaces this screen, so another alarm can still open over the note.
+    unawaited(nav.pushReplacement(MaterialPageRoute<void>(
+        builder: (_) => AlarmNoteScreen(note: note!))));
   }
 
   Future<void> _openMath() async {

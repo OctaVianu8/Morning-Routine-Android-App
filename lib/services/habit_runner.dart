@@ -4,12 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../models/limit.dart';
+import '../models/note.dart';
+import 'weekly_review.dart';
 
 /// Seconds used per app (package) and per site.
 typedef Usage = ({Map<String, int> apps, Map<String, int> sites});
 
-/// The app or site Android just blocked.
-typedef BlockedEvent = ({String limitId, String? package, String? site});
+/// What Android just interrupted. [kind] is 'block', 'why' or 'checkin'.
+typedef BlockedEvent = ({
+  String limitId,
+  String? package,
+  String? site,
+  String kind
+});
 
 /// Dart side of the `morning_glory/habits` channel (habits and limits).
 /// Never throws.
@@ -76,7 +83,29 @@ class HabitRunner {
       limitId: id,
       package: package is String ? package : null,
       site: site is String ? site : null,
+      kind: switch (m['kind']) { 'why' => 'why', 'checkin' => 'checkin', _ => 'block' },
     );
+  }
+
+  Future<bool?> answerWhy(String id, String reason) =>
+      _call<bool>('answerWhy', {'id': id, 'reason': reason});
+  Future<bool?> extendVisit(String id) => _call<bool>('extendVisit', {'id': id});
+  Future<bool?> endVisit(String id) => _call<bool>('endVisit', {'id': id});
+
+  /// [weeksAgo] 0 ends today.
+  Future<WeekStats?> weekly(int weeksAgo) async =>
+      WeekStats.parse(await _call<String>('weekly', {'weeksAgo': weeksAgo}));
+
+  Future<List<Note>?> notes() async => Note.parseAll(await _call<String>('notes'));
+
+  /// Goes up with every save, so lists on screen can reload.
+  final notesVersion = ValueNotifier<int>(0);
+
+  Future<bool> saveNotes(List<Note> notes) async {
+    final ok = await _do(
+        'saveNotes', {'json': jsonEncode([for (final n in notes) n.toJson()])});
+    if (ok) notesVersion.value++;
+    return ok;
   }
 
   Future<bool?> historyEnabled() => _call<bool>('historyEnabled');
