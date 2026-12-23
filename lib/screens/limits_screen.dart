@@ -32,6 +32,7 @@ class _LimitsScreenState extends State<LimitsScreen>
   bool _resumed = true;
   bool? _serviceOn; // null until the first answer
   bool? _history;
+  bool? _scrollCheck;
   Map<String, LimitStatus>? _status;
   Usage? _usage;
   Map<String, String> _labels = {};
@@ -91,6 +92,7 @@ class _LimitsScreenState extends State<LimitsScreen>
     final runner = HabitRunner.instance;
     final on = await runner.blockerEnabled();
     final history = await runner.historyEnabled();
+    final scrollCheck = await runner.scrollCheck();
     final status = on ? await runner.limitStatus() : null;
     final usage = on ? await runner.usage(_days) : null;
     if (_labels.isEmpty) {
@@ -101,6 +103,7 @@ class _LimitsScreenState extends State<LimitsScreen>
     setState(() {
       _serviceOn = on;
       _history = history;
+      _scrollCheck = scrollCheck;
       _status = status;
       _usage = usage;
       _usageFailed = on && (usage == null || status == null);
@@ -118,6 +121,11 @@ class _LimitsScreenState extends State<LimitsScreen>
 
   Future<void> _setHistory(bool on) async {
     await HabitRunner.instance.setHistoryEnabled(on);
+    await _refresh();
+  }
+
+  Future<void> _setScrollCheck(bool on) async {
+    await HabitRunner.instance.setScrollCheck(on);
     await _refresh();
   }
 
@@ -276,6 +284,17 @@ class _LimitsScreenState extends State<LimitsScreen>
                 note('No apps counted yet.'),
               ..._rows(app.limits, usage.apps, sites: false),
             ],
+          ],
+          if (on == true) ...[
+            const SectionHeader('Doomscrolling'),
+            SwitchRow(
+              title: 'Notice doomscrolling',
+              subtitle:
+                  'Asks if you want to stop after 10 minutes of scrolling in social apps or YouTube.',
+              value: _scrollCheck ?? true,
+              enabled: _scrollCheck != null,
+              onChanged: _setScrollCheck,
+            ),
           ],
           const SectionHeader('History'),
           SwitchRow(

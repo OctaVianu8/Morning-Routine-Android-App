@@ -298,6 +298,14 @@ void main() {
     expect(find.textContaining('in News'), findsNWidgets(2));
     expect(find.text('Limit'), findsNWidgets(2));
 
+    await tester.drag(
+        find
+            .descendant(
+                of: find.byType(LimitsScreen),
+                matching: find.byType(Scrollable))
+            .first,
+        const Offset(0, 400));
+    await tester.pumpAndSettle();
     await _tapVisible(tester, find.text('7 days'));
     expect(native.calls.lastWhere((c) => c.method == 'usage').arguments,
         {'days': 7});

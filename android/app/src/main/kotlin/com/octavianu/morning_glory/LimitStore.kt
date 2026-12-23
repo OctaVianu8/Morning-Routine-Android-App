@@ -170,6 +170,10 @@ class LimitStore private constructor(private val context: Context) {
             rules.edit().putBoolean("history", value).apply()
         }
 
+    var scrollCheck
+        get() = rules.getBoolean("scrollCheck", true)
+        set(value) = rules.edit().putBoolean("scrollCheck", value).apply()
+
     fun deleteUsage() {
         tick()
         clock.deleteUsage()

@@ -174,6 +174,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     nav.push(limitRoute<void>((_) => switch (e.kind) {
           'why' => WhyScreen(limitId: e.limitId, package: e.package),
           'checkin' => CheckInScreen(limitId: e.limitId, package: e.package),
+          'scroll' => CheckInScreen(package: e.package),
           _ => BlockedScreen(
               limitId: e.limitId, package: e.package, site: e.site),
         }));

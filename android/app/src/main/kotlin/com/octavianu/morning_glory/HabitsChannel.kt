@@ -76,6 +76,11 @@ object HabitsChannel {
                         store(activity).historyEnabled = call.argument<Boolean>("enabled")!!
                         result.success(null)
                     }
+                    "scrollCheck" -> result.success(store(activity).scrollCheck)
+                    "setScrollCheck" -> {
+                        store(activity).scrollCheck = call.argument<Boolean>("enabled")!!
+                        result.success(null)
+                    }
                     "deleteUsage" -> {
                         store(activity).deleteUsage()
                         result.success(null)

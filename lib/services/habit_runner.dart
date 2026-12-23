@@ -10,7 +10,8 @@ import 'weekly_review.dart';
 /// Seconds used per app (package) and per site.
 typedef Usage = ({Map<String, int> apps, Map<String, int> sites});
 
-/// What Android just interrupted. [kind] is 'block', 'why' or 'checkin'.
+/// What Android just interrupted. [kind] is 'block', 'why', 'checkin' or
+/// 'scroll', which belongs to no limit.
 typedef BlockedEvent = ({
   String limitId,
   String? package,
@@ -83,7 +84,7 @@ class HabitRunner {
       limitId: id,
       package: package is String ? package : null,
       site: site is String ? site : null,
-      kind: switch (m['kind']) { 'why' => 'why', 'checkin' => 'checkin', _ => 'block' },
+      kind: switch (m['kind']) { 'why' => 'why', 'checkin' => 'checkin', 'scroll' => 'scroll', _ => 'block' },
     );
   }
 
@@ -111,6 +112,9 @@ class HabitRunner {
   Future<bool?> historyEnabled() => _call<bool>('historyEnabled');
   Future<bool> setHistoryEnabled(bool enabled) =>
       _do('setHistoryEnabled', {'enabled': enabled});
+  Future<bool?> scrollCheck() => _call<bool>('scrollCheck');
+  Future<bool> setScrollCheck(bool enabled) =>
+      _do('setScrollCheck', {'enabled': enabled});
   Future<bool> deleteUsage() => _do('deleteUsage');
   Future<bool> openApp(String package) async =>
       await _call<bool>('openApp', {'package': package}) ?? false;

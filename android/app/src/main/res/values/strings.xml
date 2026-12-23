@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_blocker_description">Blocks the apps and websites you chose (focus blocks and daily limits) and measures the time you spend in apps and on websites. In supported browsers it reads the address bar and keeps only the website name. Everything stays on your phone.</string>
+    <string name="app_blocker_description">Blocks the apps and websites you chose (focus blocks and daily limits) and measures the time you spend in apps and on websites. It notices when you scroll in social apps for a long time. In supported browsers it reads the address bar and keeps only the website name. Everything stays on your phone.</string>
 </resources>

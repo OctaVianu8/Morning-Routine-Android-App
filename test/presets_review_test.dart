@@ -50,6 +50,7 @@ class _Native {
   bool? answer = true;
   bool openOk = true;
   bool notesHang = false;
+  bool scrollCheck = true;
   List<Map<String, dynamic>> notes = [];
   Map<String, dynamic>? blockedEvent;
   Map<int, Map<String, dynamic>> weeks = {};
@@ -70,6 +71,11 @@ class _Native {
           'n': {'opens': 3},
           's': {'opens': 1},
         });
+      case 'scrollCheck':
+        return scrollCheck;
+      case 'setScrollCheck':
+        scrollCheck = (c.arguments as Map)['enabled'] as bool;
+        return null;
       case 'usage':
         return jsonEncode({
           'apps': {_insta: 600},
@@ -572,6 +578,34 @@ void main() {
       expect(find.byType(CheckInScreen), findsNothing);
     });
 
+    testWidgets('doomscrolling: its own words, no limit involved', (
+      tester,
+    ) async {
+      final native = _mock(tester)
+        ..blockedEvent = {'limitId': '', 'package': _insta, 'kind': 'scroll'};
+      await _pump(tester, const MorningGloryApp());
+      expect(find.text('Still scrolling?'), findsOneWidget);
+      await _tap(tester, find.text('5 more minutes'));
+      expect(native.argsOf('openApp'), {'package': _insta});
+      expect(find.byType(CheckInScreen), findsNothing);
+
+      await _push(tester, const CheckInScreen(package: _insta));
+      await _tap(tester, find.text('Leave'));
+      expect(find.byType(CheckInScreen), findsNothing);
+      expect(native.methods, isNot(contains('extendVisit')));
+      expect(native.methods, isNot(contains('endVisit')));
+    });
+
+    testWidgets('the doomscrolling check can be turned off', (tester) async {
+      final native = _mock(tester);
+      await _pump(tester, _limitsTab);
+      final row = find.widgetWithText(SwitchListTile, 'Notice doomscrolling');
+      await _scrollTo(tester, row);
+      await _tap(tester, row);
+      expect(native.scrollCheck, isFalse);
+      expect(tester.widget<SwitchListTile>(row).value, isFalse);
+    });
+
     testWidgets('events open by kind, replace each other, and an alarm wins', (
       tester,
     ) async {
@@ -1039,6 +1073,7 @@ void main() {
     for (final (name, screen) in <(String, Widget)>[
       ('why', const WhyScreen(limitId: 's')),
       ('check-in', const CheckInScreen(limitId: 's')),
+      ('doomscrolling', const CheckInScreen()),
       ('morning notes', const NotesScreen(forBlock: false)),
       ('block notes', const NotesScreen(forBlock: true)),
       ('review', const ReviewScreen()),
