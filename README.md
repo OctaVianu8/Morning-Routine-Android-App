@@ -38,7 +38,7 @@ Built with Flutter: Android today, iOS from the same codebase.
   apps you have under one limit.
 - **Why am I here?** – limits that ask want one tap on a reason before the app
   opens, then check in after 5 minutes of use.
-- **Notes to yourself** – shown on the block and "why" screens. After an alarm, one
+- **Notes to yourself** – written from the Alarms tab, shown on the block and "why" screens. After an alarm, one
   new note fills the screen and is read aloud before the briefing. Kept only on the phone.
 - **Weekly review** – Sundays at 19:00 (configurable): habits, time per app and
   site, pushups for extra time, your top reason, and one suggestion.

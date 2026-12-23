@@ -6,6 +6,7 @@ import '../services/app_state.dart';
 import '../design/components.dart';
 import '../services/time_format.dart';
 import 'alarm_edit_screen.dart';
+import 'notes_screen.dart';
 
 String formatTime(BuildContext context, int hour, int minute) =>
     formatClock(context, hour, minute);
@@ -47,6 +48,18 @@ class AlarmsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final alarms = app.alarms;
+    final notes = SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.only(top: Space.s16),
+        child: ActionRow(
+          title: 'Notes to yourself',
+          subtitle: 'Read to you after an alarm',
+          icon: Icons.edit_note_sharp,
+          onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const NotesScreen())),
+        ),
+      ),
+    );
 
     if (alarms.isEmpty) {
       return CollapsingPage(
@@ -72,6 +85,7 @@ class AlarmsScreen extends StatelessWidget {
               ]),
         ),
           ),
+          notes,
         ],
       );
     }
@@ -133,6 +147,7 @@ class AlarmsScreen extends StatelessWidget {
             ]),
           ),
         ),
+        notes,
       ],
     );
   }

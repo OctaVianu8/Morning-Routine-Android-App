@@ -9,7 +9,6 @@ import '../services/app_state.dart';
 import '../services/habit_runner.dart';
 import '../services/time_format.dart';
 import '../widgets/limit_sheets.dart';
-import 'notes_screen.dart';
 import 'review_screen.dart';
 
 /// Limits, time left and where the time went. Android does all the counting;
@@ -239,11 +238,6 @@ class _LimitsScreenState extends State<LimitsScreen>
             title: 'Weekly review',
             icon: Icons.insights_sharp,
             onTap: () => open(const ReviewScreen()),
-          ),
-          ActionRow(
-            title: 'Notes to yourself',
-            icon: Icons.edit_note_sharp,
-            onTap: () => open(const NotesScreen()),
           ),
           if (on == true) ...[
             Padding(

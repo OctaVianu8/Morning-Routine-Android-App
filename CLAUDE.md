@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (189 phone,
+- Always finish with `flutter analyze` clean and all tests green (190 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -237,7 +237,7 @@ wake signal's outcome.
   names and times only.
 - **1.3 (2026-12-23, spec `docs/superpowers/specs/2026-12-23-presets-why-review-design.md`):**
   setup must stay at two taps. Presets Light 60, Balanced 30 + why (suggested), Strict
-  15 + 5 opens + 22:00-07:00 + why, Block. Notes are text only; after an alarm one
+  15 + 5 opens + 22:00-07:00 + why, Block. Notes are text only and opened from the Alarms tab (written at bedtime); after an alarm one
   is read before the briefing and stays on screen until "Got it". Next: 1.4 Reels/Shorts and doomscrolling; 1.5 strict mode; 1.6 better habits;
   1.7 sleep-aware days.
 

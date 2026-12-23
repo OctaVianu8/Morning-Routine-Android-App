@@ -13,7 +13,9 @@ import 'package:morning_glory/pushup/pose_camera_view.dart';
 import 'package:morning_glory/screens/blocked_screen.dart';
 import 'package:morning_glory/screens/limit_edit_screen.dart';
 import 'package:morning_glory/screens/limits_screen.dart';
+import 'package:morning_glory/models/alarm_config.dart';
 import 'package:morning_glory/screens/alarm_note_screen.dart';
+import 'package:morning_glory/screens/alarms_screen.dart';
 import 'package:morning_glory/screens/notes_screen.dart';
 import 'package:morning_glory/screens/review_screen.dart';
 import 'package:morning_glory/screens/ring_screen.dart';
@@ -626,6 +628,25 @@ void main() {
       expect(Note.parseAll(null), isNull);
       expect(Note.parseAll('[{"id":"a"}]'), isNull);
       expect(Note.parseAll('[]'), isEmpty);
+    });
+
+    testWidgets('open from the Alarms tab, with and without alarms', (
+      tester,
+    ) async {
+      for (final alarms in [
+        <AlarmConfig>[],
+        [AlarmConfig(id: 1, hour: 7, minute: 0)],
+      ]) {
+        _mock(tester);
+        await _pump(
+          tester,
+          const Scaffold(body: AlarmsScreen()),
+          setUp: (s) => alarms.forEach(s.upsertAlarm),
+        );
+        await _tap(tester, find.text('Notes to yourself'));
+        expect(find.byType(NotesScreen), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('add, delete and undo go through Android', (tester) async {
