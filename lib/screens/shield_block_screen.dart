@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../design/components.dart';
@@ -10,6 +12,7 @@ import '../widgets/limit_sheets.dart' show guardMinutes;
 import '../widgets/runner_parts.dart';
 import 'blocked_screen.dart' show limitRoute;
 import 'earn_screen.dart';
+import 'habit_runner_routes.dart' show formatCountdown;
 
 /// What opens instead of a page or browser Shield keeps closed.
 class ShieldBlockScreen extends StatefulWidget {
@@ -25,11 +28,21 @@ class ShieldBlockScreen extends StatefulWidget {
 class _ShieldBlockScreenState extends State<ShieldBlockScreen> {
   bool _open = false;
   String? _name;
+  DateTime? _until;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    if (widget.browser == null) return;
+    if (widget.browser == null) {
+      HabitRunner.instance.shield().then((s) {
+        if (!mounted || s?.pausedUntil == null) return;
+        _until = s!.pausedUntil;
+        _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+        _tick();
+      });
+      return;
+    }
     HabitRunner.instance.launchableApps().then((apps) {
       final name =
           apps.where((a) => a.package == widget.browser).firstOrNull?.label;
@@ -37,12 +50,24 @@ class _ShieldBlockScreenState extends State<ShieldBlockScreen> {
     });
   }
 
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _tick() => setState(() {
+        if (_until!.isAfter(DateTime.now())) return;
+        _timer?.cancel();
+        _open = true;
+      });
+
   Future<void> _pushups() async {
     final done = await Navigator.of(context).push<bool>(limitRoute<bool>((_) =>
         const EarnScreen(pushups: shieldPushups, doneText: 'Well done')));
     if (done != true) return;
     final ok = await HabitRunner.instance.endShieldPause();
-    if (mounted) setState(() => _open = ok);
+    if (mounted) setState(() => _open = _open || ok);
   }
 
   @override
@@ -56,8 +81,9 @@ class _ShieldBlockScreenState extends State<ShieldBlockScreen> {
           title: 'Blocked by Shield',
           text: _open
               ? 'Your browser is open again.'
-              : 'Your browser stays closed for $shieldPauseMinutes minutes. $shieldPushups pushups open it now, but not this page.',
+              : '${_until == null ? 'Your browser stays closed for $shieldPauseMinutes minutes.' : 'Until your browser opens again.'} $shieldPushups pushups open it now, but not this page.',
           good: _open,
+          left: _open ? null : _until?.difference(DateTime.now()),
           actions: [
             if (!_open)
               FilledButton(
@@ -133,10 +159,14 @@ class _BlockBody extends StatelessWidget {
       {required this.title,
       required this.text,
       this.good = false,
+      this.left,
       this.actions = const []});
   final String title;
   final String text;
   final bool good;
+
+  /// Counts down above [text].
+  final Duration? left;
   final List<Widget> actions;
 
   @override
@@ -159,6 +189,12 @@ class _BlockBody extends StatelessWidget {
                     style: TypeScale.title.copyWith(fontSize: 40)),
               ),
               const SizedBox(height: Space.s8),
+              if (left != null)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(formatCountdown(left!),
+                      style: TypeScale.scoreboard.copyWith(fontSize: 72)),
+                ),
               Semantics(
                 liveRegion: true,
                 child: Text(text,

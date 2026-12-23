@@ -17,7 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Native {
   Map<String, dynamic>? rules;
   List<int> attempts = [];
-  int guardFrom = 0, sites = 317541;
+  int guardFrom = 0, pausedUntil = 0, sites = 317541;
   bool autoTime = true;
   Map<String, dynamic>? blockedEvent;
   final calls = <String>[];
@@ -29,7 +29,7 @@ class _Native {
         return jsonEncode({
           'rules': rules,
           'attempts': attempts,
-          'pausedUntil': 0,
+          'pausedUntil': pausedUntil,
           'guardFrom': guardFrom,
           'sites': sites,
           'updatedAt': 0,
@@ -65,8 +65,13 @@ void main() {
   Future<void> show(WidgetTester tester, Widget screen,
       {Map<String, dynamic>? rules,
       Size size = const Size(412, 2000),
-      double textScale = 1}) async {
-    native = _Native()..rules = rules;
+      double textScale = 1,
+      Duration? paused}) async {
+    native = _Native()
+      ..rules = rules
+      ..pausedUntil = paused == null
+          ? 0
+          : DateTime.now().add(paused).millisecondsSinceEpoch;
     const channel = MethodChannel('morning_glory/habits');
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, native.handle);
@@ -229,6 +234,24 @@ void main() {
     });
   }
 
+  testWidgets('a blocked page counts down until the browser opens',
+      (tester) async {
+    await show(tester, const ShieldBlockScreen(),
+        paused: const Duration(minutes: 7, seconds: 30));
+    expect(find.textContaining(RegExp(r'^07:[0-3]\d$')), findsOneWidget);
+    expect(find.text('10 pushups'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    await show(tester, const ShieldBlockScreen(),
+        paused: const Duration(milliseconds: 1500));
+    expect(find.text('10 pushups'), findsOneWidget);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1600)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Your browser is open again.'), findsOneWidget);
+    expect(find.text('10 pushups'), findsNothing);
+  });
+
   for (final (name, screen) in <(String, Widget)>[
     ('shield', const ShieldScreen()),
     ('blocked page', const ShieldBlockScreen()),
@@ -239,6 +262,7 @@ void main() {
       await show(tester, screen,
           size: const Size(320, 640),
           textScale: 2,
+          paused: const Duration(minutes: 9),
           rules: jsonDecode(Shield(on, next: const ShieldRules(), from: DateTime(2099))
               .toJson()) as Map<String, dynamic>);
       native.attempts = [for (var i = 0; i < 6; i++) now.millisecondsSinceEpoch];
