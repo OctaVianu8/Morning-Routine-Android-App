@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:morning_glory/models/alarm_config.dart';
 import 'package:morning_glory/models/app_settings.dart';
 import 'package:morning_glory/screens/home_shell.dart';
+import 'package:morning_glory/screens/settings/alarm_dismissal_screen.dart';
+import 'package:morning_glory/screens/today_screen.dart';
 import 'package:morning_glory/services/app_state.dart';
 import 'package:morning_glory/services/evening_plan.dart';
 import 'package:morning_glory/services/reminder_service.dart';
@@ -95,6 +97,40 @@ void main() {
     test('ids do not meet the evening ones', () {
       expect(checks([]).map((p) => p.id).toSet(), {for (var i = 0; i < 7; i++) 50010 + i});
     });
+  });
+
+  testWidgets('Today: alarm, briefing, checklist, streak, done or not',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await AppState.load();
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: state, child: const MaterialApp(home: Scaffold(body: TodayScreen()))));
+    await tester.pump();
+    void expectOrder() {
+      final tops = [
+        for (final k in ['alarm', 'briefing', 'checklist', 'streak'])
+          tester.getTopLeft(find.byKey(ValueKey(k), skipOffstage: false)).dy,
+      ];
+      expect(tops, [...tops]..sort());
+    }
+
+    expectOrder();
+    expect(find.text('Practice pushups', skipOffstage: false), findsNothing);
+    for (final h in state.enabledHabits) {
+      state.setDone(h.id, true);
+    }
+    await tester.pump();
+    expectOrder();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Practice pushups is in the alarm settings', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await AppState.load();
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: state, child: const MaterialApp(home: AlarmDismissalScreen())));
+    await tester.pump();
+    expect(find.text('Practice pushups'), findsOneWidget);
   });
 
   testWidgets('tapping the alarm check opens the Alarms tab', (tester) async {

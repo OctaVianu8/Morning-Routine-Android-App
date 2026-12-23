@@ -77,7 +77,7 @@ Built with Flutter: Android today, iOS from the same codebase.
   recorded nights under Settings > Smart watch > Recent nights, then switch it
   off to let the watch wake you early. Needs a Galaxy Watch 4 or newer (Wear OS 3+); it is a
   movement-based estimate, not medical sleep staging. Settings > Smart watch warns when the installed watch app is outdated. Android only.
-- **Practice mode** – try the pushup counter without an alarm.
+- **Practice mode** – try the pushup counter without an alarm (Settings → Alarm & dismissal).
 
 ## Project layout
 
@@ -137,7 +137,7 @@ connects apps with the same package name **and** signature.
 2. On Xiaomi / Huawei / Samsung / OnePlus, disable battery optimisation for
    MorningGlory (Settings → Permissions in the app has a shortcut). Aggressive
    OEM task killers are the main reason alarms get dropped on Android.
-3. Use **Practice pushups** once to find a phone position that sees your whole
+3. Use **Practice pushups** (Settings → Alarm & dismissal) once to find a phone position that sees your whole
    upper body: on the floor, leaning against something, 1–1.5 m away, side-on
    works best.
 

@@ -37,11 +37,17 @@ class CollapsingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomScrollView(
       slivers: [
-        SliverAppBar.large(
-          title: Text(title),
-          actions: actions,
-          expandedHeight: 112,
-        ),
+        // The tall bar has a row for Back and actions above the title. A tab
+        // has neither, so there it would only be an empty band.
+        if (actions == null && !(ModalRoute.of(context)?.canPop ?? false))
+          SliverAppBar(
+              pinned: true, titleSpacing: Space.gutter, title: Text(title))
+        else
+          SliverAppBar.large(
+            title: Text(title),
+            actions: actions,
+            expandedHeight: 112,
+          ),
         ...slivers,
         SliverPadding(padding: EdgeInsets.only(bottom: bottomPadding)),
       ],

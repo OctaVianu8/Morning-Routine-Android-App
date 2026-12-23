@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:morning_glory/screens/today_screen.dart';
 import 'package:morning_glory/services/calendar_service.dart';
 
 void main() {
@@ -31,29 +30,6 @@ void main() {
     test('preserves order', () {
       final out = dedupeEvents([ev('B'), ev('A'), ev('b')]);
       expect(out.map((e) => e.title), ['B', 'A']);
-    });
-  });
-
-  group('todayOrder', () {
-    test('morning with open checklist: briefing and checklist first', () {
-      final o = todayOrder(now: DateTime(2026, 11, 30, 8), checklistDone: false);
-      expect(o.first, TodaySection.briefing);
-      expect(o[1], TodaySection.checklist);
-      expect(o.last, TodaySection.nextAlarm);
-    });
-
-    test('evening or done: next alarm first, briefing after streak', () {
-      for (final o in [
-        todayOrder(now: DateTime(2026, 11, 30, 19), checklistDone: false),
-        todayOrder(now: DateTime(2026, 11, 30, 8), checklistDone: true),
-      ]) {
-        expect(o, [
-          TodaySection.nextAlarm,
-          TodaySection.streak,
-          TodaySection.briefing,
-          TodaySection.checklist,
-        ]);
-      }
     });
   });
 }

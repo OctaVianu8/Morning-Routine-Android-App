@@ -93,8 +93,11 @@ class _StreakCardState extends State<StreakCard> {
                 duration: reduce ? Duration.zero : Motion.reveal,
                 curve: Motion.curve,
                 builder: (_, v, _) => Text('${v.round()}',
-                    style: TypeScale.scoreboard
-                        .copyWith(color: alive ? Palette.text : Palette.textMuted)),
+                    // Digits of their own width: a tabular "1" floats in a gap.
+                    style: TypeScale.scoreboard.copyWith(
+                        fontSize: 72,
+                        fontFeatures: const [],
+                        color: alive ? Palette.text : Palette.textMuted)),
               ),
               const SizedBox(width: Space.s8),
               Flexible(

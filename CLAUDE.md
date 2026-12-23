@@ -236,6 +236,8 @@ wake signal's outcome.
   everything is ticked; tapping opens the checklist (no "all done" button).
 - **Alarm check (2026-12-24):** every night at 23:00 (configurable), a notification names the alarms of the next
   24 hours, or says none is set; tapping opens the Alarms tab.
+- **Today's order (2026-12-24)** never changes: next alarm, briefing, checklist, streak. Practice pushups is in
+  Settings → Alarm & dismissal.
 - **Streak and habit changes:** each day is judged by the habits enabled on that
   day (`requiredHabits` in `AppState`), so a new habit counts only from the day it
   is added.

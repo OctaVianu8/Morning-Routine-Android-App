@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../design/components.dart';
 import '../../services/app_state.dart';
+import '../ring_screen.dart';
 
 /// Settings → Alarm & dismissal.
 class AlarmDismissalScreen extends StatelessWidget {
@@ -26,6 +27,13 @@ class AlarmDismissalScreen extends StatelessWidget {
                 min: 1,
                 max: 100,
                 onChanged: (v) => state.updateSettings(st.copyWith(pushupTarget: v)),
+              ),
+              NavRow(
+                title: 'Practice pushups',
+                subtitle: 'Try the camera counter without an alarm',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) =>
+                        const RingScreen(alarmId: -1, practice: true))),
               ),
               CommitSliderRow(
                 title: 'Alarm volume',

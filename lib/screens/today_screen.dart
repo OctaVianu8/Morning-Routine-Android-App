@@ -24,28 +24,6 @@ import 'ring_screen.dart';
 String formatMinutes(BuildContext context, int minutes) =>
     formatMinutesOfDay(context, minutes);
 
-enum TodaySection { nextAlarm, streak, briefing, checklist }
-
-/// Which sections come in which order. In the evening, or once the checklist
-/// is complete, the next alarm matters most and the briefing is secondary;
-/// during the day the briefing and the checklist lead.
-List<TodaySection> todayOrder({required DateTime now, required bool checklistDone}) {
-  if (now.hour >= 18 || checklistDone) {
-    return const [
-      TodaySection.nextAlarm,
-      TodaySection.streak,
-      TodaySection.briefing,
-      TodaySection.checklist,
-    ];
-  }
-  return const [
-    TodaySection.briefing,
-    TodaySection.checklist,
-    TodaySection.streak,
-    TodaySection.nextAlarm,
-  ];
-}
-
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
 
@@ -108,7 +86,7 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
         SectionHeader(
           'Checklist',
           padding: const EdgeInsets.fromLTRB(
-              Space.gutter, Space.s24, Space.s4, Space.s8),
+              Space.gutter, 0, Space.s4, Space.s4),
           trailing: IconButton(
             tooltip: 'Edit habits',
             icon: const Icon(Icons.edit_sharp),
@@ -148,7 +126,7 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
           for (final (part, group) in groupByPartOfDay(habits)) ...[
             SectionHeader(part.label,
                 padding: const EdgeInsets.fromLTRB(
-                    Space.gutter, Space.s16, Space.gutter, Space.s8)),
+                    Space.gutter, Space.s8, Space.gutter, Space.s4)),
             RowGroup(children: [
               for (final h in group)
                 _HabitRow(
@@ -160,16 +138,7 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
                 ),
             ]),
           ],
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              Space.gutter, Space.s16, Space.gutter, Space.s24),
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.fitness_center_sharp),
-            label: const Text('Practice pushups'),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const RingScreen(alarmId: -1, practice: true))),
-          ),
-        ),
+        const SizedBox(height: Space.s16),
       ],
     );
   }
@@ -188,10 +157,6 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
     final day = _yesterday
         ? DateTime(now.year, now.month, now.day - 1)
         : DateTime(now.year, now.month, now.day);
-    final todayDone = s.enabledHabits.isNotEmpty &&
-        s.enabledHabits.every((h) => s.isDone(h.id, DateTime(now.year, now.month, now.day)));
-    final order = todayOrder(now: now, checklistDone: todayDone);
-    final evening = order.first == TodaySection.nextAlarm;
 
     Widget card(Widget c, Key k) => Padding(
         key: k,
@@ -199,18 +164,6 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
             Space.gutter, 0, Space.gutter, Space.s12),
         child: c);
 
-    Widget? build1(TodaySection sec) => switch (sec) {
-          TodaySection.nextAlarm =>
-            card(_NextAlarmCard(alarms: s.alarms, now: now), const ValueKey('alarm')),
-          TodaySection.streak => card(const StreakCard(), const ValueKey('streak')),
-          TodaySection.briefing => s.settings.briefingEnabled
-              ? card(_BriefingCard(compact: evening), const ValueKey('briefing'))
-              : null,
-          TodaySection.checklist => _checklist(s, day),
-        };
-
-    // All children keyed: reordering keeps each section's state (the streak
-    // card must keep watching for the "routine complete" transition).
     return CollapsingPage(
       title: _greeting(now),
       slivers: [
@@ -229,7 +182,12 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
                 padding: EdgeInsets.symmetric(horizontal: Space.gutter),
                 child: PermissionBanner(),
               ),
-              for (final sec in order) ?build1(sec),
+              // Always in this order, so everything stays where you look for it.
+              card(_NextAlarmCard(alarms: s.alarms, now: now), const ValueKey('alarm')),
+              if (s.settings.briefingEnabled)
+                card(const _BriefingCard(), const ValueKey('briefing')),
+              _checklist(s, day),
+              card(const StreakCard(), const ValueKey('streak')),
             ],
           ),
         ),
@@ -331,8 +289,9 @@ class _HabitRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: Space.gutter, vertical: Space.s8),
+          // The checkbox brings its own space, so its box lines up with the edge.
+          padding: const EdgeInsets.fromLTRB(
+              Space.gutter, Space.s8, 0, Space.s8),
           child: Row(
             children: [
               HabitGlyph(habit, dim: done),
@@ -397,10 +356,8 @@ class _HabitRow extends StatelessWidget {
 }
 
 /// "Daily briefing" card: weather, next events and one Play/Stop button.
-/// [compact] (evening / routine done) shows a one-line row that expands.
 class _BriefingCard extends StatefulWidget {
-  const _BriefingCard({this.compact = false});
-  final bool compact;
+  const _BriefingCard();
 
   @override
   State<_BriefingCard> createState() => _BriefingCardState();
@@ -411,7 +368,6 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
   WeatherReport? _weather;
   List<DayEvent>? _events; // null = calendar off / no permission
   bool _calendarMissing = false;
-  bool _expanded = false;
   String? _loadedFor;
 
   @override
@@ -492,22 +448,6 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
     final tt = Theme.of(context).textTheme;
     final st = context.watch<AppState>().settings;
 
-    if (widget.compact && !_expanded) {
-      return Plate(
-        chamfer: Radii.chamferSmall,
-        padding: const EdgeInsets.symmetric(
-            horizontal: Space.s16, vertical: Space.s12),
-        onTap: () => setState(() => _expanded = true),
-        child: Row(children: [
-          const Icon(Icons.record_voice_over_sharp,
-              size: 20, color: Palette.textSecondary),
-          const SizedBox(width: Space.s12),
-          Expanded(child: Text('Daily briefing', style: tt.bodyLarge)),
-          const Icon(Icons.expand_more_sharp, color: Palette.textMuted),
-        ]),
-      );
-    }
-
     final w = _weather;
     String weatherLine;
     String? weatherDetail;
@@ -532,14 +472,7 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader('Daily briefing',
-              padding: EdgeInsets.zero,
-              trailing: widget.compact
-                  ? IconButton(
-                      tooltip: 'Collapse',
-                      icon: const Icon(Icons.expand_less_sharp),
-                      onPressed: () => setState(() => _expanded = false))
-                  : null),
+          const SectionHeader('Daily briefing', padding: EdgeInsets.zero),
           if (weatherLine.isNotEmpty) ...[
             const SizedBox(height: Space.s8),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
