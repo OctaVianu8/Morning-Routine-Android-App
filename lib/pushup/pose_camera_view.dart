@@ -18,6 +18,7 @@ class PushupCameraView extends StatefulWidget {
     super.key,
     required this.onRep,
     this.onPhase,
+    this.onProblem,
     this.showSkeleton = true,
   });
 
@@ -26,6 +27,9 @@ class PushupCameraView extends StatefulWidget {
 
   /// Called only when the phase changes.
   final ValueChanged<PushupPhase>? onPhase;
+
+  /// True while the camera can't be used and this view shows the error.
+  final ValueChanged<bool>? onProblem;
   final bool showSkeleton;
 
   @override
@@ -50,6 +54,7 @@ class _PushupCameraViewState extends State<PushupCameraView>
   bool _disposed = false;
   String? _error;
   bool _permanentlyDenied = false;
+  bool _needsPermission = false;
 
   PushupPhase _phase = PushupPhase.noBody;
   Pose? _pose;
@@ -113,6 +118,7 @@ class _PushupCameraViewState extends State<PushupCameraView>
       final status = await Permission.camera.request();
       if (!status.isGranted) {
         _fail('Camera access is needed to count your pushups.',
+            needsPermission: true,
             permanentlyDenied: status.isPermanentlyDenied || status.isRestricted);
         return;
       }
@@ -143,14 +149,17 @@ class _PushupCameraViewState extends State<PushupCameraView>
       await controller.startImageStream(_onImage);
       if (!mounted) return;
       setState(() => _error = null);
+      widget.onProblem?.call(false);
     } catch (e) {
-      _fail('Could not start the camera ($e).');
+      debugPrint('Camera start failed: $e');
+      _fail('Could not start the camera. Another app may be using it.');
     } finally {
       _starting = false;
     }
   }
 
-  void _fail(String message, {bool permanentlyDenied = false}) {
+  void _fail(String message,
+      {bool permanentlyDenied = false, bool needsPermission = false}) {
     if (!mounted) return;
     final c = _controller;
     _controller = null;
@@ -158,7 +167,9 @@ class _PushupCameraViewState extends State<PushupCameraView>
     setState(() {
       _error = message;
       _permanentlyDenied = permanentlyDenied;
+      _needsPermission = needsPermission;
     });
+    widget.onProblem?.call(true);
   }
 
   InputImage? _toInputImage(CameraImage image, CameraController controller) {
@@ -329,12 +340,15 @@ class _PushupCameraViewState extends State<PushupCameraView>
                   if (_permanentlyDenied) {
                     await openAppSettings();
                   } else {
-                    setState(() => _error = null);
                     _init();
                   }
                 },
                 child: Text(
-                    _permanentlyDenied ? 'Open settings' : 'Grant camera access'),
+                    _permanentlyDenied
+                        ? 'Open settings'
+                        : _needsPermission
+                            ? 'Grant camera access'
+                            : 'Try again'),
               ),
             ],
           ),

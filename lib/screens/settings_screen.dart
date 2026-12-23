@@ -38,7 +38,8 @@ class SettingsScreen extends StatelessWidget {
           NavRow(
             icon: Icons.alarm_sharp,
             title: 'Alarm & dismissal',
-            value: '${st.pushupTarget}',
+            value:
+                '${st.pushupTarget} ${st.pushupTarget == 1 ? 'pushup' : 'pushups'}',
             onTap: () => _open(context, const AlarmDismissalScreen()),
           ),
           NavRow(

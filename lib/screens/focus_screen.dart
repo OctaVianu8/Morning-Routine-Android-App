@@ -9,7 +9,8 @@ import '../services/app_state.dart';
 import '../services/habit_logic.dart';
 import '../services/habit_runner.dart';
 import '../services/reminder_service.dart';
-import 'habit_runner_routes.dart';
+import '../widgets/runner_parts.dart';
+import 'habits_edit_screen.dart';
 import 'math_challenge_screen.dart';
 
 /// Focus block: chosen apps are blocked until the timer ends or the user gives
@@ -34,7 +35,9 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
   String? _message;
   Map<String, String> _labels = {};
 
-  Habit get _habit => widget.habit;
+  /// The saved habit, so apps chosen here take effect at once.
+  Habit get _habit => _app.habits
+      .firstWhere((h) => h.id == widget.habit.id, orElse: () => widget.habit);
   int get _minutes => _habit.target ?? 30;
   HabitAttempt? get _attempt {
     final a = _app.activeAttempt;
@@ -102,6 +105,11 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     unawaited(ReminderService.instance.scheduleFocusDone(endsAt, _habit.title));
   }
 
+  Future<void> _chooseApps() async {
+    final picked = await pickBlockedApps(context, _habit.blockedPackages);
+    if (picked != null) _app.upsertHabit(_habit.copyWith(blockedPackages: picked));
+  }
+
   Future<void> _giveUp() async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => MathChallengeScreen(problems: _app.settings.mathProblems),
@@ -138,8 +146,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       final left = a.endsAt!.difference(_now);
       body = Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Text('Blocked', style: TypeScale.section.copyWith(color: Palette.textSecondary)),
-        Text(formatCountdown(left),
-            style: TypeScale.scoreboard.copyWith(fontSize: 112, color: Palette.accent)),
+        RunnerScore.countdown(left),
         const Text('left'),
         const SizedBox(height: Space.s16),
         Text(names.join(', '),
@@ -148,8 +155,11 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
         const SizedBox(height: Space.s32),
         TextButton(
             onPressed: _giveUp,
-            child: const Text('Give up',
-                style: TextStyle(color: Palette.textSecondary))),
+            child: Text(
+                'Give up (solve ${_app.settings.mathProblems} math '
+                '${_app.settings.mathProblems == 1 ? 'problem' : 'problems'})',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Palette.textSecondary))),
       ]);
     } else {
       body = Column(
@@ -165,6 +175,12 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
               style: const TextStyle(color: Palette.textSecondary)),
           const SizedBox(height: Space.s24),
           if (!_blockerOn) ...[
+            const Text(
+                'Blocking apps needs Accessibility access. In the next screen, '
+                'find MorningGlory and turn it on.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Palette.textSecondary)),
+            const SizedBox(height: Space.s12),
             OutlinedButton(
                 onPressed: HabitRunner.instance.openBlockerSettings,
                 child: const Text('Turn on app blocker')),
@@ -174,11 +190,11 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
               onPressed: canStart ? _start : null,
               child: Text('Start $_minutes min')),
           if (_habit.blockedPackages.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: Space.s12),
-              child: Text('Choose apps in Edit habits',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Palette.textSecondary)),
+            Padding(
+              padding: const EdgeInsets.only(top: Space.s12),
+              child: OutlinedButton(
+                  onPressed: _chooseApps,
+                  child: const Text('Choose apps to block')),
             ),
           if (_message != null)
             Padding(
@@ -196,9 +212,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       child: Scaffold(
         backgroundColor: Palette.deepest,
         appBar: running ? null : AppBar(),
-        body: SafeArea(
-          child: Padding(padding: const EdgeInsets.all(Space.s24), child: body),
-        ),
+        body: RunnerBody(child: body),
       ),
     );
   }

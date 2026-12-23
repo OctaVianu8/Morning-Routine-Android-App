@@ -6,6 +6,7 @@ import '../design/habit_icons.dart';
 import '../design/components.dart';
 import '../models/habit.dart';
 import '../services/app_state.dart';
+import '../services/habit_logic.dart';
 import '../services/habit_runner.dart';
 import '../services/reminder_service.dart';
 import '../services/time_format.dart';
@@ -50,10 +51,14 @@ class HabitsEditScreen extends StatelessWidget {
                       const Tag('Public'),
                     ])
                   : Text(h.title),
-              subtitle: h.reminderMinutes == null
+              subtitle: h.reminderMinutes == null && !h.kind.isInteractive
                   ? null
                   : Text(
-                      'Reminder ${formatMinutesOfDay(context, h.reminderMinutes!)}',
+                      [
+                        ?habitKindSummary(h),
+                        if (h.reminderMinutes != null)
+                          'Reminder ${formatMinutesOfDay(context, h.reminderMinutes!)}',
+                      ].join(' · '),
                       style: const TextStyle(
                           fontFeatures: TypeScale.tabular)),
               onTap: () => _edit(context, h),
@@ -86,6 +91,7 @@ class HabitsEditScreen extends StatelessWidget {
 
   Future<void> _edit(BuildContext context, Habit? existing) async {
     final s = context.read<AppState>();
+    final messenger = ScaffoldMessenger.of(context);
     final result = await showModalBottomSheet<_EditResult>(
       context: context,
       isScrollControlled: true,
@@ -94,7 +100,15 @@ class HabitsEditScreen extends StatelessWidget {
     );
     if (result == null) return;
     if (result.delete && existing != null) {
+      final index = s.habits.indexWhere((h) => h.id == existing.id);
       s.deleteHabit(existing.id);
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(
+          content: const Text('Habit deleted'),
+          action: SnackBarAction(
+              label: 'Undo', onPressed: () => s.restoreHabit(existing, index)),
+        ));
       return;
     }
     final h = result.habit!;
@@ -134,15 +148,11 @@ class _HabitSheetState extends State<_HabitSheet> {
   late final TextEditingController _target =
       TextEditingController(text: widget.habit?.target?.toString() ?? '');
   String? _targetError;
+  String? _titleError;
+  String? _appsError;
+  bool _iconsOpen = false;
+  final _titleFocus = FocusNode();
 
-  static const _kindNames = {
-    HabitKind.check: 'Checkbox',
-    HabitKind.focus: 'Focus block',
-    HabitKind.phoneDown: 'Phone-down timer',
-    HabitKind.steps: 'Step walk',
-  };
-  static int _defaultTarget(HabitKind k) =>
-      switch (k) { HabitKind.focus => 30, HabitKind.phoneDown => 5, _ => 1000 };
   String get _unit => _kind == HabitKind.steps ? 'steps' : 'min';
 
   @override
@@ -154,6 +164,7 @@ class _HabitSheetState extends State<_HabitSheet> {
   @override
   void dispose() {
     _title.dispose();
+    _titleFocus.dispose();
     _target.dispose();
     super.dispose();
   }
@@ -167,10 +178,18 @@ class _HabitSheetState extends State<_HabitSheet> {
 
   void _save() {
     final title = _title.text.trim();
-    if (title.isEmpty) return;
+    if (title.isEmpty) {
+      setState(() => _titleError = 'Give the habit a name');
+      _titleFocus.requestFocus();
+      return;
+    }
     var target = int.tryParse(_target.text.trim());
     if (_kind.isInteractive && (target == null || target <= 0)) {
       setState(() => _targetError = 'Enter a number above 0');
+      return;
+    }
+    if (_kind == HabitKind.focus && _blocked.isEmpty) {
+      setState(() => _appsError = 'Choose at least one app to block');
       return;
     }
     if (!_kind.isInteractive) target = null;
@@ -191,13 +210,12 @@ class _HabitSheetState extends State<_HabitSheet> {
   }
 
   Future<void> _pickApps() async {
-    final picked = await showModalBottomSheet<List<String>>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _AppPicker(selected: _blocked),
-    );
-    if (picked != null) setState(() => _blocked = picked);
+    final picked = await pickBlockedApps(context, _blocked);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _blocked = picked;
+      if (picked.isNotEmpty) _appsError = null;
+    });
   }
 
   @override
@@ -215,13 +233,51 @@ class _HabitSheetState extends State<_HabitSheet> {
             Text(existing == null ? 'New habit' : 'Edit habit',
                 style: TypeScale.section),
             const SizedBox(height: Space.s16),
-            TextField(
-              controller: _title,
-              autofocus: existing == null,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Title'),
-            ),
-            const SizedBox(height: Space.s16),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Semantics(
+                label: 'Icon: $_icon',
+                button: true,
+                expanded: _iconsOpen,
+                excludeSemantics: true,
+                onTap: () => setState(() => _iconsOpen = !_iconsOpen),
+                child: Pressable(
+                  onTap: () => setState(() => _iconsOpen = !_iconsOpen),
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    color: Palette.raised,
+                    child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(habitIcons[_icon] ?? Icons.check_sharp,
+                              color: Palette.text),
+                          Icon(
+                              _iconsOpen
+                                  ? Icons.expand_less_sharp
+                                  : Icons.expand_more_sharp,
+                              size: 16,
+                              color: Palette.textSecondary),
+                        ]),
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.s12),
+              Expanded(
+                child: TextField(
+                  controller: _title,
+                  focusNode: _titleFocus,
+                  autofocus: existing == null,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration:
+                      InputDecoration(labelText: 'Title', errorText: _titleError),
+                  onChanged: (_) {
+                    if (_titleError != null) setState(() => _titleError = null);
+                  },
+                ),
+              ),
+            ]),
+            if (_iconsOpen) ...[
+              const SizedBox(height: Space.s12),
             Wrap(
               spacing: Space.s8,
               runSpacing: Space.s8,
@@ -233,7 +289,10 @@ class _HabitSheetState extends State<_HabitSheet> {
                     button: true,
                     excludeSemantics: true,
                     child: Pressable(
-                      onTap: () => setState(() => _icon = e.key),
+                      onTap: () => setState(() {
+                        _icon = e.key;
+                        _iconsOpen = false;
+                      }),
                       child: Container(
                         width: 48,
                         height: 48,
@@ -247,12 +306,13 @@ class _HabitSheetState extends State<_HabitSheet> {
                   ),
               ],
             ),
+            ],
             const SizedBox(height: Space.s16),
             DropdownButtonFormField<HabitKind>(
               initialValue: _kind,
               decoration: const InputDecoration(labelText: 'Type'),
               items: [
-                for (final e in _kindNames.entries)
+                for (final e in habitKindNames.entries)
                   DropdownMenuItem(value: e.key, child: Text(e.value)),
               ],
               onChanged: (k) {
@@ -260,7 +320,7 @@ class _HabitSheetState extends State<_HabitSheet> {
                 setState(() {
                   _kind = k;
                   _targetError = null;
-                  if (k.isInteractive) _target.text = _defaultTarget(k).toString();
+                  if (k.isInteractive) _target.text = defaultTarget(k).toString();
                 });
               },
             ),
@@ -280,6 +340,8 @@ class _HabitSheetState extends State<_HabitSheet> {
                 icon: Icons.block_sharp,
                 onTap: _pickApps,
               ),
+            if (_kind == HabitKind.focus && _appsError != null)
+              Text(_appsError!, style: const TextStyle(color: Palette.negative)),
             const SizedBox(height: Space.s12),
             DropdownButtonFormField<PartOfDay>(
               initialValue: _part,
@@ -343,6 +405,16 @@ class _HabitSheetState extends State<_HabitSheet> {
 }
 
 /// Multi-select of installed apps; pops the chosen package names.
+/// Lets the user choose the apps a focus block blocks; null when dismissed.
+Future<List<String>?> pickBlockedApps(
+        BuildContext context, List<String> selected) =>
+    showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AppPicker(selected: selected),
+    );
+
 class _AppPicker extends StatefulWidget {
   const _AppPicker({required this.selected});
   final List<String> selected;
