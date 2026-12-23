@@ -19,9 +19,9 @@ class ScrollWatch {
     }
 
     companion object {
-        const val DUE_MS = 10 * 60_000L
-        const val MORE_MS = 5 * 60_000L
-        const val PAUSE_MS = 90_000L // longer than most Reels and Shorts
+        const val DUE_MS = 5 * 60_000L
+        const val MORE_MS = 3 * 60_000L
+        const val PAUSE_MS = 2 * 60_000L // longer than most Reels and Shorts
 
         // Apps with an endless feed. YouTube's patched builds have their own names.
         val apps = setOf(

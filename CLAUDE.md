@@ -243,8 +243,8 @@ wake signal's outcome.
   "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.5 strict mode; 1.6 better habits;
   1.7 sleep-aware days.
 - **1.4 is only the doomscrolling check** (2026-12-23; the owner turned down a separate
-  Reels/Shorts limit as too much). `ScrollWatch`: 10 min of scroll events with no pause over
-  90 s and no keyboard, in its list of apps; asks again every 5 min. On by default, one switch.
+  Reels/Shorts limit as too much). `ScrollWatch`: 5 min of scroll events with no pause over
+  2 min and no keyboard, in its list of apps; asks again every 3 min. On by default, one switch.
 
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend

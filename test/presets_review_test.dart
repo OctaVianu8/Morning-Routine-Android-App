@@ -585,7 +585,7 @@ void main() {
         ..blockedEvent = {'limitId': '', 'package': _insta, 'kind': 'scroll'};
       await _pump(tester, const MorningGloryApp());
       expect(find.text('Still scrolling?'), findsOneWidget);
-      await _tap(tester, find.text('5 more minutes'));
+      await _tap(tester, find.text('3 more minutes'));
       expect(native.argsOf('openApp'), {'package': _insta});
       expect(find.byType(CheckInScreen), findsNothing);
 

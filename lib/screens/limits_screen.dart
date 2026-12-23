@@ -290,7 +290,7 @@ class _LimitsScreenState extends State<LimitsScreen>
             SwitchRow(
               title: 'Notice doomscrolling',
               subtitle:
-                  'Asks if you want to stop after 10 minutes of scrolling in social apps or YouTube.',
+                  'Asks if you want to stop after 5 minutes of scrolling in social apps or YouTube.',
               value: _scrollCheck ?? true,
               enabled: _scrollCheck != null,
               onChanged: _setScrollCheck,

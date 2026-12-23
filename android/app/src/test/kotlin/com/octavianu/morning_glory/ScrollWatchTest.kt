@@ -19,26 +19,26 @@ class ScrollWatchTest {
     }
 
     @Test
-    fun asksAfterTenMinutesThenEveryFive() {
-        assertEquals(600, scroll(3600))
+    fun asksAfterFiveMinutesThenEveryThree() {
         assertEquals(300, scroll(3600))
+        assertEquals(180, scroll(3600))
     }
 
     @Test
     fun aPauseStartsOver() {
-        assertNull(scroll(580))
+        assertNull(scroll(280))
         now += ScrollWatch.PAUSE_MS
-        assertEquals(600, scroll(3600))
+        assertEquals(300, scroll(3600))
     }
 
     @Test
-    fun aLongVideoBetweenSwipesIsNotSteady() = assertNull(scroll(3600, every = 100))
+    fun aLongVideoBetweenSwipesIsNotSteady() = assertNull(scroll(3600, every = 130))
 
     @Test
     fun resetStartsOver() {
-        assertNull(scroll(580))
+        assertNull(scroll(280))
         watch.reset()
         assertFalse(watch.scrolled(now))
-        assertEquals(600, scroll(3600))
+        assertEquals(300, scroll(3600))
     }
 }

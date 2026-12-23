@@ -235,7 +235,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
             const SizedBox(height: Space.s8),
             Text(
                 id == null
-                    ? "You've been scrolling for over 10 minutes."
+                    ? "You've been scrolling for over 5 minutes."
                     : _nameOf(context, id),
                 textAlign: TextAlign.center,
                 style: Theme.of(context)
@@ -246,7 +246,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
             FilledButton(onPressed: _leave, child: const Text('Leave')),
             const SizedBox(height: Space.s8),
             OutlinedButton(
-                onPressed: _more, child: const Text('5 more minutes')),
+                onPressed: _more, child: Text(id == null ? '3 more minutes' : '5 more minutes')),
             if (_error)
               Padding(
                 padding: const EdgeInsets.only(top: Space.s16),

@@ -38,7 +38,7 @@ Built with Flutter: Android today, iOS from the same codebase.
   apps you have under one limit.
 - **Why am I here?** – limits that ask want one tap on a reason before the app
   opens, then check in after 5 minutes of use.
-- **Doomscrolling check** – after 10 minutes of steady scrolling in a social app or
+- **Doomscrolling check** – after 5 minutes of steady scrolling in a social app or
   YouTube, it asks if you want to stop. Works without a limit; can be turned off.
 - **Morning notes** – write one at bedtime from the Alarms tab: the next alarm fills
   the screen with it and reads it aloud before the briefing. The list shows what is
