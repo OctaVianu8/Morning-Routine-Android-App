@@ -120,11 +120,11 @@ class AppBlockerService : AccessibilityService() {
     private fun focusBlock(pkg: String): Boolean {
         if (!store.focusBlocks(pkg)) return false
         store.clearBlocked()
-        performGlobalAction(GLOBAL_ACTION_HOME)
         openMorningGlory()
         return true
     }
 
+    // Opens over the blocked app. Never send Home first: Home then ends up covering this screen.
     private fun openMorningGlory() {
         startActivity(
             Intent(this, MainActivity::class.java)
@@ -225,7 +225,6 @@ class AppBlockerService : AccessibilityService() {
         lastBlock[key] = now
         store.setBlocked(limit.id, target.pkg, site)
         if (site == null || !leavePage(target.pkg)) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
             openMorningGlory()
         } else {
             this.site = null

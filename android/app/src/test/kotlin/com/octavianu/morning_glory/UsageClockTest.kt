@@ -152,6 +152,21 @@ class UsageClockTest {
     }
 
     @Test
+    fun earnedMinutesEndWithTheDay() {
+        val l = limit(minutes = 30)
+        go(insta)
+        go(null, 30 * 60)
+        assertTrue(clock.earn(l, wall, elapsed))
+        go(insta)
+        go(null, 60) // 4 earned minutes left unused
+        pass(24 * 3600)
+        assertEquals(30 * 60_000L, status(l).msLeft)
+        go(insta)
+        go(null, 30 * 60)
+        assertEquals(Reason.MINUTES, status(l).blocked)
+    }
+
+    @Test
     fun deleteUsageKeepsLimitCounters() {
         val l = limit(minutes = 10)
         go(reddit)
