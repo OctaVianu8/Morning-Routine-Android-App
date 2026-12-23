@@ -26,6 +26,13 @@ Built with Flutter: Android today, iOS from the same codebase.
   Finishing the alarm ticks off "Do pushups" automatically. An evening
   reminder (default 21:00, configurable) fires only on days when not
   everything is ticked; tapping it opens the Today checklist.
+- **App and website limits** – give a group of apps and websites one daily
+  budget (minutes, opens, blocked hours). When it runs out a block screen opens;
+  20 pushups buy 5 more minutes, at most twice a day per limit, for that day only.
+  The Limits tab shows time per app and site, each with a **Limit** button.
+  Needs Accessibility access. Only site names and times are kept, for 30 days, on
+  the phone and outside Google backup. Tested in Chrome; the address bars of
+  Samsung Internet, Firefox, Edge, Brave and Opera are not verified yet.
 - **Day streak** – a day counts when every enabled habit is ticked. The Today
   tab shows an animated flame, the last seven days, your best streak and the
   next milestone (3, 7, 14, 30, …); completing the routine triggers a confetti
@@ -116,7 +123,7 @@ connects apps with the same package name **and** signature.
 ## Releasing
 
 Every push to `main` runs all tests, then publishes a GitHub release with the
-phone and watch APKs, for example `v1.1.0-101`. The last number is the build
+phone and watch APKs, for example `v1.2.0-101`. The last number is the build
 number and goes up by itself. Pushes that only change Markdown files are skipped.
 
 Raise `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`) when the app changes

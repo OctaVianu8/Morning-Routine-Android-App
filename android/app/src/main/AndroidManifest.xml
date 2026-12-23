@@ -19,7 +19,9 @@
     <application
         android:label="MorningGlory"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -67,7 +69,7 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/morningglory/status" />
             </intent-filter>
         </service>
-        <!-- Focus habit: sends the user back to the app when a blocked app opens -->
+        <!-- Focus blocks and limits: blocks chosen apps and websites, counts their time -->
         <service
             android:name=".AppBlockerService"
             android:exported="true"
@@ -94,6 +96,14 @@
         <intent>
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <!-- The launcher and Settings are never blocked. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.HOME"/>
+        </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS"/>
         </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>

@@ -6,11 +6,14 @@ import 'package:provider/provider.dart';
 
 import 'design/theme.dart';
 import 'models/habit.dart';
+import 'screens/blocked_screen.dart';
+import 'screens/earn_screen.dart';
 import 'screens/focus_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/ring_screen.dart';
 import 'services/alarm_scheduler.dart';
 import 'services/app_state.dart';
+import 'services/habit_runner.dart';
 import 'services/permission_status.dart';
 import 'services/reminder_service.dart';
 import 'services/social/social_service.dart';
@@ -50,7 +53,13 @@ Future<void> main() async {
     await WearService.instance.syncPlan(state.alarms, dryRun: state.settings.smartWakeDryRun);
   }
 
+  void syncLimits() {
+    final json = state.limitsJson;
+    if (json != null) unawaited(HabitRunner.instance.setLimits(json));
+  }
+
   state.onAlarmsChanged = syncAlarms;
+  state.onLimitsChanged = syncLimits;
   state.onHabitsChanged = () => ReminderService.instance.syncHabits(state.habits);
   state.onEveningInputsChanged = () => ReminderService.instance.syncEvening(state);
 
@@ -59,6 +68,7 @@ Future<void> main() async {
   runApp(ChangeNotifierProvider.value(value: state, child: const MorningGloryApp()));
 
   unawaited(syncAlarms());
+  syncLimits();
   unawaited(ReminderService.instance.syncHabits(state.habits));
   unawaited(ReminderService.instance.syncEvening(state));
   unawaited(PermissionStatusService.instance.refresh());
@@ -71,7 +81,10 @@ Future<void> main() async {
 }
 
 class MorningGloryApp extends StatefulWidget {
-  const MorningGloryApp({super.key});
+  const MorningGloryApp({super.key, this.ringing});
+
+  /// Ringing alarm ids; tests replace the alarm plugin's stream.
+  final Stream<Set<int>>? ringing;
 
   @override
   State<MorningGloryApp> createState() => _MorningGloryAppState();
@@ -87,11 +100,12 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _ringSub = AlarmScheduler.instance.ringingIds.listen(_onRinging);
+    _ringSub = (widget.ringing ?? AlarmScheduler.instance.ringingIds).listen(_onRinging);
     // The app may have been launched *by* a ringing alarm (full-screen intent).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkRinging();
       _checkFocus();
+      _checkBlocked();
     });
   }
 
@@ -107,6 +121,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     if (state != AppLifecycleState.resumed) return;
     _checkRinging();
     _checkFocus();
+    _checkBlocked();
     // Repeating alarms are re-armed from Dart, so top up whenever we come back.
     final app = context.read<AppState>();
     unawaited(AlarmScheduler.instance.sync(app.alarms, app.settings));
@@ -130,6 +145,20 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     nav.push(MaterialPageRoute<void>(builder: (_) => FocusScreen(habit: habit)));
   }
 
+  /// Shows what Android just blocked. A ringing alarm or a running focus
+  /// block wins; while ringing the event is left unread for later.
+  Future<void> _checkBlocked() async {
+    if (_showing != null) return;
+    final e = await HabitRunner.instance.takeBlocked();
+    if (e == null || !mounted || _showing != null) return;
+    final nav = navigatorKey.currentState;
+    final focus = context.read<AppState>().activeAttempt?.kind == HabitKind.focus;
+    if (nav == null || focus) return;
+    closeLimitScreens(nav);
+    nav.push(limitRoute<void>(
+        (_) => BlockedScreen(limitId: e.limitId, package: e.package, site: e.site)));
+  }
+
   Future<void> _checkRinging() async =>
       _onRinging(await AlarmScheduler.instance.queryRinging());
 
@@ -139,6 +168,9 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     if (nav == null) return;
     final id = ids.first;
     _showing = id;
+    // Removed, not popped: Earn must let go of the camera now.
+    EarnScreen.alarmTakingOver = true;
+    closeLimitScreens(nav);
     nav
         .push(MaterialPageRoute<void>(
           fullscreenDialog: true,
@@ -147,7 +179,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
         .whenComplete(() {
       _showing = null;
       // Another alarm may have started while this one was on screen.
-      _checkRinging();
+      _checkRinging().then((_) => _checkBlocked());
     });
   }
 

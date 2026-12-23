@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (119 phone,
+- Always finish with `flutter analyze` clean and all tests green (147 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Maven Central sometimes answers HTTP 429 during Gradle builds: wait and retry,
   it is not a code error.
@@ -110,7 +110,16 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   `morning_glory/tts_settings` (both in `MainActivity`), and
   `morning_glory/habits` (`HabitsChannel`: app blocker, screen pinning, step
   counter). `AppBlockerService` (Accessibility) bounces blocked apps back to
-  the app while a focus block runs, reading native prefs `habit_blocker`.
+  the app while a focus block runs, reading native prefs `habit_blocker`, and
+  runs the daily limits. Never press Home before opening the block screen: Home
+  ends up covering it.
+- **Limits:** Android owns the rules and counting (`LimitRules`, `UsageClock`,
+  `LimitStore`), Dart only shows them; contract in
+  `docs/superpowers/specs/2026-12-23-limits-and-websites-design.md`. Android unit
+  tests (18): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
+  and `normalizeSite` (Dart) must match. The `usage` prefs file is excluded from
+  backups; keep it that way.
+- Browser address-bar ids are in `BrowserAddress.kt`; only Chrome's is verified.
   `WearListenerService` receives the watch's wake message natively, even when
   the Flutter app isn't running.
 - **Pure logic is unit-tested**: pushup counter, briefing text
@@ -149,7 +158,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   READ_CALENDAR itself over the `morning_glory/calendar` channel.
 - **Notification ids:** habit reminders use ids ≥ 100000, evening reminders
   50000–50006, interactive habits 60000–60099 (focus done = 60000), friend
-  nudges 60100–60999. Don't `cancelAll()`.
+  nudges 60100–60999, limit warning 61000. Don't `cancelAll()`.
 - **TTS:** `TtsService.apply` skips when settings are unchanged, so speech in
   progress (the briefing) isn't interrupted by unrelated syncs.
 
@@ -210,6 +219,12 @@ wake signal's outcome.
   the screen; unpinning early fails it (screen-off doesn't). Steps come from
   the phone's step counter. One attempt runs at a time. Kind/target never go to
   friends. Camera reps/holds and auto-start schedules are not built yet.
+- **Limits (2026-12-23):** one budget per group of apps and sites; 20 pushups = 5
+  more minutes, twice a day per limit, that day only, camera only (no math). Not
+  during blocked hours, "always blocked" or a focus block. History keeps site
+  names and times only. Next: 1.3 "Why am I here?", future-you messages, weekly
+  review; 1.4 Reels/Shorts and doomscrolling; 1.5 strict mode; 1.6 better habits;
+  1.7 sleep-aware days.
 
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
@@ -233,7 +248,7 @@ wake signal's outcome.
   on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
   cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
   local).
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.1.0+2. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.2.0+3. Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and

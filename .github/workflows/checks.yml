@@ -13,6 +13,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.50.1
@@ -20,6 +25,12 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
+      # The Google plugin only needs a well-formed file here; nothing connects to it.
+      - name: Android unit tests
+        run: |
+          echo '{"project_info":{"project_number":"1","project_id":"ci","storage_bucket":"ci"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.octavianu.morning_glory"}},"api_key":[{"current_key":"ci"}]}],"configuration_version":"1"}' > android/app/google-services.json
+          flutter build apk --config-only
+          cd android && ./gradlew :app:testDebugUnitTest
 
   watch:
     runs-on: ubuntu-latest

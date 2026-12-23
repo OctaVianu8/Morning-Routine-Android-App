@@ -268,8 +268,8 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
             for (var d = DateTime.monday; d <= DateTime.sunday; d++) ...[
               if (d > DateTime.monday) const SizedBox(width: Space.s4),
               Expanded(
-                child: _DayToggle(
-                  label: _dayNames[d - 1],
+                child: DayToggle(
+                  label: dayNames[d - 1],
                   selected: _days.contains(d),
                   onTap: () => setState(
                       () => _days.contains(d) ? _days.remove(d) : _days.add(d)),
@@ -405,12 +405,12 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   }
 }
 
-const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /// Square cut-corner weekday toggle (48 high, no ripple).
-class _DayToggle extends StatelessWidget {
-  const _DayToggle(
-      {required this.label, required this.selected, required this.onTap});
+class DayToggle extends StatelessWidget {
+  const DayToggle(
+      {super.key, required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;

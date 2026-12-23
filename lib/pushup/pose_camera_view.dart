@@ -45,6 +45,11 @@ class _PushupCameraViewState extends State<PushupCameraView>
     DeviceOrientation.landscapeRight: 270,
   };
 
+  /// The last camera being closed. A new view waits for it, so closing one
+  /// screen can't take the camera from the next (an alarm over Earn).
+  static Future<void>? _released;
+  Future<void>? _opening;
+
   CameraController? _controller;
   CameraDescription? _camera;
   PoseDetector? _detector;
@@ -71,7 +76,7 @@ class _PushupCameraViewState extends State<PushupCameraView>
         mode: PoseDetectionMode.stream,
       ),
     );
-    _init();
+    _opening = _init();
   }
 
   @override
@@ -81,7 +86,11 @@ class _PushupCameraViewState extends State<PushupCameraView>
     WakelockPlus.disable().catchError((_) {});
     final c = _controller;
     _controller = null;
-    _stopAndDispose(c);
+    final opening = _opening;
+    // Pausing may already be closing this camera; keep waiting for that too.
+    final closing = _released;
+    _released =
+        _stopAndDispose(c).then((_) => opening).then((_) => closing);
     _detector?.close().catchError((_) {});
     _detector = null;
     super.dispose();
@@ -95,9 +104,9 @@ class _PushupCameraViewState extends State<PushupCameraView>
       final c = _controller;
       _controller = null;
       if (mounted && c != null) setState(() {});
-      _stopAndDispose(c);
+      _released = _stopAndDispose(c);
     } else if (state == AppLifecycleState.resumed) {
-      if (_controller == null && !_starting) _init();
+      if (_controller == null && !_starting) _opening = _init();
     }
   }
 
@@ -122,6 +131,11 @@ class _PushupCameraViewState extends State<PushupCameraView>
             permanentlyDenied: status.isPermanentlyDenied || status.isRestricted);
         return;
       }
+      // Bounded: a camera that won't close must never hold up the alarm.
+      await _released?.timeout(const Duration(seconds: 2), onTimeout: () {});
+      if (_disposed) return;
+      // The view just closed may have switched the wakelock off after ours.
+      WakelockPlus.enable().catchError((_) {});
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
         _fail('No camera found on this device.');
