@@ -115,7 +115,7 @@ class AlarmsScreen extends StatelessWidget {
               margin: const EdgeInsets.symmetric(vertical: Space.s4),
               decoration: ShapeDecoration(
                   color: Palette.negative, shape: plateShape()),
-              child: const Icon(Icons.delete_sharp, color: Palette.text),
+              child: const Icon(Icons.delete_sharp, color: Palette.onAccent),
             ),
             onDismissed: (_) {
               app.deleteAlarm(a.id);

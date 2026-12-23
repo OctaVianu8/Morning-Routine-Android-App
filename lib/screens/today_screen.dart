@@ -385,6 +385,7 @@ class _HabitRow extends StatelessWidget {
               if (!runner || done)
                 Checkbox(
                   value: done,
+                  activeColor: Palette.positive,
                   onChanged: runner ? null : (v) => onChanged(v ?? false),
                 ),
             ],

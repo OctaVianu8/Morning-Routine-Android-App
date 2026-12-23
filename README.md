@@ -29,7 +29,7 @@ Built with Flutter: Android today, iOS from the same codebase.
 - **App and website limits** – give a group of apps and websites one daily
   budget (minutes, opens, blocked hours). When it runs out a block screen opens;
   20 pushups buy 5 more minutes, at most twice a day per limit, for that day only.
-  The Limits tab shows time per app and site, each with a **Limit** button.
+  The Limits tab leads to your time per app and per website; tap one to limit it.
   Needs Accessibility access. Only site names and times are kept, for 30 days, on
   the phone and outside Google backup. Tested in Chrome; the address bars of
   Samsung Internet, Firefox, Edge, Brave and Opera are not verified yet.

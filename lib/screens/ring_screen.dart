@@ -163,7 +163,7 @@ class _RingScreenState extends State<RingScreen> {
             color: Palette.deepest,
             child: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.check_sharp, size: 96, color: Palette.accent),
+                const Icon(Icons.check_sharp, size: 96, color: Palette.positive),
                 const SizedBox(height: Space.s16),
                 Text(
                     widget.practice

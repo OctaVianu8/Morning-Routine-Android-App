@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (206 phone,
+- Always finish with `flutter analyze` clean and all tests green (211 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -128,6 +128,10 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Scroll events need `flagIncludeNotImportantViews`** (`app_blocker.xml`): without it Android
   silently drops the ones YouTube Shorts sends.
 - **Blocked event `kind: scroll`** belongs to no limit (`limitId` is empty).
+- **Status colours** (`Palette`, rules in DESIGN.md): green done/fine, yellow running low, red
+  blocked/failed/delete, blue waiting; orange only for the next thing to do. Always with a word or icon.
+- **Limits tab** stays short: usage lists live on their own Websites and Apps screens (`UsageScreen`),
+  limits are sorted blocked first, then least time left (`byUrgency`).
 - **Notes** live in the native `notes` prefs file (not Flutter's), because only that can
   be kept out of Google backup.
 - **SnackBars with an action** never close by themselves in this Flutter version: always

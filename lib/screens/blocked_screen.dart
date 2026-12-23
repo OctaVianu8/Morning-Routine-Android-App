@@ -170,7 +170,12 @@ class _BlockedScreenState extends State<BlockedScreen>
                           ? "Couldn't read this limit"
                           : _reason(s, limit),
                   textAlign: TextAlign.center,
-                  style: secondary),
+                  style: secondary?.copyWith(
+                      color: _earned
+                          ? Palette.positive
+                          : s?.blocked != null
+                              ? Palette.negative
+                              : null)),
             if (left.isNotEmpty) ...[
               const SizedBox(height: Space.s32),
               const Text('Still open today', style: TypeScale.section),

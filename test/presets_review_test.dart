@@ -318,7 +318,8 @@ void main() {
         ]),
       };
       final state = await _pump(tester, _limitsTab, saved: saved);
-      await _scrollTo(tester, find.text('youtube.com'));
+      await _scrollTo(tester, find.text('Websites'));
+      await _tap(tester, find.text('Websites'));
       await _tap(tester, find.text('Limit').first);
       expect(find.text('Zen · suggested'), findsOneWidget);
       expect(find.text('7 min a day'), findsOneWidget);
@@ -364,7 +365,8 @@ void main() {
     ) async {
       _mock(tester);
       final state = await _pump(tester, _limitsTab);
-      await _scrollTo(tester, find.text('youtube.com'));
+      await _scrollTo(tester, find.text('Websites'));
+      await _tap(tester, find.text('Websites'));
       await _tap(tester, find.text('Limit').first);
       expect(find.text('YouTube, youtube.com'), findsOneWidget);
       expect(find.text('30 min a day, asks why'), findsOneWidget);
@@ -395,7 +397,8 @@ void main() {
     testWidgets('the Undo message closes by itself', (tester) async {
       _mock(tester);
       final state = await _pump(tester, _limitsTab);
-      await _scrollTo(tester, find.text('youtube.com'));
+      await _scrollTo(tester, find.text('Websites'));
+      await _tap(tester, find.text('Websites'));
       await _tap(tester, find.text('Limit').first);
       await _tap(tester, find.text('Balanced · suggested'));
       expect(find.text('Undo'), findsOneWidget);
@@ -471,7 +474,8 @@ void main() {
     testWidgets('Customize starts from the suggested preset', (tester) async {
       _mock(tester);
       final state = await _pump(tester, _limitsTab);
-      await _scrollTo(tester, find.text('youtube.com'));
+      await _scrollTo(tester, find.text('Websites'));
+      await _tap(tester, find.text('Websites'));
       await _tap(tester, find.text('Limit').first);
       await _tap(tester, find.text('Customize...'));
       expect(find.byType(LimitEditScreen), findsOneWidget);
@@ -1118,7 +1122,12 @@ void main() {
     for (final open in ['Add limit', 'Scroll', 'Limit']) {
       testWidgets('$open sheet', (tester) async {
         await small(tester, _limitsTab);
-        await _scrollTo(tester, find.text(open));
+        if (open == 'Limit') {
+          await _scrollTo(tester, find.text('Websites'));
+          await _tap(tester, find.text('Websites'));
+        } else {
+          await _scrollTo(tester, find.text(open));
+        }
         await _tap(tester, find.text(open).first);
         expect(find.byType(BottomSheet), findsOneWidget);
         await scrollThrough(tester);

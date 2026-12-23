@@ -199,6 +199,17 @@ void main() {
       expect(app.limits.single.strictness, Strictness.locked);
     });
 
+    testWidgets('the level can be changed from the limit itself', (
+      tester,
+    ) async {
+      await show(tester, const LimitsScreen(), limit());
+      await tap(tester, find.text('Scroll'));
+      await tap(tester, find.text('How hard to change'));
+      await tap(tester, find.text('Firm'));
+      expect(app.limits.single.strictness, Strictness.firm);
+      expect(app.limits.single.minutes, 30);
+    });
+
     testWidgets('leaving the pushups changes nothing', (tester) async {
       await show(tester, const LimitsScreen(),
           limit(strictness: Strictness.locked));

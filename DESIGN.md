@@ -10,7 +10,7 @@ Code lives in `lib/design/` (`tokens.dart`, `motion.dart`, `theme.dart`,
   a morning habit checklist and streak.
 - **Character.** Loud, disciplined, honest about effort.
 - **World.** A training gym before sunrise: scoreboards, rep counters, chalk,
-  rubber plates, a coach's whistle. Sunrise orange is the only accent.
+  rubber plates, a coach's whistle. Sunrise orange means "do this next".
 - **Moments.** (1) The rep counter on the ring screen: a giant scoreboard
   number. (2) The streak on Today: the number and flame, the one place with
   authored motion.
@@ -21,8 +21,12 @@ Code lives in `lib/design/` (`tokens.dart`, `motion.dart`, `theme.dart`,
 
 - Dark only (`ThemeMode.dark`); used in a dark bedroom at dawn.
 - Colour: graphite neutrals from `Palette`; `Palette.accent` covers a few
-  percent of a screen (primary action, selected state, the highlighted plate).
-  No gradients, glows or coloured shadows. Errors use `Palette.negative`.
+  percent of a screen (primary action, the next alarm, a running counter, the
+  streak flame). No gradients, glows or coloured shadows.
+- Status colours have one meaning each, everywhere: `positive` green = done or
+  fine, `caution` yellow = running low, `negative` red = blocked, failed or
+  delete, `info` blue = waiting or scheduled. Never colour alone: always with a
+  word or an icon. Plain data and switches stay neutral.
 - Type: Barlow Condensed (bundled) for screen titles, section headings,
   numbers and button labels; the platform face (Roboto) for rows and body.
   Numbers use tabular figures. Strings are never upper-cased in code.

@@ -67,7 +67,7 @@ class SettingsScreen extends StatelessWidget {
               title: 'Permissions & reliability',
               badge: report == null
                   ? null
-                  : Tag(report.summary, danger: !report.allGranted),
+                  : Tag(report.summary, danger: !report.allGranted, good: report.allGranted),
               onTap: () => _open(context, const PermissionsScreen()),
             ),
           ),

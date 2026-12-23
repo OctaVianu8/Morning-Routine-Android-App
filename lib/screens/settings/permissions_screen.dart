@@ -73,9 +73,11 @@ class _PermissionsScreenState extends State<PermissionsScreen>
                         trailing: Text(
                           _status(i),
                           style: TypeScale.value.copyWith(
-                              color: i.granted == false
-                                  ? Palette.negative
-                                  : Palette.textSecondary),
+                              color: switch (i.granted) {
+                            true => Palette.positive,
+                            false => Palette.negative,
+                            null => Palette.textSecondary,
+                          }),
                         ),
                       ),
                     ActionRow(

@@ -15,6 +15,7 @@ import 'package:morning_glory/screens/home_shell.dart';
 import 'package:morning_glory/screens/limit_edit_screen.dart';
 import 'package:morning_glory/screens/limits_screen.dart';
 import 'package:morning_glory/screens/ring_screen.dart';
+import 'package:morning_glory/screens/usage_screen.dart';
 import 'package:morning_glory/services/app_state.dart';
 import 'package:morning_glory/services/habit_logic.dart';
 import 'package:morning_glory/services/habit_runner.dart';
@@ -283,21 +284,30 @@ void main() {
     expect(native.count('usage'), 0, reason: 'hidden tab');
     await _openLimits(tester);
     expect(find.text('12 min left'), findsOneWidget);
-    expect(find.text('30 / 42 min'), findsOneWidget); // 12 earned
-    expect(find.text('0 of 5 opens left'), findsOneWidget);
+    // 12 of the 42 were earned.
+    expect(find.text('30 of 42 min used, 12 earned · 0 of 5 opens left'),
+        findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget); // Add limit
 
     final before = native.count('usage');
     await tester.pump(const Duration(seconds: 16));
     expect(native.count('usage'), greaterThan(before));
 
-    await _scrollTo(tester, find.text('Delete history'));
     // Sorted by time, labelled, and no second limit for a limited target.
+    await _scrollTo(tester, find.text('Websites'));
+    expect(find.text('Most: youtube.com, 22\u00a0min'), findsOneWidget);
+    await _tapVisible(tester, find.text('Websites'));
     expect(tester.getTopLeft(find.text('youtube.com')).dy,
-        lessThan(tester.getTopLeft(find.text('reddit.com').last).dy));
+        lessThan(tester.getTopLeft(find.text('reddit.com')).dy));
+    expect(find.text('in News'), findsOneWidget);
+    expect(find.text('Limit'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Apps'));
     expect(find.text('Chat'), findsOneWidget);
-    expect(find.textContaining('in News'), findsNWidgets(2));
-    expect(find.text('Limit'), findsNWidgets(2));
+    expect(find.text('in News'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.drag(
         find
@@ -322,6 +332,39 @@ void main() {
     expect(native.count('usage'), hidden);
   });
 
+  test('blocked limits first, then the least time left', () {
+    AppLimit l(String id, {int? minutes = 30, int? opens}) =>
+        AppLimit(id: id, minutes: minutes, opens: opens);
+    final limits = [l('plenty'), l('none'), l('low'), l('blocked')];
+    const status = {
+      'plenty': LimitStatus(usedSeconds: 600, secondsLeft: 1200),
+      'low': LimitStatus(usedSeconds: 1500, secondsLeft: 300),
+      'blocked': LimitStatus(usedSeconds: 1800, blocked: 'minutes'),
+    };
+    expect([for (final x in byUrgency(limits, status)) x.id],
+        ['blocked', 'low', 'plenty', 'none']);
+    expect(byUrgency(limits, null), limits);
+    expect([for (final x in limits) status[x.id]?.runningLow(x)],
+        [false, null, true, false]);
+    const open = LimitStatus(opens: 4);
+    expect(open.runningLow(l('o', minutes: null, opens: 5)), isTrue);
+    expect(open.runningLow(l('o', minutes: null, opens: 6)), isFalse);
+  });
+
+  testWidgets('apps: no code names, and short ones on request', (tester) async {
+    _mock(tester).usage = {
+      'apps': {'com.chat': 2100, 'com.news': 20, 'com.android.system': 900},
+      'sites': <String, int>{},
+    };
+    await _pump(tester, const UsageScreen(sites: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Chat'), findsOneWidget);
+    expect(find.textContaining('com.android'), findsNothing);
+    expect(find.text('News app'), findsNothing);
+    await _tapVisible(tester, find.text('Show 1 under a minute'));
+    expect(find.text('News app'), findsOneWidget);
+  });
+
   testWidgets('delete history asks first', (tester) async {
     final native = _mock(tester);
     await _pump(tester, const HomeShell());
@@ -343,8 +386,9 @@ void main() {
     final state = await _pump(tester, const HomeShell(),
         setUp: (s) => s.upsertLimit(_news));
     await _openLimits(tester);
-    await _scrollTo(tester, find.text('youtube.com'));
-    await _tapVisible(tester, find.text('Limit').first); // youtube.com
+    await _scrollTo(tester, find.text('Websites'));
+    await _tapVisible(tester, find.text('Websites'));
+    await _tapVisible(tester, find.text('youtube.com'));
     expect(find.text('Customize...'), findsOneWidget);
     await tester.tap(find.text('Add to News'));
     await tester.pumpAndSettle();
@@ -563,6 +607,8 @@ void main() {
 
   for (final (name, screen) in <(String, Widget)>[
     ('limits tab', const Scaffold(body: LimitsScreen())),
+    ('websites', const UsageScreen(sites: true)),
+    ('apps', const UsageScreen(sites: false)),
     ('editor', const LimitEditScreen(existing: _news)),
     ('blocked', const BlockedScreen(limitId: 'n')),
     ('earn', const EarnScreen(limitId: 'n')),

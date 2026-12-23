@@ -105,7 +105,7 @@ class _TimerHabitScreenState extends State<TimerHabitScreen> {
     final Widget body;
     if (_success) {
       body = Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        const Icon(Icons.check_sharp, size: 96, color: Palette.accent),
+        const Icon(Icons.check_sharp, size: 96, color: Palette.positive),
         const SizedBox(height: Space.s16),
         Text('Done. ${_habit.title} ticked off!',
             textAlign: TextAlign.center, style: TypeScale.title),

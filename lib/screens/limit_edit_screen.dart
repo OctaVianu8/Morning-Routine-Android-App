@@ -337,19 +337,9 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
               ),
             ],
             const SectionHeader('How hard to change', padding: header),
-            RadioGroup<Strictness>(
-              groupValue: _strictness,
-              onChanged: (v) => setState(() => _strictness = v ?? _strictness),
-              child: Column(children: [
-                for (final s in Strictness.values)
-                  RadioListTile<Strictness>(
-                    value: s,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(s.label),
-                    subtitle: Text(s.about),
-                  ),
-              ]),
-            ),
+            StrictnessPicker(
+                value: _strictness,
+                onChanged: (v) => setState(() => _strictness = v)),
             if (_error != null) ...[
               const SizedBox(height: Space.s16),
               Semantics(

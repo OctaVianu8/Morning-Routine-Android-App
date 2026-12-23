@@ -88,7 +88,7 @@ class _EarnScreenState extends State<EarnScreen> {
             padding: const EdgeInsets.all(Space.s24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(ok ? Icons.check_sharp : Icons.error_outline_sharp,
-                  size: 96, color: ok ? Palette.accent : Palette.negative),
+                  size: 96, color: ok ? Palette.positive : Palette.negative),
               const SizedBox(height: Space.s16),
               Text(
                   ok

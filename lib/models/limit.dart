@@ -106,7 +106,10 @@ class AppLimit {
   final Strictness strictness;
   final PendingChange? pending;
 
-  AppLimit withPending(PendingChange? p) => AppLimit(
+  AppLimit withPending(PendingChange? p) => _with(strictness, p);
+  AppLimit withStrictness(Strictness s) => _with(s, null);
+
+  AppLimit _with(Strictness strictness, PendingChange? pending) => AppLimit(
         id: id,
         name: name,
         packages: packages,
@@ -117,7 +120,7 @@ class AppLimit {
         asksWhy: asksWhy,
         preset: preset,
         strictness: strictness,
-        pending: p,
+        pending: pending,
       );
 
   /// Same limit, whatever is waiting.
@@ -282,6 +285,21 @@ const whyReasons = {
   'bored': 'Just bored',
 };
 
+/// Blocked limits first, then the ones with the least time left.
+List<AppLimit> byUrgency(
+    List<AppLimit> limits, Map<String, LimitStatus>? status) {
+  int rank(AppLimit l) => switch (status?[l.id]) {
+        null => 1 << 30,
+        LimitStatus(blocked: _?) => -1,
+        final s => s.secondsLeft ?? 1 << 29,
+      };
+  final order = {for (final (i, l) in limits.indexed) l.id: i};
+  return [...limits]..sort((a, b) {
+      final c = rank(a).compareTo(rank(b));
+      return c != 0 ? c : order[a.id]!.compareTo(order[b.id]!);
+    });
+}
+
 /// What Android says about one limit right now.
 class LimitStatus {
   const LimitStatus({
@@ -303,6 +321,17 @@ class LimitStatus {
   final String? blocked;
   final DateTime? blockedUntil;
   final bool canEarn;
+
+  /// Nearly out: a fifth of the time or less, or the last open.
+  bool runningLow(AppLimit l) {
+    final minutes = l.minutes;
+    final left = secondsLeft;
+    return blocked == null &&
+        ((minutes != null &&
+                left != null &&
+                left <= minutesToday(minutes) * 60 / 5) ||
+            (l.opens != null && opens >= l.opens! - 1));
+  }
 
   /// Today's minutes including earned time, for a limit of [minutes] a day.
   int minutesToday(int minutes) =>

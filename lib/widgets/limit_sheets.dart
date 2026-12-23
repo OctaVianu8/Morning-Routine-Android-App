@@ -216,7 +216,7 @@ Widget _title(String title, String subtitle) => Builder(
       ),
     );
 
-String _targetsText(List<String> packages, List<String> sites,
+String targetsText(List<String> packages, List<String> sites,
         Map<String, String> labels) =>
     [for (final p in packages) labels[p] ?? p, ...sites].join(', ');
 
@@ -238,7 +238,7 @@ Future<void> newLimitSheet(BuildContext context,
   await _sheet<void>(context, [
     Builder(builder: (sheet) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _title(name, _targetsText(packages, sites, labels)),
+        _title(name, targetsText(packages, sites, labels)),
         ..._presetButtons(sheet, presets, (p) {
           final limit = blank().withPreset(p);
           app.upsertLimit(limit);
@@ -336,7 +336,53 @@ Future<void> addLimitSheet(BuildContext context) async {
       labels: labels);
 }
 
-/// Tapping a limit: switch its preset, edit it or delete it.
+/// The three levels, each with what it means.
+class StrictnessPicker extends StatelessWidget {
+  const StrictnessPicker(
+      {super.key, required this.value, required this.onChanged});
+  final Strictness value;
+  final ValueChanged<Strictness> onChanged;
+
+  @override
+  Widget build(BuildContext context) => RadioGroup<Strictness>(
+        groupValue: value,
+        onChanged: (v) => onChanged(v ?? value),
+        child: Column(children: [
+          for (final s in Strictness.values)
+            RadioListTile<Strictness>(
+              value: s,
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.label),
+              subtitle: Text(s.about),
+            ),
+        ]),
+      );
+}
+
+Future<void> _strictnessSheet(BuildContext context, AppLimit limit) =>
+    _sheet<void>(context, [
+      Builder(
+        builder: (sheet) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _title('How hard to change', limit.name),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    Space.gutter, 0, Space.gutter, Space.s16),
+                child: StrictnessPicker(
+                  value: limit.strictness,
+                  onChanged: (s) {
+                    Navigator.pop(sheet);
+                    requestLimitChange(context, limit.id,
+                        limit.withStrictness(s), '${limit.name}: ${s.label}');
+                  },
+                ),
+              ),
+            ]),
+      ),
+    ]);
+
+/// Tapping a limit: switch its preset or level, edit it or delete it.
 Future<void> limitSheet(BuildContext context, AppLimit limit) {
   final app = context.read<AppState>();
   final nav = Navigator.of(context);
@@ -358,6 +404,14 @@ Future<void> limitSheet(BuildContext context, AppLimit limit) {
           requestLimitChange(
               context, limit.id, limit.withPreset(p), '${limit.name}: ${p.name}');
         }, current: limit),
+        NavRow(
+          title: 'How hard to change',
+          value: limit.strictness.label,
+          onTap: () {
+            Navigator.pop(sheet);
+            _strictnessSheet(context, limit);
+          },
+        ),
         TextButton(
           onPressed: () {
             Navigator.pop(sheet);

@@ -112,7 +112,7 @@ class _StreakCardState extends State<StreakCard> {
       _WeekRow(days: app.lastDaysPerfect(7)),
       const SizedBox(height: Space.s16),
       // Progress sits right under its own label; the tally says the numbers,
-      // the bar only shows the fraction (neutral colour: it is data).
+      // the bar only shows the fraction.
       Row(children: [
         Expanded(
           child: Text('$done of $habits done today',
@@ -136,7 +136,7 @@ class _StreakCardState extends State<StreakCard> {
           value: v,
           minHeight: 6,
           borderRadius: BorderRadius.zero,
-          color: Palette.text,
+          color: Palette.positive,
           backgroundColor: Palette.raised,
         ),
       ),
@@ -184,7 +184,7 @@ class _WeekRow extends StatelessWidget {
               width: 32,
               height: 32,
               decoration: ShapeDecoration(
-                color: days[i] ? Palette.on : Palette.raised,
+                color: days[i] ? Palette.positive : Palette.raised,
                 shape: plateShape(
                   chamfer: 6,
                   side: i == days.length - 1 && !days[i]

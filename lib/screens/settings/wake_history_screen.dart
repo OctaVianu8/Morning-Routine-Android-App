@@ -143,7 +143,7 @@ class _NightEntry extends StatelessWidget {
                 '${formatShortDate(t)} · alarm $alarm, '
                 '${night.windowMinutes}${nbsp}min window',
                 style: t2.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
-            if (night.dryRun) const Tag('Dry run'),
+            if (night.dryRun) const Tag('Dry run', info: true),
           ],
         ),
         const SizedBox(height: 2),

@@ -143,7 +143,10 @@ class _SmartWatchState extends State<SmartWatchSettingsScreen>
           padding: const EdgeInsets.fromLTRB(
               Space.gutter, 0, Space.gutter, Space.s12),
           child: Text('Watch app $name \u2014 up to date',
-              style: Theme.of(context).textTheme.bodySmall),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: Palette.positive)),
         );
       case WatchVersionState.outdated:
         final installed = s.watchVersionName.isNotEmpty

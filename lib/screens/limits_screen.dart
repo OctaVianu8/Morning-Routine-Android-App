@@ -11,8 +11,9 @@ import '../services/time_format.dart';
 import '../widgets/limit_sheets.dart';
 import 'notes_screen.dart';
 import 'review_screen.dart';
+import 'usage_screen.dart';
 
-/// Limits, time left and where the time went. Android does all the counting;
+/// Limits, time left and the way to where the time went. Android does all the counting;
 /// this asks again every [refreshEvery] while it can be seen.
 class LimitsScreen extends StatefulWidget {
   const LimitsScreen({super.key, this.active = true});
@@ -222,6 +223,16 @@ class _LimitsScreenState extends State<LimitsScreen>
                   _days == 1 ? 'today' : 'in the last 7 days',
                 ].join(' '),
               ),
+            )
+          else if (on == true && !_usageFailed)
+            const Padding(padding: gutter, child: Skeleton(height: 64)),
+          if (_usageFailed)
+            note("Couldn't read your usage. Trying again shortly."),
+          if (on == true)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  Space.gutter, Space.s16, Space.gutter, Space.s4),
+              child: DaysButton(days: _days, onChanged: _setDays),
             ),
           if (app.limitsDamaged)
             note(
@@ -229,11 +240,13 @@ class _LimitsScreenState extends State<LimitsScreen>
           if (app.limits.isEmpty && !app.limitsDamaged)
             note(
                 'No limits yet. A limit gives apps and websites one shared daily budget.'),
-          for (final l in app.limits)
+          for (final l in byUrgency(app.limits, on == true ? _status : null))
             Padding(
               padding: const EdgeInsets.fromLTRB(
                   Space.gutter, Space.s12, Space.gutter, 0),
               child: _LimitPlate(
+                key: ValueKey(l.id),
+                targets: targetsText(l.packages, l.sites, _labels),
                 limit: l,
                 label: limitLabel(l, app.limitPresets),
                 onCancel: () => app.cancelPendingLimit(l.id),
@@ -245,51 +258,30 @@ class _LimitsScreenState extends State<LimitsScreen>
               padding: const EdgeInsets.fromLTRB(
                   Space.gutter, Space.s16, Space.gutter, 0),
               child: add),
-          const SizedBox(height: Space.s8),
-          ActionRow(
-            title: 'Weekly review',
-            icon: Icons.insights_sharp,
-            onTap: () => open(const ReviewScreen()),
-          ),
-          ActionRow(
-            title: 'Notes when blocked',
-            icon: Icons.edit_note_sharp,
-            onTap: () => open(const NotesScreen(forBlock: true)),
-          ),
-          if (on == true) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  Space.gutter, Space.s24, Space.gutter, 0),
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 1, label: Text('Day')),
-                  ButtonSegment(value: 7, label: Text('7 days')),
-                ],
-                selected: {_days},
-                onSelectionChanged: (v) => _setDays(v.first),
+          const SectionHeader('Usage'),
+          RowGroup(children: [
+            if (on == true) ...[
+              NavRow(
+                title: 'Websites',
+                subtitle: _top(app.limits, sites: true),
+                icon: Icons.language_sharp,
+                onTap: () => open(UsageScreen(sites: true, days: _days)),
               ),
-            ),
-            if (_usageFailed)
-              note("Couldn't read your usage. Trying again shortly.")
-            else if (usage == null)
-              const Padding(
-                  padding: EdgeInsets.all(Space.gutter),
-                  child: Skeleton(height: 96))
-            else ...[
-              const SectionHeader('Websites'),
-              if (usage.sites.values.every((s) => s <= 0))
-                note(_history == false
-                    ? 'History is off: only sites in a limit are counted.'
-                    : 'No websites counted yet.'),
-              ..._rows(app.limits, usage.sites, sites: true),
-              const SectionHeader('Apps'),
-              if (usage.apps.values.every((s) => s <= 0))
-                note('No apps counted yet.'),
-              ..._rows(app.limits, usage.apps, sites: false),
+              NavRow(
+                title: 'Apps',
+                subtitle: _top(app.limits, sites: false),
+                icon: Icons.apps_sharp,
+                onTap: () => open(UsageScreen(sites: false, days: _days)),
+              ),
             ],
-          ],
-          if (on == true) ...[
-            const SectionHeader('Doomscrolling'),
+            NavRow(
+              title: 'Weekly review',
+              icon: Icons.insights_sharp,
+              onTap: () => open(const ReviewScreen()),
+            ),
+          ]),
+          const SectionHeader('When you get stuck'),
+          if (on == true)
             SwitchRow(
               title: 'Notice doomscrolling',
               subtitle:
@@ -298,7 +290,11 @@ class _LimitsScreenState extends State<LimitsScreen>
               enabled: _scrollCheck != null,
               onChanged: _setScrollCheck,
             ),
-          ],
+          NavRow(
+            title: 'Notes when blocked',
+            icon: Icons.edit_note_sharp,
+            onTap: () => open(const NotesScreen(forBlock: true)),
+          ),
           const SectionHeader('History'),
           SwitchRow(
             title: 'Keep history',
@@ -319,57 +315,25 @@ class _LimitsScreenState extends State<LimitsScreen>
     );
   }
 
-  List<Widget> _rows(List<AppLimit> limits, Map<String, int> seconds,
-      {required bool sites}) {
-    final sorted = seconds.entries.where((e) => e.value > 0).toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    return [
-      for (final e in sorted)
-        () {
-          final label = sites ? e.key : _labels[e.key] ?? e.key;
-          final names = [
-            for (final l in limits)
-              if (sites ? l.coversSite(e.key) : l.coversApp(e.key)) l.name,
-          ];
-          // Apps without a launcher icon are system screens: never blockable.
-          final canLimit =
-              sites || _labels.isEmpty || _labels.containsKey(e.key);
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(
-                Space.gutter, Space.s8, Space.s8, Space.s8),
-            child: Row(children: [
-              Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label,
-                          style: Theme.of(context).textTheme.bodyLarge),
-                      Text(
-                          [
-                            durationText(Duration(seconds: e.value)),
-                            if (names.isNotEmpty) 'in ${names.join(', ')}',
-                          ].join(' · '),
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ]),
-              ),
-              if (names.isEmpty && canLimit)
-                TextButton(
-                  onPressed: () => limitTargetSheet(context,
-                      package: sites ? null : e.key,
-                      site: sites ? e.key : null,
-                      label: label),
-                  child: Text('Limit', semanticsLabel: 'Limit $label'),
-                ),
-            ]),
-          );
-        }(),
-    ];
+  /// "Most: YouTube, 59 min"
+  String? _top(List<AppLimit> limits, {required bool sites}) {
+    final all = sites ? _usage?.sites : _usage?.apps;
+    final top = all?.entries
+        .where((e) =>
+            e.value > 0 && listable(e.key, _labels, limits, sites: sites))
+        .fold<MapEntry<String, int>?>(
+            null, (a, b) => a == null || b.value > a.value ? b : a);
+    if (top == null) return null;
+    return 'Most: ${_labels[top.key] ?? top.key}, '
+        '${durationText(Duration(seconds: top.value))}';
   }
 }
 
 class _LimitPlate extends StatelessWidget {
   const _LimitPlate(
-      {required this.limit,
+      {super.key,
+      required this.limit,
+      required this.targets,
       required this.label,
       required this.status,
       required this.onTap,
@@ -377,6 +341,7 @@ class _LimitPlate extends StatelessWidget {
 
   final AppLimit limit;
   final String label;
+  final String targets;
   final VoidCallback onCancel;
 
   /// Null when there are no numbers to show.
@@ -403,57 +368,102 @@ class _LimitPlate extends StatelessWidget {
     final minutes = limit.minutes ?? 0;
     final opens = limit.opens;
     final small = Theme.of(context).textTheme.bodySmall;
-    final apps = limit.packages.length;
-    final targets = [
-      if (apps == 1) 'app',
-      if (apps > 1) '$apps apps',
-      ...limit.sites,
-    ].join(' + ');
     final rules = rulesText(context,
         minutes: limit.minutes,
         opens: opens,
         hours: limit.hours,
         asksWhy: limit.asksWhy);
 
-    return Plate(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: Space.s12,
-            children: [
-              Text(limit.name, style: TypeScale.section),
-              if (s != null) Text(_state(context, s), style: TypeScale.value),
-            ],
-          ),
-          Text(label, style: small),
-          Text(targets, style: small),
-          if (s == null) Text(rules, style: small),
-          if (s != null && minutes > 0) ...[
-            const SizedBox(height: Space.s8),
-            ExcludeSemantics(
-              child: LinearProgressIndicator(
-                  value: (s.usedSeconds / (s.minutesToday(minutes) * 60)).clamp(0.0, 1.0),
-                  minHeight: Space.s8),
+    final (color, icon) = s == null
+        ? (Palette.textSecondary, null)
+        : s.blocked != null
+            ? (Palette.negative, Icons.lock_sharp)
+            : s.runningLow(limit)
+                ? (Palette.caution, Icons.hourglass_bottom_sharp)
+                : (Palette.positive, Icons.check_sharp);
+    final used = [
+      if (s != null && minutes > 0)
+        [
+          '${s.usedSeconds ~/ 60} of ${s.minutesToday(minutes)} min used',
+          if (s.minutesToday(minutes) > minutes)
+            '${s.minutesToday(minutes) - minutes} earned',
+        ].join(', '),
+      if (s != null && opens != null)
+        '${(opens - s.opens).clamp(0, opens)} of $opens opens left',
+    ].join(' · ');
+
+    return Semantics(
+      hint: 'Opens this limit',
+      child: Plate(
+        onTap: onTap,
+        padding: EdgeInsets.fromLTRB(Space.s16, Space.s16, Space.s16,
+            limit.pending == null ? Space.s16 : Space.s4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Space.s12,
+              children: [
+                Text(limit.name, style: TypeScale.section),
+                if (s != null)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, size: 18, color: color),
+                    const SizedBox(width: Space.s4),
+                    Flexible(
+                      child: Text(_state(context, s),
+                          style: TypeScale.value.copyWith(color: color)),
+                    ),
+                  ]),
+              ],
             ),
-            const SizedBox(height: Space.s4),
-            Text('${s.usedSeconds ~/ 60} / ${s.minutesToday(minutes)} min', style: small),
-          ],
-          if (s != null && opens != null)
-            Text('${(opens - s.opens).clamp(0, opens)} of $opens opens left',
-                style: small),
-          if (limit.pending != null)
             Row(children: [
-              Expanded(child: Text(pendingText(context, limit), style: small)),
-              TextButton(
-                  onPressed: onCancel,
-                  child: Text('Cancel',
-                      semanticsLabel: 'Cancel the change to ${limit.name}')),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: small),
+                    Text(rules, style: small),
+                    // A limit named after its only target says it already.
+                    if (targets != limit.name)
+                      Text(targets,
+                          style: small,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_sharp, color: Palette.textMuted),
             ]),
-        ],
+            if (s != null && minutes > 0) ...[
+              const SizedBox(height: Space.s8),
+              ExcludeSemantics(
+                child: LinearProgressIndicator(
+                    value: (s.usedSeconds / (s.minutesToday(minutes) * 60))
+                        .clamp(0.0, 1.0),
+                    minHeight: Space.s8,
+                    color: color),
+              ),
+            ],
+            if (used.isNotEmpty) ...[
+              const SizedBox(height: Space.s4),
+              Text(used, style: small),
+            ],
+            if (limit.pending != null)
+              Row(children: [
+                const Icon(Icons.schedule_sharp, size: 18, color: Palette.info),
+                const SizedBox(width: Space.s8),
+                Expanded(
+                    child: Text(pendingText(context, limit),
+                        style: small?.copyWith(color: Palette.info))),
+                TextButton(
+                    onPressed: onCancel,
+                    child: Text('Cancel',
+                        semanticsLabel: 'Cancel the change to ${limit.name}')),
+              ]),
+          ],
+        ),
       ),
     );
   }

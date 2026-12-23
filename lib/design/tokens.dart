@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 /// Direction (see DESIGN.md):
 ///   World: a training gym before sunrise — scoreboards, chalk, rubber floors.
 ///   Dark only: the app is used in a dark bedroom at dawn.
-///   One accent (sunrise orange) covering a few percent of any screen.
+///   Orange is what to do next; the status colours say how things stand.
 ///   Signature: the "plate" — flat surfaces with ONE chamfered corner.
 ///
 /// Widgets read these constants directly (not only via Theme) so they look
@@ -33,10 +33,20 @@ abstract final class Palette {
   /// Accent at low opacity, for selected rows/chips backgrounds only.
   static const accentWash = Color(0x26FF6B1F);
 
+  // Status colours. Always next to a word or an icon, never on their own;
+  // all ≥ 4.5:1 as text on [card].
+
+  /// Done, or fine.
   static const positive = Color(0xFF4CC38A);
 
-  /// Errors and destructive actions (never the accent).
-  static const negative = Color(0xFFE5484D);
+  /// Running low. Yellow, to stay clear of the orange accent.
+  static const caution = Color(0xFFF5D04E);
+
+  /// Blocked, failed or destructive (never the accent).
+  static const negative = Color(0xFFF2666A);
+
+  /// Waiting or scheduled: nothing to do.
+  static const info = Color(0xFF7AB8F5);
 
   /// Off-white used for "on" states (toggles, ticks, selected segments) so
   /// orange is left for the primary action and the next/active item only.
