@@ -77,7 +77,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   (not on PATH: `export PATH=$HOME/flutter/flutter/bin:$PATH`). Flutter is
   configured to use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system
   Java 21 is a JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to it.
-- Always finish with `flutter analyze` clean and all tests green (104 phone,
+- Always finish with `flutter analyze` clean and all tests green (110 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Maven Central sometimes answers HTTP 429 during Gradle builds: wait and retry,
   it is not a code error.
@@ -188,6 +188,9 @@ wake signal's outcome.
   Settings), calendar and habits + streak. No alarm/sleep facts.
 - **Evening reminder:** 21:00 by default (configurable), only on days not
   everything is ticked; tapping opens the checklist (no "all done" button).
+- **Streak and habit changes:** each day is judged by the habits enabled on that
+  day (`requiredHabits` in `AppState`), so a new habit counts only from the day it
+  is added.
 - **Fix yesterday:** only yesterday can be edited, and only until the end of
   today.
 - **Smart wake window:** configurable per alarm (0–60 min). The watch monitors
