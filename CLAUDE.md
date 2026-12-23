@@ -130,7 +130,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Blocked event `kind: scroll`** belongs to no limit (`limitId` is empty).
 - **Status colours** (`Palette`, rules in DESIGN.md): green done/fine, yellow running low, red
   blocked/failed/delete, blue waiting; orange only for the next thing to do. Always with a word or icon.
-- **Limits tab** stays short: usage lists live on their own Websites and Apps screens (`UsageScreen`),
+- **Limits tab** stays short and is about restrictions, not statistics (the owner removed its Day / 7 days switch;
+  charts wait for 1.7): usage lists live on their own Websites and Apps screens (`UsageScreen`),
   limits are sorted blocked first, then least time left (`byUrgency`).
 - **Shield** (`Shield.kt`, `ShieldRules`): Android stores and applies the rules (native `shield` prefs,
   excluded from backups), Dart decides what counts as easier and when it applies (`Shield.change`). Only the

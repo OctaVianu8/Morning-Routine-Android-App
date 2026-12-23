@@ -307,21 +307,13 @@ void main() {
     await _tapVisible(tester, find.text('Apps'));
     expect(find.text('Chat'), findsOneWidget);
     expect(find.text('in News'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    await tester.drag(
-        find
-            .descendant(
-                of: find.byType(LimitsScreen),
-                matching: find.byType(Scrollable))
-            .first,
-        const Offset(0, 400));
-    await tester.pumpAndSettle();
     await _tapVisible(tester, find.text('7 days'));
     expect(native.calls.lastWhere((c) => c.method == 'usage').arguments,
         {'days': 7});
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
+    expect(find.text('7 days'), findsNothing); // only on the usage lists
     await tester.tap(find.text('Today').last);
     await tester.pumpAndSettle();
     final hidden = native.count('usage');

@@ -43,7 +43,6 @@ class _LimitsScreenState extends State<LimitsScreen>
   Map<String, LimitStatus>? _status;
   Usage? _usage;
   Map<String, String> _labels = {};
-  int _days = 1;
   bool _usageFailed = false;
   int _request = 0;
 
@@ -103,7 +102,7 @@ class _LimitsScreenState extends State<LimitsScreen>
     final history = await runner.historyEnabled();
     final scrollCheck = await runner.scrollCheck();
     final status = on ? await runner.limitStatus() : null;
-    final usage = on ? await runner.usage(_days) : null;
+    final usage = on ? await runner.usage(1) : null;
     if (_labels.isEmpty) {
       final apps = await runner.launchableApps();
       _labels = {for (final a in apps) a.package: a.label};
@@ -119,15 +118,6 @@ class _LimitsScreenState extends State<LimitsScreen>
       _usage = usage;
       _usageFailed = on && (usage == null || status == null);
     });
-  }
-
-  void _setDays(int days) {
-    setState(() {
-      _days = days;
-      _usage = null;
-      _usageFailed = false;
-    });
-    _refresh();
   }
 
   Future<void> _setHistory(bool on) async {
@@ -227,22 +217,15 @@ class _LimitsScreenState extends State<LimitsScreen>
               child: StatBlock(
                 value: durationText(Duration(
                     seconds: usage.apps.values.fold(0, (a, b) => a + b))),
-                label: [
-                  _history == false ? 'in your limits' : 'on your phone',
-                  _days == 1 ? 'today' : 'in the last 7 days',
-                ].join(' '),
+                label: _history == false
+                    ? 'in your limits today'
+                    : 'on your phone today',
               ),
             )
           else if (on == true && !_usageFailed)
             const Padding(padding: gutter, child: Skeleton(height: 64)),
           if (_usageFailed)
             note("Couldn't read your usage. Trying again shortly."),
-          if (on == true)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  Space.gutter, Space.s16, Space.gutter, Space.s4),
-              child: DaysButton(days: _days, onChanged: _setDays),
-            ),
           if (app.limitsDamaged)
             note(
                 "Your saved limits couldn't be read. The last working ones still apply until you save a limit here."),
@@ -279,13 +262,13 @@ class _LimitsScreenState extends State<LimitsScreen>
                 title: 'Websites',
                 subtitle: _top(app.limits, sites: true),
                 icon: Icons.language_sharp,
-                onTap: () => open(UsageScreen(sites: true, days: _days)),
+                onTap: () => open(const UsageScreen(sites: true)),
               ),
               NavRow(
                 title: 'Apps',
                 subtitle: _top(app.limits, sites: false),
                 icon: Icons.apps_sharp,
-                onTap: () => open(UsageScreen(sites: false, days: _days)),
+                onTap: () => open(const UsageScreen(sites: false)),
               ),
             ],
             NavRow(

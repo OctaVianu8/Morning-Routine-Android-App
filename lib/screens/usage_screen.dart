@@ -37,16 +37,15 @@ class DaysButton extends StatelessWidget {
 
 /// Time per website or per app, longest first. Tapping one limits it.
 class UsageScreen extends StatefulWidget {
-  const UsageScreen({super.key, required this.sites, this.days = 1});
+  const UsageScreen({super.key, required this.sites});
   final bool sites;
-  final int days;
 
   @override
   State<UsageScreen> createState() => _UsageScreenState();
 }
 
 class _UsageScreenState extends State<UsageScreen> with WidgetsBindingObserver {
-  late int _days = widget.days;
+  int _days = 1;
   Usage? _usage;
   Map<String, String> _labels = {};
   bool _history = true;
