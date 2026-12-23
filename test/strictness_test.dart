@@ -231,6 +231,7 @@ void main() {
       Future<void> choose(String level) async {
         await tap(tester, find.text('Scroll'));
         await tap(tester, find.text('Customize...'));
+        await tap(tester, find.text('Firm'));
         await tap(tester, find.text(level));
         await tap(tester, find.text('Save'));
       }

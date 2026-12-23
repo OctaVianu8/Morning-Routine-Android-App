@@ -80,10 +80,10 @@ void main() {
       expect(s2.activeAttempt, isNotNull);
       final late = start.add(const Duration(minutes: 31));
       s2.reconcileFocus(late);
-      expect(s2.isDone('water', late), isTrue);
+      expect(s2.isDone('water'), isTrue);
       expect(s2.activeAttempt, isNull);
       s2.reconcileFocus(late);
-      expect(s2.isDone('water', late), isTrue);
+      expect(s2.isDone('water'), isTrue);
     });
 
     test('a phone-down attempt does not survive an app restart', () async {

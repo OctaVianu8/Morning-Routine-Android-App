@@ -31,6 +31,45 @@ String rulesText(BuildContext context,
   return text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
 }
 
+/// "every day" or "Mon, Tue".
+String daysText(Set<int> days) => days.length == 7
+    ? 'every day'
+    : (days.toList()..sort()).map((d) => dayNames[d - 1]).join(', ');
+
+/// What a limit does, in plain sentences. [clock] writes minutes after midnight.
+String limitSummary(List<String> targets,
+    {required String Function(int) clock,
+    int? minutes,
+    int? opens,
+    LimitHours? hours,
+    bool asksWhy = false}) {
+  final n = targets.length;
+  final names = n > 3
+      ? '${targets.take(2).join(', ')} and ${n - 2} more'
+      : n == 1
+          ? targets.single
+          : '${targets.take(n - 1).join(', ')} and ${targets.last}';
+  if (minutes == 0) return 'Blocks $names all the time.';
+  // Only the first sentence names them.
+  var first = true;
+  String who() {
+    final text = first ? names : (n == 1 ? 'it' : 'them');
+    first = false;
+    return text;
+  }
+
+  return [
+    if (hours != null)
+      'Blocks ${who()} from ${clock(hours.from)} to ${clock(hours.to)}'
+          '${hours.to <= hours.from ? ' the next day' : ''}, ${daysText(hours.days)}.',
+    if (minutes != null)
+      'Allows ${who()} for ${durationText(Duration(minutes: minutes))} a day${n > 1 ? ' in total' : ''}.',
+    if (opens != null)
+      'Lets you open ${who()} $opens ${opens == 1 ? 'time' : 'times'} a day.',
+    if (asksWhy) 'Asks why before opening ${who()}.',
+  ].join(' ');
+}
+
 /// "A", "A, B" or "A + 2 more".
 String targetsName(List<String> packages, List<String> sites,
     Map<String, String> labels) {
@@ -359,22 +398,22 @@ class StrictnessPicker extends StatelessWidget {
       );
 }
 
-Future<void> _strictnessSheet(BuildContext context, AppLimit limit) =>
+Future<void> strictnessSheet(BuildContext context, Strictness value,
+        String subtitle, ValueChanged<Strictness> onChanged) =>
     _sheet<void>(context, [
       Builder(
         builder: (sheet) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _title('How hard to change', limit.name),
+              _title('How hard to change', subtitle),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                     Space.gutter, 0, Space.gutter, Space.s16),
                 child: StrictnessPicker(
-                  value: limit.strictness,
+                  value: value,
                   onChanged: (s) {
                     Navigator.pop(sheet);
-                    requestLimitChange(context, limit.id,
-                        limit.withStrictness(s), '${limit.name}: ${s.label}');
+                    onChanged(s);
                   },
                 ),
               ),
@@ -409,7 +448,12 @@ Future<void> limitSheet(BuildContext context, AppLimit limit) {
           value: limit.strictness.label,
           onTap: () {
             Navigator.pop(sheet);
-            _strictnessSheet(context, limit);
+            strictnessSheet(
+                context,
+                limit.strictness,
+                limit.name,
+                (s) => requestLimitChange(context, limit.id,
+                    limit.withStrictness(s), '${limit.name}: ${s.label}'));
           },
         ),
         TextButton(

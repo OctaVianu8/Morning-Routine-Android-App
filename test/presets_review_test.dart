@@ -462,7 +462,7 @@ void main() {
         await _tap(tester, find.text('Customize...'));
         await _tap(
           tester,
-          find.widgetWithText(SwitchListTile, "Ask why I'm opening it"),
+          find.widgetWithText(SwitchListTile, 'Ask me why'),
         );
         await _tap(tester, find.text('Save'));
         // The preset made it Firm, so asking less waits.

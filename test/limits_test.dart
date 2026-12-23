@@ -19,6 +19,7 @@ import 'package:morning_glory/screens/usage_screen.dart';
 import 'package:morning_glory/services/app_state.dart';
 import 'package:morning_glory/services/habit_logic.dart';
 import 'package:morning_glory/services/habit_runner.dart';
+import 'package:morning_glory/widgets/limit_sheets.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -401,31 +402,40 @@ void main() {
     _mock(tester);
     final state = await _pump(tester, const LimitEditScreen());
     await _tapVisible(tester, find.text('Save'));
-    expect(find.text('Give the limit a name'), findsOneWidget);
-    expect(find.text('Add at least one app or website'), findsOneWidget);
+    expect(find.text('Add at least one app or website.'), findsOneWidget);
 
-    final site = find.widgetWithText(TextField, 'Add a website');
-    await tester.enterText(site, 'nonsense');
-    await _tapVisible(tester, find.byTooltip('Add website'));
+    await _tapVisible(tester, find.text('Website'));
+    final input = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await tester.enterText(input, 'nonsense');
+    await _tapVisible(tester, find.text('Add'));
     expect(find.text('Enter a site like reddit.com'), findsOneWidget);
-    await tester.enterText(site, 'https://www.Reddit.com/r/x');
-    await _tapVisible(tester, find.byTooltip('Add website'));
+    await tester.enterText(input, 'https://www.Reddit.com/r/x');
+    await _tapVisible(tester, find.text('Add'));
     expect(find.widgetWithText(InputChip, 'reddit.com'), findsOneWidget);
     // The name is filled from the first target.
     expect(
         tester.widget<TextField>(find.byType(TextField).first).controller!.text,
         'reddit.com');
 
-    await _tapVisible(tester, find.text('Minutes per day').first);
-    await tester.tap(find.text('No minute limit').last);
-    await tester.pumpAndSettle();
     await _tapVisible(tester, find.text('Save'));
-    expect(find.textContaining('Set at least one rule'), findsOneWidget);
+    expect(find.text('Turn on at least one rule.'), findsOneWidget);
     expect(state.limits, isEmpty);
 
-    await _tapVisible(
-        tester, find.widgetWithText(SwitchListTile, 'Blocked hours'));
+    await _tapVisible(tester, find.text('Time per day'));
+    await tester.enterText(input, '0');
+    await _tapVisible(tester, find.text('Set'));
+    expect(find.text('Enter 1 to 1440'), findsOneWidget);
+    await tester.enterText(input, '30');
+    await _tapVisible(tester, find.text('Set'));
+    expect(find.text('Allows reddit.com for 30\u00a0min a day.'), findsOneWidget);
+    await _tapVisible(tester, find.text('Time per day'));
+    await _tapVisible(tester, find.text('Turn off'));
+
+    await _tapVisible(tester, find.text('Blocked hours'));
     expect(find.textContaining('Runs past midnight'), findsOneWidget);
+    await _tapVisible(tester, find.text('Set'));
+    expect(find.textContaining('Blocks reddit.com from'), findsOneWidget);
     await _tapVisible(tester, find.text('Save'));
     final l = state.limits.single;
     expect([l.name, l.sites, l.minutes, l.opens, l.hours!.from, l.hours!.to], [
@@ -433,6 +443,39 @@ void main() {
     ]);
   });
 
+  testWidgets('Always drops the rules, and a typed name stays', (tester) async {
+    _mock(tester);
+    final state =
+        await _pump(tester, const LimitEditScreen(existing: _news));
+    await tester.pumpAndSettle();
+    state.upsertLimit(_news);
+    await _tapVisible(tester, find.text('Always'));
+    expect(find.text('Time per day'), findsNothing);
+    expect(find.text('Blocks News app and reddit.com all the time.'),
+        findsOneWidget);
+    await _tapVisible(tester, find.byTooltip('Remove reddit.com'));
+    await _tapVisible(tester, find.text('Save'));
+    final l = state.limits.single;
+    expect([l.name, l.sites, l.minutes, l.opens, l.hours], ['News', [], 0, null, null]);
+  });
+  test('the summary says what the limit does', () {
+    String clock(int m) => '${m ~/ 60}:00';
+    expect(
+        limitSummary(['Netflix', 'HBO'],
+            clock: clock,
+            minutes: 30,
+            opens: 1,
+            asksWhy: true,
+            hours: const LimitHours(days: {1, 2, 3, 4, 5, 6, 7}, from: 0, to: 660)),
+        'Blocks Netflix and HBO from 0:00 to 11:00, every day. '
+        'Allows them for 30\u00a0min a day in total. '
+        'Lets you open them 1 time a day. Asks why before opening them.');
+    expect(
+        limitSummary(['A', 'B', 'C', 'D'],
+            clock: clock,
+            hours: const LimitHours(days: {7, 1}, from: 1320, to: 420)),
+        'Blocks A, B and 2 more from 22:00 to 7:00 the next day, Mon, Sun.');
+  });
   testWidgets('a deleted limit can be restored', (tester) async {
     _mock(tester);
     final state = await _pump(tester, const HomeShell(),
