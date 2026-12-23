@@ -157,6 +157,7 @@ class AlarmScheduler {
           notificationSettings: NotificationSettings(
             title: a.label.isEmpty ? 'MorningGlory' : a.label,
             body: 'Do $n pushups to stop the alarm',
+            icon: 'ic_notification',
             // A swipe must not silence the alarm.
             androidStopAlarmOnDismiss: false,
           ),

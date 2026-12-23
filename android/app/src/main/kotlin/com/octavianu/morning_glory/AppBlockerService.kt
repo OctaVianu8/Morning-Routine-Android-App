@@ -286,7 +286,7 @@ class AppBlockerService : AccessibilityService() {
         )
         manager.notify(
             WARN_ID,
-            builder.setSmallIcon(R.mipmap.ic_launcher)
+            builder.setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(limit.name)
                 .setContentText("$minutes ${if (minutes == 1L) "minute" else "minutes"} left today.")
                 .setContentIntent(open)

@@ -169,6 +169,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Notification ids:** habit reminders use ids ≥ 100000, evening reminders
   50000–50006, interactive habits 60000–60099 (focus done = 60000), friend
   nudges 60100–60999, limit warning 61000, weekly review 61010. Don't `cancelAll()`.
+- **Notification icon:** use `ic_notification`, never the launcher icon: Android keeps
+  only the outline, and the launcher icon's is a solid shape.
 - **TTS:** `TtsService.apply` skips when settings are unchanged, so speech in
   progress (the briefing) isn't interrupted by unrelated syncs.
 
