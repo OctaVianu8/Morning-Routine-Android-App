@@ -38,8 +38,11 @@ Built with Flutter: Android today, iOS from the same codebase.
   apps you have under one limit.
 - **Why am I here?** – limits that ask want one tap on a reason before the app
   opens, then check in after 5 minutes of use.
-- **Notes to yourself** – written from the Alarms tab, shown on the block and "why" screens. After an alarm, one
-  new note fills the screen and is read aloud before the briefing. Kept only on the phone.
+- **Morning notes** – write one at bedtime from the Alarms tab: the next alarm fills
+  the screen with it and reads it aloud before the briefing. The list shows what is
+  next, what follows and what you already heard.
+- **Notes when blocked** – take turns on the block and "why" screens (Limits tab).
+  All notes are kept only on the phone.
 - **Weekly review** – Sundays at 19:00 (configurable): habits, time per app and
   site, pushups for extra time, your top reason, and one suggestion.
 - **Day streak** – a day counts when every enabled habit is ticked. The Today

@@ -8,7 +8,7 @@ import '../services/habit_runner.dart';
 // Random start so a restarted app doesn't always open on the first note.
 int _turn = Random().nextInt(1 << 20);
 
-/// One of the user's notes, a different one each time. Empty without any.
+/// One of the user's block notes, a different one each time. Empty without any.
 class FutureNote extends StatefulWidget {
   const FutureNote({super.key});
 
@@ -22,8 +22,9 @@ class _FutureNoteState extends State<FutureNote> {
   @override
   void initState() {
     super.initState();
-    HabitRunner.instance.notes().then((notes) {
-      if (!mounted || notes == null || notes.isEmpty) return;
+    HabitRunner.instance.notes().then((all) {
+      final notes = [...?all?.where((n) => n.forBlock)];
+      if (!mounted || notes.isEmpty) return;
       setState(() => _text = notes[_turn++ % notes.length].text);
     });
   }

@@ -232,13 +232,13 @@ class BriefingService {
 
   static const noteBudget = Duration(seconds: 1);
 
-  /// The oldest note not yet given after an alarm. Never throws or hangs.
+  /// The next morning note, if any. Never throws or hangs.
   Future<Note?> nextNote() async {
     try {
       final all = await HabitRunner.instance
           .notes()
           .timeout(noteBudget, onTimeout: () => null);
-      return all?.where((n) => !n.spoken).firstOrNull;
+      return all == null ? null : waitingNotes(all).firstOrNull;
     } catch (e) {
       debugPrint('BriefingService.nextNote failed: $e');
       return null;
@@ -251,8 +251,8 @@ class BriefingService {
       // Read again, so a note added or deleted meanwhile is not undone.
       final all = await HabitRunner.instance.notes();
       if (all == null) return;
-      await HabitRunner.instance.saveNotes(
-          [for (final n in all) n.id == note.id ? n.heard() : n]);
+      await HabitRunner.instance
+          .saveNotes(afterGiving(all, note, DateTime.now()));
     } catch (e) {
       debugPrint('BriefingService.noteGiven failed: $e');
     }

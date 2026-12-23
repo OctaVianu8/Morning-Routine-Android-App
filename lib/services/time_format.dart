@@ -41,6 +41,20 @@ String shortDateText(DateTime d, {String? countryCode}) {
   return countryCode == 'US' ? '$wd, $m ${d.day}' : '$wd ${d.day} $m';
 }
 
+/// "today", "tomorrow", "yesterday" or "Mon 30 Nov".
+String nearDayText(DateTime d, DateTime now, {String? countryCode}) {
+  // UTC, so a clock change can't make a day shorter than 24 hours.
+  final days = DateTime.utc(d.year, d.month, d.day)
+      .difference(DateTime.utc(now.year, now.month, now.day))
+      .inDays;
+  return switch (days) {
+    0 => 'today',
+    1 => 'tomorrow',
+    -1 => 'yesterday',
+    _ => shortDateText(d, countryCode: countryCode),
+  };
+}
+
 /// "11 h 45 min", "45 min", "under a minute" — with non-breaking spaces.
 String durationText(Duration d) {
   final mins = d.inMinutes;
@@ -69,5 +83,8 @@ String formatMinutesOfDay(BuildContext context, int minutes) =>
     formatClock(context, minutes ~/ 60, minutes % 60);
 
 String formatLongDate(DateTime d) => longDateText(d, countryCode: _country());
+
+String formatNearDay(DateTime d) =>
+    nearDayText(d, DateTime.now(), countryCode: _country());
 
 String formatShortDate(DateTime d) => shortDateText(d, countryCode: _country());

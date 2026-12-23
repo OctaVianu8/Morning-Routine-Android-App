@@ -97,8 +97,16 @@ class HabitRunner {
       WeekStats.parse(await _call<String>('weekly', {'weeksAgo': weeksAgo}));
 
   Future<List<Note>?> notes() async => Note.parseAll(await _call<String>('notes'));
-  Future<bool> saveNotes(List<Note> notes) => _do(
-      'saveNotes', {'json': jsonEncode([for (final n in notes) n.toJson()])});
+
+  /// Goes up with every save, so lists on screen can reload.
+  final notesVersion = ValueNotifier<int>(0);
+
+  Future<bool> saveNotes(List<Note> notes) async {
+    final ok = await _do(
+        'saveNotes', {'json': jsonEncode([for (final n in notes) n.toJson()])});
+    if (ok) notesVersion.value++;
+    return ok;
+  }
 
   Future<bool?> historyEnabled() => _call<bool>('historyEnabled');
   Future<bool> setHistoryEnabled(bool enabled) =>

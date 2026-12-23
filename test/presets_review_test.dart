@@ -255,7 +255,8 @@ void main() {
       'A note from you: Note a.',
       reason: '${native.methods} ${native.spoken}',
     );
-    expect(native.notes.single['spoken'], isTrue);
+    expect(native.notes.first['spoken'], isTrue);
+    expect(native.notes.first['heardAt'], isNotNull);
     expect(find.byType(RingScreen), findsNothing);
     expect(find.text('Note a'), findsOneWidget);
     expect(ringClosed, isTrue, reason: 'main.dart waits for it to show alarms');
@@ -618,11 +619,13 @@ void main() {
   });
 
   group('notes', () {
-    Map<String, dynamic> note(String id, {bool spoken = false}) => {
-      'id': id,
-      'text': 'Note $id',
-      'spoken': spoken,
-    };
+    Map<String, dynamic> note(String id, {bool spoken = false, String? kind}) =>
+        {
+          'id': id,
+          'text': 'Note $id',
+          'spoken': spoken,
+          'for': ?kind,
+        };
 
     test('a damaged list is not read as empty', () {
       expect(Note.parseAll(null), isNull);
@@ -637,43 +640,118 @@ void main() {
         <AlarmConfig>[],
         [AlarmConfig(id: 1, hour: 7, minute: 0)],
       ]) {
-        _mock(tester);
+        final native = _mock(tester);
         await _pump(
           tester,
           const Scaffold(body: AlarmsScreen()),
           setUp: (s) => alarms.forEach(s.upsertAlarm),
         );
-        await _tap(tester, find.text('Notes to yourself'));
-        expect(find.byType(NotesScreen), findsOneWidget);
+        expect(find.text('Write a note for tomorrow'), findsOneWidget);
+        await _tap(tester, find.text('Morning notes'));
+        expect(
+          find.textContaining(
+            alarms.isEmpty ? 'Next · no alarm is on' : RegExp(r'^Next · to.* 7:00'),
+          ),
+          findsOneWidget,
+        );
+        await tester.enterText(find.byType(TextField), 'Dentist');
+        await _tap(tester, find.text('Add'));
+        expect(native.notes.single['for'], 'alarm');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('Next: "Dentist"'), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       }
     });
 
-    testWidgets('add, delete and undo go through Android', (tester) async {
-      final native = _mock(tester)..notes = [note('a')];
-      await _pump(tester, const NotesScreen());
+    testWidgets('a new morning note goes first; heard ones can be reused', (
+      tester,
+    ) async {
+      final native = _mock(tester)
+        ..notes = [
+          note('a', kind: 'alarm'),
+          {
+            ...note('h', kind: 'alarm', spoken: true),
+            'heardAt': DateTime.now().millisecondsSinceEpoch,
+          },
+          note('b', kind: 'block'),
+        ];
+      List<Object?> waiting() => [
+        for (final n in native.notes)
+          if (n['for'] == 'alarm' && n['spoken'] == false) n['text'],
+      ];
+      await _pump(tester, const NotesScreen(forBlock: false));
+      expect(find.text('Note b'), findsNothing);
+      expect(find.text('After that'), findsNothing);
+      expect(find.text('today'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '  Go outside  ');
       await _tap(tester, find.text('Add'));
-      expect(
-        [for (final n in native.notes) n['text']],
-        ['Note a', 'Go outside'],
-      );
+      expect(waiting(), ['Go outside', 'Note a']);
+      expect(find.text('After that'), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 200);
-      await _tap(tester, find.byTooltip('Delete note: Note a'));
-      expect(native.notes.length, 1);
+      await _tap(tester, find.byTooltip('Use again: Note h'));
+      expect(waiting(), ['Note h', 'Go outside', 'Note a']);
+      expect(find.text('Already heard'), findsNothing);
+      await _tap(tester, find.byTooltip('Delete note: Go outside'));
+      expect(waiting(), ['Note h', 'Note a']);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(native.notes.first['id'], 'a');
+      expect(waiting(), ['Note h', 'Go outside', 'Note a']);
+      expect(native.notes.where((n) => n['for'] == 'block'), hasLength(1));
       expect(
         (await SharedPreferences.getInstance()).getKeys().join(),
         isNot(contains('note')),
       );
     });
 
+    testWidgets('block notes have their own list on the Limits tab', (
+      tester,
+    ) async {
+      final native = _mock(tester)..notes = [note('a', kind: 'alarm')];
+      await _pump(tester, _limitsTab);
+      await _scrollTo(tester, find.text('Notes when blocked'));
+      await _tap(tester, find.text('Notes when blocked'));
+      expect(find.text('Note a'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'Read instead');
+      await _tap(tester, find.text('Add'));
+      expect([for (final n in native.notes) n['for']], ['alarm', 'block']);
+      expect(find.byTooltip('Delete note: Read instead'), findsOneWidget);
+    });
+
+    test('an old note becomes one of each kind, once', () {
+      final all = Note.parseAll(
+        '[{"id":"a","text":"A","spoken":true},{"id":"b","text":"B","spoken":false}]',
+      )!;
+      expect([for (final n in heardNotes(all)) n.id], ['a']);
+      expect([for (final n in waitingNotes(all)) n.id], ['b']);
+      expect([for (final n in all) if (n.forBlock) n.text], ['A', 'B']);
+      expect({for (final n in all) n.id}, hasLength(4));
+      final again = Note.parseAll(jsonEncode([for (final n in all) n.toJson()]))!;
+      expect([for (final n in again) n.id], [for (final n in all) n.id]);
+    });
+
+    test('only the latest heard notes are kept', () {
+      var all = [
+        for (var i = 0; i < 35; i++) Note(id: '$i', text: '$i'),
+        const Note(id: 'x', text: 'x', forBlock: true),
+      ];
+      for (var i = 0; i < 34; i++) {
+        all = afterGiving(all, waitingNotes(all).first, DateTime(2026, 1, 1 + i));
+      }
+      expect(heardNotes(all), hasLength(heardNotesKept));
+      expect(heardNotes(all).first.id, '33');
+      expect(waitingNotes(all).single.id, '34');
+      expect(all.last.id, 'x');
+    });
+
     testWidgets('one note on the block and why screens, rotating', (
       tester,
     ) async {
-      _mock(tester).notes = [note('a'), note('b')];
+      _mock(tester).notes = [
+        note('m', kind: 'alarm'),
+        note('a', kind: 'block'),
+        note('b', kind: 'block'),
+      ];
       final seen = <String>{};
       for (final screen in const <Widget>[
         BlockedScreen(limitId: 'n'),
@@ -689,7 +767,11 @@ void main() {
     });
 
     testWidgets('each note is given once, one per alarm, before the briefing', (tester) async {
-      final native = _mock(tester)..notes = [note('a'), note('b')];
+      final native = _mock(tester)..notes = [
+        note('a', kind: 'alarm'),
+        note('b', kind: 'alarm'),
+        note('x', kind: 'block'),
+      ];
       final said = <String>[];
       for (var i = 0; i < 3; i++) {
         final n = await BriefingService.instance.nextNote();
@@ -703,7 +785,7 @@ void main() {
       ]);
       expect(withNote('Hi.', const Note(id: 'c', text: 'Go!')),
           'A note from you: Go! Hi.');
-      expect(native.notes.every((n) => n['spoken'] == true), isTrue);
+      expect(native.notes.where((n) => n['spoken'] == true), hasLength(2));
     });
 
     testWidgets('a silent notes channel does not hold up the briefing', (
@@ -957,7 +1039,8 @@ void main() {
     for (final (name, screen) in <(String, Widget)>[
       ('why', const WhyScreen(limitId: 's')),
       ('check-in', const CheckInScreen(limitId: 's')),
-      ('notes', const NotesScreen()),
+      ('morning notes', const NotesScreen(forBlock: false)),
+      ('block notes', const NotesScreen(forBlock: true)),
       ('review', const ReviewScreen()),
       ('reminders', const RemindersScreen()),
       (
