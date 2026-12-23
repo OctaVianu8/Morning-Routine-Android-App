@@ -100,7 +100,7 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
 
   Widget _checklist(AppState s, DateTime day) {
     final tt = Theme.of(context).textTheme;
-    final habits = s.enabledHabits;
+    final habits = s.habitsOn(day);
     return Column(
       key: const ValueKey('checklist'),
       crossAxisAlignment: CrossAxisAlignment.stretch,

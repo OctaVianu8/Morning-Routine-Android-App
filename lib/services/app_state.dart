@@ -24,12 +24,18 @@ class AppState extends ChangeNotifier {
   static const _kDone = 'completions';
   static const _kBest = 'bestStreak';
   static const _kAttempt = 'activeAttempt';
+  static const _kRequired = 'requiredHabits';
+  static const _baseline = '0000-00-00';
 
   List<AlarmConfig> _alarms = [];
   List<Habit> _habits = [];
   AppSettings _settings = const AppSettings();
   // 'yyyy-MM-dd' -> ids of habits completed that day.
   Map<String, Set<String>> _done = {};
+  // 'yyyy-MM-dd' -> ids of the habits enabled from that day on, until the next
+  // entry. [_baseline] sorts before every real day and covers the time before
+  // the first recorded change.
+  Map<String, Set<String>> _required = {};
   int _best = 0;
   HabitAttempt? _attempt;
 
@@ -51,47 +57,82 @@ class AppState extends ChangeNotifier {
     return s;
   }
 
+  /// Each section loads on its own: damaged data in one must not reset the
+  /// others, least of all the alarms.
   void _read() {
-    _best = _prefs.getInt(_kBest) ?? 0;
+    _load(_kBest, () => _best = _prefs.getInt(_kBest) ?? 0);
+    _load(_kAlarms, () => _alarms = _readList(_kAlarms, AlarmConfig.fromJson) ?? []);
+    _habits = List.of(Habit.recommended);
+    _load(_kHabits, () {
+      final saved = _readList(_kHabits, Habit.fromJson);
+      if (saved != null) _habits = saved;
+    });
+    _load(_kSettings, () {
+      final raw = _prefs.getString(_kSettings);
+      if (raw != null) {
+        _settings = AppSettings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      }
+    });
+    _load(_kAttempt, () {
+      final raw = _prefs.getString(_kAttempt);
+      if (raw == null) return;
+      final a = HabitAttempt.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      // Screen pinning ends with the process, so a saved phone-down attempt
+      // was abandoned; restoring it would let it tick after its end time.
+      if (a.kind == HabitKind.phoneDown) {
+        _prefs.remove(_kAttempt);
+      } else {
+        _attempt = a;
+      }
+    });
+    _load(_kDone, () => _done = _readDays(_kDone));
+    _load(_kRequired, () => _required = _readDays(_kRequired));
+    // First run, or an update from a version that didn't record this.
+    if (_required.isEmpty) _recordRequired(_baseline);
+  }
+
+  void _load(String key, void Function() read) {
     try {
-      final a = _prefs.getString(_kAlarms);
-      if (a != null) {
-        _alarms = (jsonDecode(a) as List)
-            .map((e) => AlarmConfig.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
-      final h = _prefs.getString(_kHabits);
-      _habits = h == null
-          ? List.of(Habit.recommended)
-          : (jsonDecode(h) as List)
-              .map((e) => Habit.fromJson(e as Map<String, dynamic>))
-              .toList();
-      final st = _prefs.getString(_kSettings);
-      if (st != null) {
-        _settings = AppSettings.fromJson(jsonDecode(st) as Map<String, dynamic>);
-      }
-      final at = _prefs.getString(_kAttempt);
-      if (at != null) {
-        final a = HabitAttempt.fromJson(jsonDecode(at) as Map<String, dynamic>);
-        // Screen pinning ends with the process, so a saved phone-down attempt
-        // was abandoned; restoring it would let it tick after its end time.
-        if (a.kind == HabitKind.phoneDown) {
-          _prefs.remove(_kAttempt);
-        } else {
-          _attempt = a;
-        }
-      }
-      final d = _prefs.getString(_kDone);
-      if (d != null) {
-        _done = (jsonDecode(d) as Map<String, dynamic>).map(
-          (k, v) => MapEntry(k, (v as List).cast<String>().toSet()),
-        );
-      }
+      read();
     } catch (e) {
-      debugPrint('AppState: corrupt storage, using defaults ($e)');
-      if (_habits.isEmpty) _habits = List.of(Habit.recommended);
+      debugPrint('AppState: "$key" is damaged, using defaults ($e)');
+      _backUp(key);
     }
   }
+
+  /// Keeps the damaged value, since the next save overwrites the original.
+  void _backUp(String key) => _prefs.setString('$key.corrupt', '${_prefs.get(key)}');
+
+  /// Null when nothing is saved. Skips damaged entries and keeps the rest.
+  List<T>? _readList<T>(String key, T Function(Map<String, dynamic>) fromJson) {
+    final raw = _prefs.getString(key);
+    if (raw == null) return null;
+    final items = <T>[];
+    var damaged = 0;
+    for (final e in jsonDecode(raw) as List) {
+      try {
+        items.add(fromJson(e as Map<String, dynamic>));
+      } catch (err) {
+        damaged++;
+        debugPrint('AppState: skipped a damaged entry in "$key" ($err)');
+      }
+    }
+    if (damaged > 0) {
+      _backUp(key);
+      if (items.isEmpty) return null;
+    }
+    return items;
+  }
+
+  Map<String, Set<String>> _readDays(String key) {
+    final raw = _prefs.getString(key);
+    if (raw == null) return {};
+    return (jsonDecode(raw) as Map<String, dynamic>)
+        .map((k, v) => MapEntry(k, (v as List).cast<String>().toSet()));
+  }
+
+  void _saveDays(String key, Map<String, Set<String>> days) => _prefs.setString(
+      key, jsonEncode(days.map((k, v) => MapEntry(k, v.toList()))));
 
   // ---- alarms ----
 
@@ -160,7 +201,28 @@ class AppState extends ChangeNotifier {
     _saveHabits();
   }
 
+  /// From [fromDay] on, the streak needs the habits that are enabled now.
+  void _recordRequired(String fromDay) {
+    _required[fromDay] = {for (final h in enabledHabits) h.id};
+    _saveDays(_kRequired, _required);
+  }
+
+  Set<String> _requiredOn(DateTime day) {
+    final key = dayKey(day);
+    final starts = _required.keys.toList()..sort();
+    final start = starts.lastWhere((k) => k.compareTo(key) <= 0,
+        orElse: () => starts.first);
+    return _required[start]!;
+  }
+
+  /// The habits that count on [day]; ones added or enabled later don't.
+  List<Habit> habitsOn(DateTime day) {
+    final ids = _requiredOn(day);
+    return _habits.where((h) => ids.contains(h.id)).toList();
+  }
+
   void _saveHabits() {
+    _recordRequired(dayKey(DateTime.now()));
     _prefs.setString(_kHabits, jsonEncode(_habits.map((h) => h.toJson()).toList()));
     notifyListeners();
     onHabitsChanged?.call();
@@ -208,8 +270,7 @@ class AppState extends ChangeNotifier {
   void setDone(String habitId, bool done, [DateTime? day]) {
     final set = _done.putIfAbsent(dayKey(day ?? DateTime.now()), () => <String>{});
     if (done ? !set.add(habitId) : !set.remove(habitId)) return;
-    _prefs.setString(
-        _kDone, jsonEncode(_done.map((k, v) => MapEntry(k, v.toList()))));
+    _saveDays(_kDone, _done);
     final current = streak;
     if (current > _best) {
       _best = current;
@@ -222,10 +283,11 @@ class AppState extends ChangeNotifier {
   /// Number of enabled habits done on [day] (default today).
   int doneCount([DateTime? day]) => enabledHabits.where((h) => isDone(h.id, day)).length;
 
-  /// A day counts when every currently-enabled habit was completed.
+  /// A day counts when every habit enabled on that day was completed, so
+  /// changing the habit list never rewrites past days.
   bool isPerfectDay(DateTime day) {
-    final hs = enabledHabits;
-    return hs.isNotEmpty && hs.every((h) => isDone(h.id, day));
+    final ids = _requiredOn(day);
+    return ids.isNotEmpty && ids.every((id) => isDone(id, day));
   }
 
   /// Consecutive perfect days ending today (today not yet perfect doesn't break it).
