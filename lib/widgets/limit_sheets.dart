@@ -1,0 +1,288 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../design/components.dart';
+import '../models/app_pairs.dart';
+import '../models/limit.dart';
+import '../screens/alarm_edit_screen.dart' show dayNames;
+import '../screens/habits_edit_screen.dart' show pickBlockedApps;
+import '../screens/limit_edit_screen.dart';
+import '../services/app_state.dart';
+import '../services/habit_runner.dart';
+import '../services/time_format.dart';
+
+/// "30 min a day, asks why"
+String rulesText(BuildContext context,
+    {int? minutes, int? opens, LimitHours? hours, bool asksWhy = false}) {
+  final text = [
+    if (minutes == 0) 'always blocked',
+    if (minutes != null && minutes > 0) '$minutes min a day',
+    if (opens != null) '$opens opens a day',
+    if (hours != null)
+      [
+        'blocked ${formatMinutesOfDay(context, hours.from)}–${formatMinutesOfDay(context, hours.to)}',
+        if (hours.days.length < 7)
+          (hours.days.toList()..sort()).map((d) => dayNames[d - 1]).join(' '),
+      ].join(' '),
+    if (asksWhy) 'asks why',
+  ].join(', ');
+  return text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+}
+
+/// "A", "A, B" or "A + 2 more".
+String targetsName(List<String> packages, List<String> sites,
+    Map<String, String> labels) {
+  final names = packages.isEmpty
+      ? sites
+      : [for (final p in packages) labels[p] ?? p];
+  if (names.length < 3) return names.join(', ');
+  return '${names.first} + ${names.length - 1} more';
+}
+
+Future<Map<String, String>> _launchable() async => {
+      for (final a in await HabitRunner.instance.launchableApps())
+        a.package: a.label,
+    };
+
+Future<T?> _sheet<T>(BuildContext context, List<Widget> children) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: ListView(shrinkWrap: true, children: children),
+      ),
+    );
+
+void _say(ScaffoldMessengerState messenger, String text, VoidCallback undo) {
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(
+        content: Text(text),
+        action: SnackBarAction(label: 'Undo', onPressed: undo)));
+}
+
+void _edit(NavigatorState nav, LimitEditScreen editor) =>
+    nav.push(MaterialPageRoute<void>(builder: (_) => editor));
+
+List<Widget> _presetButtons(BuildContext context, List<LimitPreset> presets,
+    void Function(LimitPreset) onTap,
+    {AppLimit? current}) {
+  // Only one orange button, whatever the saved list says.
+  final suggested = presets.where((p) => p.suggested).firstOrNull;
+  return [
+    for (final p in presets)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+            Space.gutter, 0, Space.gutter, Space.s8),
+        child: () {
+          final chosen = current != null &&
+              current.preset == p.id &&
+              current.follows(p);
+          final child = Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.s8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(
+                  [
+                    p.name,
+                    if (p == suggested) 'suggested',
+                    if (chosen) 'current',
+                  ].join(' · '),
+                  textAlign: TextAlign.center),
+              Text(
+                  rulesText(context,
+                      minutes: p.minutes,
+                      opens: p.opens,
+                      hours: p.hours,
+                      asksWhy: p.asksWhy),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontFamily: 'Roboto', fontSize: 14, height: 1.3)),
+            ]),
+          );
+          return Semantics(
+            selected: chosen,
+            child: p == suggested
+                ? FilledButton(onPressed: () => onTap(p), child: child)
+                : OutlinedButton(onPressed: () => onTap(p), child: child),
+          );
+        }(),
+      ),
+  ];
+}
+
+Widget _title(String title, String subtitle) => Builder(
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            Space.gutter, 0, Space.gutter, Space.s16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Semantics(header: true, child: Text(title, style: TypeScale.section)),
+          Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
+    );
+
+String _targetsText(List<String> packages, List<String> sites,
+        Map<String, String> labels) =>
+    [for (final p in packages) labels[p] ?? p, ...sites].join(', ');
+
+/// The preset sheet for a target that has no limit yet. [addTo] also offers
+/// putting it into one of those limits.
+Future<void> newLimitSheet(BuildContext context,
+    {required String name,
+    required List<String> packages,
+    required List<String> sites,
+    required Map<String, String> labels,
+    List<AppLimit> addTo = const []}) async {
+  final app = context.read<AppState>();
+  final messenger = ScaffoldMessenger.of(context);
+  final nav = Navigator.of(context);
+  final presets = app.limitPresets;
+  AppLimit blank() =>
+      AppLimit(id: newLimitId(), name: name, packages: packages, sites: sites);
+
+  await _sheet<void>(context, [
+    Builder(builder: (sheet) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _title(name, _targetsText(packages, sites, labels)),
+        ..._presetButtons(sheet, presets, (p) {
+          final limit = blank().withPreset(p);
+          app.upsertLimit(limit);
+          Navigator.pop(sheet);
+          _say(messenger, '$name: ${p.name}', () => app.deleteLimit(limit.id));
+        }),
+        TextButton(
+          onPressed: () {
+            Navigator.pop(sheet);
+            final start = presets.where((p) => p.suggested).firstOrNull;
+            final draft = blank();
+            _edit(
+                nav,
+                LimitEditScreen(
+                    draft: start == null ? draft : draft.withPreset(start)));
+          },
+          child: const Text('Customize...'),
+        ),
+        for (final l in addTo)
+          TextButton(
+            onPressed: () {
+              Navigator.pop(sheet);
+              _edit(nav,
+                  LimitEditScreen(existing: l, packages: packages, sites: sites));
+            },
+            child: Text('Add to ${l.name}', textAlign: TextAlign.center),
+          ),
+      ]);
+    }),
+  ]);
+}
+
+/// "Limit" on a usage row.
+Future<void> limitTargetSheet(BuildContext context,
+    {String? package, String? site, required String label}) async {
+  final labels = await _launchable();
+  if (!context.mounted) return;
+  final limits = context.read<AppState>().limits;
+  final t = withPairs([?package], [?site],
+      installed: labels.keys.toSet(), limits: limits);
+  await newLimitSheet(context,
+      name: label,
+      packages: t.packages,
+      sites: t.sites,
+      labels: labels,
+      addTo: limits);
+}
+
+/// "Add limit": social media in one go, or pick apps first.
+Future<void> addLimitSheet(BuildContext context) async {
+  final labels = await _launchable();
+  if (!context.mounted) return;
+  final limits = context.read<AppState>().limits;
+  final installed = labels.keys.toSet();
+  final social = unlimitedSocial(installed, limits);
+  final choice = await _sheet<String>(context, [
+    Builder(
+      builder: (sheet) => Column(children: [
+        if (social.length >= 2)
+          ActionRow(
+              title: 'Social media',
+              subtitle: social.map((p) => labels[p] ?? p).join(', '),
+              icon: Icons.forum_sharp,
+              onTap: () => Navigator.pop(sheet, 'social')),
+        ActionRow(
+            title: 'Choose apps',
+            icon: Icons.apps_sharp,
+            onTap: () => Navigator.pop(sheet, 'apps')),
+        ActionRow(
+            title: 'Customize...',
+            subtitle: 'Websites and your own rules',
+            icon: Icons.tune_sharp,
+            onTap: () => Navigator.pop(sheet, 'custom')),
+      ]),
+    ),
+  ]);
+  if (choice == null || !context.mounted) return;
+  if (choice == 'custom') {
+    return _edit(Navigator.of(context), const LimitEditScreen());
+  }
+  var packages = social;
+  if (choice == 'apps') {
+    final picked = await pickBlockedApps(context, const []);
+    if (picked == null || picked.isEmpty || !context.mounted) return;
+    packages = picked;
+  }
+  final t =
+      withPairs(packages, const [], installed: installed, limits: limits);
+  await newLimitSheet(context,
+      name: choice == 'social'
+          ? 'Social media'
+          : targetsName(t.packages, t.sites, labels),
+      packages: t.packages,
+      sites: t.sites,
+      labels: labels);
+}
+
+/// Tapping a limit: switch its preset, edit it or delete it.
+Future<void> limitSheet(BuildContext context, AppLimit limit) {
+  final app = context.read<AppState>();
+  final messenger = ScaffoldMessenger.of(context);
+  final nav = Navigator.of(context);
+  return _sheet<void>(context, [
+    Builder(builder: (sheet) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _title(
+            limit.name,
+            rulesText(sheet,
+                minutes: limit.minutes,
+                opens: limit.opens,
+                hours: limit.hours,
+                asksWhy: limit.asksWhy)),
+        ..._presetButtons(sheet, app.limitPresets, (p) {
+          app.upsertLimit(limit.withPreset(p));
+          Navigator.pop(sheet);
+          _say(messenger, '${limit.name}: ${p.name}',
+              () => app.upsertLimit(limit));
+        }, current: limit),
+        TextButton(
+          onPressed: () {
+            Navigator.pop(sheet);
+            _edit(nav, LimitEditScreen(existing: limit));
+          },
+          child: const Text('Customize...'),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: Palette.negative),
+          onPressed: () {
+            final index = app.limits.indexWhere((l) => l.id == limit.id);
+            app.deleteLimit(limit.id);
+            Navigator.pop(sheet);
+            _say(messenger, 'Limit deleted',
+                () => app.restoreLimit(limit, index));
+          },
+          child: const Text('Delete'),
+        ),
+      ]);
+    }),
+  ]);
+}

@@ -55,6 +55,21 @@ object HabitsChannel {
                         result.success(store(activity).usageJson(days))
                     }
                     "earn" -> result.success(store(activity).earn(call.argument<String>("id")!!))
+                    "answerWhy" -> result.success(
+                        store(activity).answerWhy(call.argument<String>("id")!!, call.argument<String>("reason")!!)
+                    )
+                    "extendVisit" -> result.success(store(activity).extendVisit(call.argument<String>("id")!!))
+                    "endVisit" -> result.success(store(activity).endVisit(call.argument<String>("id")!!))
+                    "weekly" -> {
+                        val weeksAgo = call.argument<Number>("weeksAgo")!!.toInt()
+                        require(weeksAgo in 0..1) { "bad week" }
+                        result.success(store(activity).weeklyJson(weeksAgo))
+                    }
+                    "notes" -> result.success(store(activity).notes())
+                    "saveNotes" -> {
+                        store(activity).saveNotes(call.argument<String>("json")!!)
+                        result.success(null)
+                    }
                     "takeBlocked" -> result.success(store(activity).takeBlocked())
                     "historyEnabled" -> result.success(store(activity).historyEnabled)
                     "setHistoryEnabled" -> {

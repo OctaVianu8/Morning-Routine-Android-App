@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
+import '../models/note.dart';
 import 'app_state.dart';
 import 'calendar_service.dart';
+import 'habit_runner.dart';
 import 'tts_service.dart';
 import 'wear_service.dart';
 import 'weather_service.dart';
@@ -220,10 +222,42 @@ class BriefingService {
 
   Future<void> speak(AppState app, {bool afterAlarm = false}) async {
     try {
-      await TtsService.instance.speak(await buildText(app, afterAlarm: afterAlarm));
+      final text = buildText(app, afterAlarm: afterAlarm);
+      if (afterAlarm) {
+        await sayWithNote(text);
+      } else {
+        await TtsService.instance.speak(await text);
+      }
     } catch (e) {
       debugPrint('BriefingService.speak failed: $e');
     }
+  }
+
+  static const noteBudget = Duration(seconds: 1);
+
+  /// Speaks [text] after an alarm, followed by the oldest note not yet heard.
+  /// The note counts as spoken only if the engine took it.
+  Future<void> sayWithNote(FutureOr<String> text) async {
+    Future<Note?> unspoken() async {
+      final all = await HabitRunner.instance
+          .notes()
+          .timeout(noteBudget, onTimeout: () => null);
+      return all?.where((n) => !n.spoken).firstOrNull;
+    }
+
+    final noteFuture = unspoken();
+    final said = await text;
+    final note = await noteFuture;
+    final ok = await TtsService.instance.speak([
+      if (said.isNotEmpty) said,
+      if (note != null) 'A note from you: ${note.text}',
+    ].join(' '));
+    if (!ok || note == null) return;
+    // Read again, so a note added or deleted meanwhile is not undone.
+    final all = await HabitRunner.instance.notes();
+    if (all == null) return;
+    await HabitRunner.instance.saveNotes(
+        [for (final n in all) n.id == note.id ? n.heard() : n]);
   }
 
   /// Warms the weather cache; fire and forget.

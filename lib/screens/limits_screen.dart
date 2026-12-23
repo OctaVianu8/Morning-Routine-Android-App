@@ -8,7 +8,9 @@ import '../models/limit.dart';
 import '../services/app_state.dart';
 import '../services/habit_runner.dart';
 import '../services/time_format.dart';
-import 'limit_edit_screen.dart';
+import '../widgets/limit_sheets.dart';
+import 'notes_screen.dart';
+import 'review_screen.dart';
 
 /// Limits, time left and where the time went. Android does all the counting;
 /// this asks again every [refreshEvery] while it can be seen.
@@ -148,59 +150,21 @@ class _LimitsScreenState extends State<LimitsScreen>
     if (mounted) await _refresh();
   }
 
-  void _openEditor(
-      {AppLimit? limit, String? package, String? site, String? name}) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => LimitEditScreen(
-            existing: limit, package: package, site: site, name: name)));
-  }
-
-  /// "Limit" on a usage row: a new limit, or add the target to one.
-  Future<void> _limitTarget(
-      {String? package, String? site, required String label}) async {
-    final limits = context.read<AppState>().limits;
-    if (limits.isEmpty) {
-      return _openEditor(package: package, site: site, name: label);
-    }
-    final choice = await showModalBottomSheet<(AppLimit?,)>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          ActionRow(
-              title: 'New limit',
-              icon: Icons.add_sharp,
-              onTap: () => Navigator.pop(context, (null,))),
-          for (final l in limits)
-            ActionRow(
-                title: 'Add to ${l.name}',
-                icon: Icons.playlist_add_sharp,
-                onTap: () => Navigator.pop(context, (l,))),
-        ]),
-      ),
-    );
-    if (choice == null || !mounted) return;
-    final limit = choice.$1;
-    _openEditor(
-        limit: limit,
-        package: package,
-        site: site,
-        name: limit == null ? label : null);
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final on = _serviceOn;
     final usage = _usage;
+    void addLimit() => addLimitSheet(context);
+    void open(Widget screen) => Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => screen));
     final add = on == true
         ? FilledButton.icon(
-            onPressed: _openEditor,
+            onPressed: addLimit,
             icon: const Icon(Icons.add_sharp),
             label: const Text('Add limit'))
         : OutlinedButton.icon(
-            onPressed: _openEditor,
+            onPressed: addLimit,
             icon: const Icon(Icons.add_sharp),
             label: const Text('Add limit'));
     const gutter = EdgeInsets.symmetric(horizontal: Space.gutter);
@@ -263,13 +227,24 @@ class _LimitsScreenState extends State<LimitsScreen>
               child: _LimitPlate(
                 limit: l,
                 status: on == true ? (_status?[l.id]) : null,
-                onTap: () => _openEditor(limit: l),
+                onTap: () => limitSheet(context, l),
               ),
             ),
           Padding(
               padding: const EdgeInsets.fromLTRB(
                   Space.gutter, Space.s16, Space.gutter, 0),
               child: add),
+          const SizedBox(height: Space.s8),
+          ActionRow(
+            title: 'Weekly review',
+            icon: Icons.insights_sharp,
+            onTap: () => open(const ReviewScreen()),
+          ),
+          ActionRow(
+            title: 'Notes to yourself',
+            icon: Icons.edit_note_sharp,
+            onTap: () => open(const NotesScreen()),
+          ),
           if (on == true) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -357,7 +332,7 @@ class _LimitsScreenState extends State<LimitsScreen>
               ),
               if (names.isEmpty && canLimit)
                 TextButton(
-                  onPressed: () => _limitTarget(
+                  onPressed: () => limitTargetSheet(context,
                       package: sites ? null : e.key,
                       site: sites ? e.key : null,
                       label: label),
@@ -406,14 +381,11 @@ class _LimitPlate extends StatelessWidget {
       if (apps > 1) '$apps apps',
       ...limit.sites,
     ].join(' + ');
-    final hours = limit.hours;
-    final rules = [
-      if (limit.minutes == 0) 'Always blocked',
-      if (minutes > 0) '$minutes min a day',
-      if (opens != null) '$opens opens a day',
-      if (hours != null)
-        'Blocked ${formatMinutesOfDay(context, hours.from)}–${formatMinutesOfDay(context, hours.to)}',
-    ].join(' · ');
+    final rules = rulesText(context,
+        minutes: limit.minutes,
+        opens: opens,
+        hours: limit.hours,
+        asksWhy: limit.asksWhy);
 
     return Plate(
       onTap: onTap,

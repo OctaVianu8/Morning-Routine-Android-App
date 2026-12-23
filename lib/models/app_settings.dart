@@ -20,6 +20,8 @@ class AppSettings {
     this.smartWakeDryRun = true,
     this.eveningReminderEnabled = true,
     this.eveningReminderMinutes = 21 * 60,
+    this.weeklyReviewEnabled = true,
+    this.weeklyReviewMinutes = 19 * 60,
     this.ttsEngine,
     this.ttsVoiceName,
     this.ttsVoiceLocale,
@@ -77,6 +79,10 @@ class AppSettings {
   /// Minutes after midnight for the evening nudge.
   final int eveningReminderMinutes;
 
+  /// Sunday notification that opens the weekly review.
+  final bool weeklyReviewEnabled;
+  final int weeklyReviewMinutes;
+
   /// Text-to-speech engine package (null = system default).
   final String? ttsEngine;
 
@@ -112,6 +118,8 @@ class AppSettings {
     bool? smartWakeDryRun,
     bool? eveningReminderEnabled,
     int? eveningReminderMinutes,
+    bool? weeklyReviewEnabled,
+    int? weeklyReviewMinutes,
     String? ttsEngine,
     String? ttsVoiceName,
     String? ttsVoiceLocale,
@@ -142,6 +150,8 @@ class AppSettings {
         smartWakeDryRun: smartWakeDryRun ?? this.smartWakeDryRun,
         eveningReminderEnabled: eveningReminderEnabled ?? this.eveningReminderEnabled,
         eveningReminderMinutes: eveningReminderMinutes ?? this.eveningReminderMinutes,
+        weeklyReviewEnabled: weeklyReviewEnabled ?? this.weeklyReviewEnabled,
+        weeklyReviewMinutes: weeklyReviewMinutes ?? this.weeklyReviewMinutes,
         ttsEngine: clearTtsEngine ? null : (ttsEngine ?? this.ttsEngine),
         ttsVoiceName: clearTtsVoice ? null : (ttsVoiceName ?? this.ttsVoiceName),
         ttsVoiceLocale:
@@ -171,6 +181,8 @@ class AppSettings {
         'smartWakeDryRun': smartWakeDryRun,
         'eveningReminderEnabled': eveningReminderEnabled,
         'eveningReminderMinutes': eveningReminderMinutes,
+        'weeklyReviewEnabled': weeklyReviewEnabled,
+        'weeklyReviewMinutes': weeklyReviewMinutes,
         'ttsEngine': ttsEngine,
         'ttsVoiceName': ttsVoiceName,
         'ttsVoiceLocale': ttsVoiceLocale,
@@ -199,6 +211,8 @@ class AppSettings {
         smartWakeDryRun: j['smartWakeDryRun'] as bool? ?? true,
         eveningReminderEnabled: j['eveningReminderEnabled'] as bool? ?? true,
         eveningReminderMinutes: j['eveningReminderMinutes'] as int? ?? 21 * 60,
+        weeklyReviewEnabled: j['weeklyReviewEnabled'] as bool? ?? true,
+        weeklyReviewMinutes: j['weeklyReviewMinutes'] as int? ?? 19 * 60,
         ttsEngine: j['ttsEngine'] as String?,
         ttsVoiceName: j['ttsVoiceName'] as String?,
         ttsVoiceLocale: j['ttsVoiceLocale'] as String?,

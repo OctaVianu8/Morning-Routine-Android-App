@@ -177,6 +177,7 @@ void main() {
       'minutes': 30,
       'opens': 5,
       'hours': {'days': [1, 7], 'from': 1320, 'to': 420},
+      'asksWhy': false,
     });
     expect(AppLimit.fromJson(json).toJson(), _news.toJson());
     final bare = AppLimit.fromJson({'id': 'x'});
@@ -335,7 +336,7 @@ void main() {
     await _openLimits(tester);
     await _scrollTo(tester, find.text('youtube.com'));
     await _tapVisible(tester, find.text('Limit').first); // youtube.com
-    expect(find.text('New limit'), findsOneWidget);
+    expect(find.text('Customize...'), findsOneWidget);
     await tester.tap(find.text('Add to News'));
     await tester.pumpAndSettle();
     expect(find.text('Edit limit'), findsOneWidget);
@@ -369,7 +370,8 @@ void main() {
     expect(find.textContaining('Set at least one rule'), findsOneWidget);
     expect(state.limits, isEmpty);
 
-    await _tapVisible(tester, find.byType(Switch));
+    await _tapVisible(
+        tester, find.widgetWithText(SwitchListTile, 'Blocked hours'));
     expect(find.textContaining('Runs past midnight'), findsOneWidget);
     await _tapVisible(tester, find.text('Save'));
     final l = state.limits.single;
@@ -385,7 +387,7 @@ void main() {
     await _openLimits(tester);
     await tester.tap(find.text('News'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Delete'));
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(state.limits, isEmpty);
     await tester.tap(find.text('Undo'));

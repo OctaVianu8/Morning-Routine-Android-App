@@ -99,16 +99,19 @@ class _RingScreenState extends State<RingScreen> {
       }
       if (settings.briefingEnabled) {
         unawaited(BriefingService.instance.speak(_app, afterAlarm: true));
-      } else if (settings.speakHabitsAfterAlarm) {
-        final remaining = _app.enabledHabits
-            .where((h) => !_app.isDone(h.id))
-            .map((h) => h.title)
-            .toList();
-        final msg = StringBuffer('Great job! Alarm off.');
-        if (remaining.isNotEmpty) {
-          msg.write(' Next up: ${remaining.join(', ')}.');
+      } else {
+        final msg = StringBuffer();
+        if (settings.speakHabitsAfterAlarm) {
+          final remaining = _app.enabledHabits
+              .where((h) => !_app.isDone(h.id))
+              .map((h) => h.title)
+              .toList();
+          msg.write('Great job! Alarm off.');
+          if (remaining.isNotEmpty) {
+            msg.write(' Next up: ${remaining.join(', ')}.');
+          }
         }
-        TtsService.instance.speak(msg.toString());
+        unawaited(BriefingService.instance.sayWithNote(msg.toString()));
       }
     } else {
       TtsService.instance.speak('Great job!');

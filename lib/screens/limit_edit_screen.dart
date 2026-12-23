@@ -14,13 +14,19 @@ enum _Time { minutes, always, none }
 
 class LimitEditScreen extends StatefulWidget {
   const LimitEditScreen(
-      {super.key, this.existing, this.package, this.site, this.name});
+      {super.key,
+      this.existing,
+      this.draft,
+      this.packages = const [],
+      this.sites = const []});
   final AppLimit? existing;
 
-  /// Targets to fill in (or add to [existing]), and a name for a new limit.
-  final String? package;
-  final String? site;
-  final String? name;
+  /// What a new limit starts from.
+  final AppLimit? draft;
+
+  /// Targets to add to [existing].
+  final List<String> packages;
+  final List<String> sites;
 
   @override
   State<LimitEditScreen> createState() => _LimitEditScreenState();
@@ -28,28 +34,30 @@ class LimitEditScreen extends StatefulWidget {
 
 class _LimitEditScreenState extends State<LimitEditScreen> {
   late final AppLimit? _old = widget.existing;
-  late final _name =
-      TextEditingController(text: _old?.name ?? widget.name ?? '');
+  late final AppLimit? _start = _old ?? widget.draft;
+  late final _name = TextEditingController(text: _start?.name ?? '');
   final _siteInput = TextEditingController();
   late final List<String> _packages = {
-    ...?_old?.packages,
-    ?widget.package,
+    ...?_start?.packages,
+    ...widget.packages,
   }.toList();
-  late final List<String> _sites = {..._old?.sites ?? [], ?widget.site}.toList();
-  late _Time _time = switch (_old?.minutes) {
+  late final List<String> _sites =
+      {...?_start?.sites, ...widget.sites}.toList();
+  late _Time _time = switch (_start?.minutes) {
     0 => _Time.always,
-    null when _old != null => _Time.none,
+    null when _start != null => _Time.none,
     _ => _Time.minutes,
   };
   late final _minutes = TextEditingController(
-      text: '${(_old?.minutes ?? 0) > 0 ? _old!.minutes : 30}');
-  late final _opens = TextEditingController(text: '${_old?.opens ?? ''}');
-  late bool _hoursOn = _old?.hours != null;
+      text: '${(_start?.minutes ?? 0) > 0 ? _start!.minutes : 30}');
+  late final _opens = TextEditingController(text: '${_start?.opens ?? ''}');
+  late bool _hoursOn = _start?.hours != null;
+  late bool _asksWhy = _start?.asksWhy ?? false;
   late final Set<int> _days = {
-    ..._old?.hours?.days ?? {1, 2, 3, 4, 5, 6, 7}
+    ..._start?.hours?.days ?? {1, 2, 3, 4, 5, 6, 7}
   };
-  late int _from = _old?.hours?.from ?? 22 * 60;
-  late int _to = _old?.hours?.to ?? 7 * 60;
+  late int _from = _start?.hours?.from ?? 22 * 60;
+  late int _to = _start?.hours?.to ?? 7 * 60;
   Map<String, String> _labels = {};
   String? _nameError, _siteError, _minutesError, _opensError, _error;
 
@@ -139,8 +147,8 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
           : null;
       _error = _packages.isEmpty && _sites.isEmpty
           ? 'Add at least one app or website'
-          : _time == _Time.none && opens == null && !hours
-              ? 'Set at least one rule: minutes, opens or blocked hours'
+          : _time == _Time.none && opens == null && !hours && !_asksWhy
+              ? 'Set at least one rule: minutes, opens, blocked hours or asking why'
               : hours && _days.isEmpty
                   ? 'Choose at least one day for the blocked hours'
                   : null;
@@ -148,8 +156,9 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
     if ([_nameError, _minutesError, _opensError, _error].any((e) => e != null)) {
       return;
     }
-    context.read<AppState>().upsertLimit(AppLimit(
-          id: _old?.id ?? 'limit_${DateTime.now().millisecondsSinceEpoch}',
+    final app = context.read<AppState>();
+    final limit = AppLimit(
+          id: _old?.id ?? newLimitId(),
           name: name,
           packages: _packages,
           sites: _sites,
@@ -160,7 +169,13 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
           },
           opens: opens,
           hours: hours ? LimitHours(days: _days, from: _from, to: _to) : null,
-        ));
+          asksWhy: !always && _asksWhy,
+        );
+    // Still the same rules as its preset, or custom from now on.
+    final preset = app.limitPresets
+        .where((p) => p.id == _start?.preset && limit.follows(p))
+        .firstOrNull;
+    app.upsertLimit(preset == null ? limit : limit.withPreset(preset));
     Navigator.of(context).pop();
   }
 
@@ -312,6 +327,14 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
                       'Runs past midnight into the next day. The days are the ones it starts on.',
                       style: small),
               ],
+              SwitchRow(
+                title: "Ask why I'm opening it",
+                value: _asksWhy,
+                onChanged: (v) => setState(() {
+                  _asksWhy = v;
+                  _error = null;
+                }),
+              ),
             ],
             if (_error != null) ...[
               const SizedBox(height: Space.s16),

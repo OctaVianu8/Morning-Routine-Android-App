@@ -186,14 +186,16 @@ class TtsService {
     });
   }
 
-  Future<void> speak(String text, {bool interrupt = true}) async {
-    if (!enabled || text.trim().isEmpty) return;
+  /// Whether the engine took the text.
+  Future<bool> speak(String text, {bool interrupt = true}) async {
+    if (!enabled || text.trim().isEmpty) return false;
     try {
       if (!_inited) await init();
       if (interrupt) await _tts.stop();
-      await _tts.speak(text);
+      return await _tts.speak(text) != 0;
     } catch (e) {
       debugPrint('TtsService.speak failed: $e');
+      return false;
     }
   }
 
