@@ -113,6 +113,20 @@ connects apps with the same package name **and** signature.
    upper body: on the floor, leaning against something, 1–1.5 m away, side-on
    works best.
 
+## Releasing
+
+1. Raise `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH+build`; always raise
+   the build number) and merge to `main`.
+2. Tag that commit and push the tag:
+
+```bash
+git tag v1.1.0 && git push origin v1.1.0
+```
+
+GitHub Actions runs all tests, then publishes a release with the phone and watch
+APKs. It needs one repository secret, `GOOGLE_SERVICES_JSON_BASE64`, holding the
+output of `base64 -w0 android/app/google-services.json`.
+
 ## Porting to iPhone
 
 All app code is shared; the iOS project in `ios/` is already configured
