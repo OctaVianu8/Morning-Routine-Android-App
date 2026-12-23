@@ -82,6 +82,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
 - Always finish with `flutter analyze` clean and all tests green (188 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
+- Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
+  GitHub's release job uses 25, like the first computer above.
 - Maven Central sometimes answers HTTP 429 during Gradle builds: wait and retry,
   it is not a code error.
 - Don't run two Gradle builds of the same project at once.
