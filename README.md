@@ -33,6 +33,15 @@ Built with Flutter: Android today, iOS from the same codebase.
   Needs Accessibility access. Only site names and times are kept, for 30 days, on
   the phone and outside Google backup. Tested in Chrome; the address bars of
   Samsung Internet, Firefox, Edge, Brave and Opera are not verified yet.
+- **Limit presets** – two taps: pick an app, pick Light, Balanced, Strict or
+  Block. The matching website is added for you, and "Social media" puts the social
+  apps you have under one limit.
+- **Why am I here?** – limits that ask want one tap on a reason before the app
+  opens, then check in after 5 minutes of use.
+- **Notes to yourself** – shown on the block and "why" screens and read aloud once
+  after an alarm. Kept only on the phone.
+- **Weekly review** – Sundays at 19:00 (configurable): habits, time per app and
+  site, pushups for extra time, your top reason, and one suggestion.
 - **Day streak** – a day counts when every enabled habit is ticked. The Today
   tab shows an animated flame, the last seven days, your best streak and the
   next milestone (3, 7, 14, 30, …); completing the routine triggers a confetti
@@ -123,7 +132,7 @@ connects apps with the same package name **and** signature.
 ## Releasing
 
 Every push to `main` runs all tests, then publishes a GitHub release with the
-phone and watch APKs, for example `v1.2.0-101`. The last number is the build
+phone and watch APKs, for example `v1.3.0-101`. The last number is the build
 number and goes up by itself. Pushes that only change Markdown files are skipped.
 
 Raise `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`) when the app changes
