@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (213 phone,
+- Always finish with `flutter analyze` clean and all tests green (226 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -118,7 +118,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Limits:** Android owns the rules and counting (`LimitRules`, `UsageClock`,
   `LimitStore`), Dart only shows them; contract in
   `docs/superpowers/specs/2026-12-23-limits-and-websites-design.md`. Android unit
-  tests (44): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
+  tests (49): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
   and `normalizeSite` (Dart) must match. The `usage` prefs file is excluded from
   backups; keep it that way.
 - **Presets are data** (`AppState.limitPresets`, defaults in `limit.dart`): the owner
@@ -132,6 +132,15 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   blocked/failed/delete, blue waiting; orange only for the next thing to do. Always with a word or icon.
 - **Limits tab** stays short: usage lists live on their own Websites and Apps screens (`UsageScreen`),
   limits are sorted blocked first, then least time left (`byUrgency`).
+- **Shield** (`Shield.kt`, `ShieldRules`): Android stores and applies the rules (native `shield` prefs,
+  excluded from backups), Dart decides what counts as easier and when it applies (`Shield.change`). Only the
+  time of an attempt is saved, never an address, and a blocked site never reaches the history. The list is
+  downloaded weekly into `noBackupFilesDir`; no site list belongs in this repo.
+- **Guard** (`GuardPages`): while a limit or Shield is Locked, covers MorningGlory's App info, accessibility
+  switch and uninstall window. It matches view ids read from One UI and must let anything else through,
+  updates included.
+- **Waits** end through `applyDueChanges`, only while the phone sets its own time.
+- **App icons** come from `AppIcon`; websites get a globe, because fetching a logo reveals the visit.
 - **Notes** live in the native `notes` prefs file (not Flutter's), because only that can
   be kept out of Google backup.
 - **SnackBars with an action** never close by themselves in this Flutter version: always
@@ -246,8 +255,8 @@ wake signal's outcome.
   setup must stay at two taps. Presets Light 60, Balanced 30 + why (suggested), Strict
   15 + 5 opens + 22:00-07:00 + why, Block. Notes are text only and of two kinds: morning
   notes (Alarms tab; given once, newest first, read before the briefing and on screen until
-  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.6 ready-made website blocker; 1.7 better
-  habits; 1.8 sleep-aware days.
+  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.7 better
+  habits and a weekly usage chart; 1.8 sleep-aware days.
 - **1.4 is only the doomscrolling check** (2026-12-23; the owner turned down a separate
   Reels/Shorts limit as too much). `ScrollWatch`: 5 min of scroll events with no pause over
   2 min and no keyboard, in its list of apps; asks again every 3 min. On by default, one switch.
@@ -257,6 +266,11 @@ wake signal's outcome.
   through `requestLimitChange` → `AppState.changeLimit`; `upsertLimit`/`deleteLimit` skip the
   check and are only for new limits and Undo. Waiting changes apply when the app is next opened.
 
+- **1.6 Shield, guard, icons (2026-12-24):** Shield is a ready-made website blocker, Locked from the start,
+  plus the owner's own keywords. A blocked page closes the browser for 10 minutes or until 10 pushups; they never
+  open the page. Browsers Shield can't read stay closed (one switch). Guard exits: 50 pushups open the pages for
+  10 minutes, or wait 3 days. The owner left a timer lock without any way out for later.
+- **Limit editor:** one line per rule, "Off" when unused, and a sentence above Save that says what it does.
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
   Firebase only (Auth with Google Sign-In, Firestore, Cloud Functions, Cloud
@@ -279,7 +293,7 @@ wake signal's outcome.
   on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
   cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
   local).
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.5.0+6. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.6.0+7. Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and

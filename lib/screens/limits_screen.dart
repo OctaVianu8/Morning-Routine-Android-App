@@ -5,12 +5,16 @@ import 'package:provider/provider.dart';
 
 import '../design/components.dart';
 import '../models/limit.dart';
+import '../models/shield.dart';
 import '../services/app_state.dart';
+import '../services/due_changes.dart';
 import '../services/habit_runner.dart';
 import '../services/time_format.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/limit_sheets.dart';
 import 'notes_screen.dart';
 import 'review_screen.dart';
+import 'shield_screen.dart';
 import 'usage_screen.dart';
 
 /// Limits, time left and the way to where the time went. Android does all the counting;
@@ -34,6 +38,8 @@ class _LimitsScreenState extends State<LimitsScreen>
   bool? _serviceOn; // null until the first answer
   bool? _history;
   bool? _scrollCheck;
+  ShieldState? _shield;
+  bool _autoTime = true;
   Map<String, LimitStatus>? _status;
   Usage? _usage;
   Map<String, String> _labels = {};
@@ -89,8 +95,9 @@ class _LimitsScreenState extends State<LimitsScreen>
   }
 
   Future<void> _refresh() async {
-    context.read<AppState>().applyDueLimits(); // left open past midnight
     final request = ++_request;
+    // Also here: the app may be left open past midnight.
+    final due = await applyDueChanges(context.read<AppState>());
     final runner = HabitRunner.instance;
     final on = await runner.blockerEnabled();
     final history = await runner.historyEnabled();
@@ -106,6 +113,8 @@ class _LimitsScreenState extends State<LimitsScreen>
       _serviceOn = on;
       _history = history;
       _scrollCheck = scrollCheck;
+      _shield = due.shield;
+      _autoTime = due.autoTime;
       _status = status;
       _usage = usage;
       _usageFailed = on && (usage == null || status == null);
@@ -240,6 +249,11 @@ class _LimitsScreenState extends State<LimitsScreen>
           if (app.limits.isEmpty && !app.limitsDamaged)
             note(
                 'No limits yet. A limit gives apps and websites one shared daily budget.'),
+          if (!_autoTime &&
+              (app.limits.any((l) => l.pending != null) ||
+                  _shield?.shield.next != null))
+            note(
+                'Waiting changes only apply while your phone sets the date and time automatically.'),
           for (final l in byUrgency(app.limits, on == true ? _status : null))
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -281,6 +295,21 @@ class _LimitsScreenState extends State<LimitsScreen>
             ),
           ]),
           const SectionHeader('When you get stuck'),
+          NavRow(
+            title: 'Shield',
+            subtitle: 'Ready-made website blocker',
+            value: switch (_shield?.shield.rules.on) {
+              null => null,
+              true => 'On',
+              false => 'Off',
+            },
+            icon: Icons.shield_sharp,
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const ShieldScreen()));
+              if (mounted) await _refresh();
+            },
+          ),
           if (on == true)
             SwitchRow(
               title: 'Notice doomscrolling',
@@ -406,7 +435,19 @@ class _LimitPlate extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: Space.s12,
               children: [
-                Text(limit.name, style: TypeScale.section),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  // A few are enough to recognise it.
+                  for (final p in limit.packages.take(3)) ...[
+                    AppIcon(p),
+                    const SizedBox(width: Space.s4),
+                  ],
+                  if (limit.packages.isEmpty) ...[
+                    const AppIcon.site(),
+                    const SizedBox(width: Space.s4),
+                  ],
+                  const SizedBox(width: Space.s4),
+                  Flexible(child: Text(limit.name, style: TypeScale.section)),
+                ]),
                 if (s != null)
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(icon, size: 18, color: color),

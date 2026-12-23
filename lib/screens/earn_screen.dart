@@ -11,11 +11,18 @@ import '../services/habit_runner.dart';
 import '../services/sound_service.dart';
 import '../services/tts_service.dart';
 
-/// Pushups for extra minutes, or without a [limitId] for changing a Locked
-/// limit. Camera only: no math here, and leaving is free. Pops true when done.
+/// Pushups for extra minutes, or without a [limitId] for unlocking something. Camera only: no math here, and leaving is free. Pops true when done.
 class EarnScreen extends StatefulWidget {
-  const EarnScreen({super.key, this.limitId});
+  const EarnScreen(
+      {super.key,
+      this.limitId,
+      this.pushups = unlockPushups,
+      this.doneText = 'Unlocked'});
   final String? limitId;
+
+  /// Without a [limitId]: how many, and what to say at the end.
+  final int pushups;
+  final String doneText;
 
   /// Set when an alarm closes this screen: its own screen has already taken
   /// the orientation and system UI, so leave them alone.
@@ -26,7 +33,7 @@ class EarnScreen extends StatefulWidget {
 }
 
 class _EarnScreenState extends State<EarnScreen> {
-  late final _goal = widget.limitId == null ? unlockPushups : earnPushups;
+  late final _goal = widget.limitId == null ? widget.pushups : earnPushups;
   int _count = 0;
   PushupPhase _phase = PushupPhase.noBody;
   bool _cameraProblem = false;
@@ -93,7 +100,7 @@ class _EarnScreenState extends State<EarnScreen> {
               Text(
                   ok
                       ? widget.limitId == null
-                          ? 'Unlocked'
+                          ? widget.doneText
                           : '$earnMinutes more minutes'
                       : "Couldn't add extra time",
                   textAlign: TextAlign.center,

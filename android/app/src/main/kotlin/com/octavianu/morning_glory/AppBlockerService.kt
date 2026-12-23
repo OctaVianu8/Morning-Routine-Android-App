@@ -30,8 +30,11 @@ import java.time.ZoneId
 class AppBlockerService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val store by lazy { LimitStore.get(this) }
+    private val shield by lazy { ShieldStore.get(this) }
     private var appPkg: String? = null // last app window seen, to know when a browser is left
     private var site: String? = null
+    private var shieldHit = false // the page shown is one Shield blocks
+    private var unreadable = false // the app in front is a browser whose address can't be read
     private var exempt: Set<String> = emptySet()
     private var launcher: String? = null
     private var readAt = 0L
@@ -49,6 +52,7 @@ class AppBlockerService : AccessibilityService() {
                 stopCounting()
             } else {
                 exempt = findExempt()
+                shield.refreshList()
                 refresh()
             }
         }
@@ -108,7 +112,9 @@ class AppBlockerService : AccessibilityService() {
                 }
                 AccessibilityEvent.TYPE_WINDOWS_CHANGED -> refresh()
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ->
-                    if (pkg in BrowserAddress.barIds) readSoon()
+                    if (pkg in BrowserAddress.barIds || (pkg in GuardPages.packages && shield.guards(store.limits))) {
+                        readSoon()
+                    }
                 AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (pkg in ScrollWatch.apps) scrolled(pkg!!)
             }
         } catch (e: Exception) {
@@ -175,9 +181,14 @@ class AppBlockerService : AccessibilityService() {
             }?.root
             val pkg = root?.packageName?.toString()
             if (pkg != null && pkg != SYSTEM_UI) {
-                if (pkg != appPkg) site = null
+                if (pkg != appPkg) {
+                    site = null
+                    shieldHit = false
+                    unreadable = isUnreadableBrowser(pkg)
+                }
                 appPkg = pkg
                 readSite(root, pkg)
+                guard(root, pkg)
             }
             val current = appPkg
             val counted = current != null && current != packageName && current != launcher
@@ -196,9 +207,15 @@ class AppBlockerService : AccessibilityService() {
         if (bar == null) {
             // Full-screen video hides the bar but is still the page. The tab switcher and
             // the new-tab page have no page at all.
-            if (!showsPage(root)) site = null
+            if (!showsPage(root)) {
+                site = null
+                shieldHit = false
+            }
         } else if (!bar.isFocused) { // focused: being typed in
-            site = BrowserAddress.siteOf(bar.text?.toString() ?: "")
+            val address = bar.text?.toString() ?: ""
+            shieldHit = shield.blocks(address)
+            // A site Shield blocks is never written to the history.
+            site = if (shieldHit) null else BrowserAddress.siteOf(address)
         }
     }
 
@@ -218,6 +235,7 @@ class AppBlockerService : AccessibilityService() {
         val target = store.target ?: return LimitStore.SAVE_MS
         // Also here, in case the window event that normally triggers it never came.
         if (focusBlock(target.pkg)) return BLOCK_PAUSE_MS
+        shieldBlock(target)?.let { return it }
         val covering = store.limits.filter { it.covers(target) }.map { it to store.status(it) }
         val block = covering.filter { it.second.blocked != null }.minByOrNull { it.second.blocked!! }
         if (block != null) return if (target.pkg in exempt) LimitStore.SAVE_MS else show(block.first, target, "block")
@@ -250,21 +268,57 @@ class AppBlockerService : AccessibilityService() {
         // A limit on the app wins; otherwise only the page has to go.
         val site = target.site.takeIf { target.pkg !in limit.packages }
         val key = site ?: target.pkg
-        val now = SystemClock.elapsedRealtime()
-        // Events keep arriving while the block takes effect. Look again after the pause.
-        val wait = (lastBlock[key] ?: -BLOCK_PAUSE_MS) + BLOCK_PAUSE_MS - now
-        if (wait > 0) return wait
-        lastBlock[key] = now
+        waitFor(key).let { if (it > 0) return it }
         scroll.reset()
         store.setBlocked(limit.id, target.pkg, site, kind)
-        if (kind != "block" || site == null || !leavePage(target.pkg)) {
-            openMorningGlory()
-        } else {
-            this.site = null
-            handler.postDelayed({ openMorningGlory() }, LEAVE_PAGE_MS)
-        }
+        openOver(target.pkg, leave = kind == "block" && site != null)
         return BLOCK_PAUSE_MS
     }
+
+    // Events keep arriving while a block takes effect: ms until `key` may be blocked again.
+    private fun waitFor(key: String): Long {
+        val now = SystemClock.elapsedRealtime()
+        val wait = (lastBlock[key] ?: -BLOCK_PAUSE_MS) + BLOCK_PAUSE_MS - now
+        if (wait <= 0) lastBlock[key] = now
+        return wait
+    }
+
+    private fun openOver(pkg: String, leave: Boolean) {
+        if (!leave || !leavePage(pkg)) return openMorningGlory()
+        site = null
+        shieldHit = false
+        handler.postDelayed({ openMorningGlory() }, LEAVE_PAGE_MS)
+    }
+
+    // Null when Shield has nothing against what is in front.
+    private fun shieldBlock(target: Target): Long? {
+        if (!shield.rules.on || target.pkg in exempt) return null
+        val hit = shieldHit
+        val kind = when {
+            hit || (target.pkg in BrowserAddress.barIds && shield.paused) -> "shield"
+            unreadable && shield.rules.blockBrowsers -> "browser"
+            else -> return null
+        }
+        waitFor(kind).let { if (it > 0) return it }
+        if (hit) shield.attempt()
+        store.setBlocked("", target.pkg, null, kind)
+        openOver(target.pkg, leave = hit)
+        return BLOCK_PAUSE_MS
+    }
+
+    // Covers the pages that can switch MorningGlory off while something is Locked.
+    private fun guard(root: AccessibilityNodeInfo, pkg: String) {
+        if (pkg !in GuardPages.packages || !shield.guards(store.limits)) return
+        val label = applicationInfo.loadLabel(packageManager).toString()
+        if (!GuardPages.covers(root, label) || waitFor("guard") > 0) return
+        store.setBlocked("", pkg, null, "guard")
+        // Back first: it also closes the "Force stop?" question at once.
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        openMorningGlory()
+    }
+
+    private fun isUnreadableBrowser(pkg: String) =
+        pkg != packageName && pkg !in BrowserAddress.verified && pkg in BrowserAddress.browsers(this, pkg)
 
     // Sends the same tab to a blank page, or the browser would stay blocked.
     private fun leavePage(browser: String) = try {

@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -16,9 +18,12 @@ import android.os.Looper
 import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 
 // Channel "morning_glory/habits": app blocker, limits and usage, screen pinning, step counter.
 object HabitsChannel {
+    private const val ICON_PX = 128
+
     fun register(activity: Activity, messenger: BinaryMessenger) {
         MethodChannel(messenger, "morning_glory/habits").setMethodCallHandler { call, result ->
             try {
@@ -85,6 +90,30 @@ object HabitsChannel {
                         store(activity).deleteUsage()
                         result.success(null)
                     }
+                    "shield" -> result.success(shield(activity).stateJson(
+                        (BrowserAddress.browsers(activity) - BrowserAddress.verified - activity.packageName).toList()
+                    ))
+                    "saveShield" -> {
+                        shield(activity).save(call.argument<String>("json")!!)
+                        store(activity).recheck()
+                        result.success(null)
+                    }
+                    "refreshShieldList" -> {
+                        shield(activity).refreshList(now = true)
+                        result.success(null)
+                    }
+                    "endShieldPause" -> {
+                        shield(activity).endPause()
+                        store(activity).clearBlocked()
+                        result.success(null)
+                    }
+                    "passGuard" -> {
+                        shield(activity).passGuard()
+                        result.success(null)
+                    }
+                    "waitForGuard" -> result.success(shield(activity).waitForGuard())
+                    "autoTime" -> result.success(shield(activity).autoTime)
+                    "appIcon" -> result.success(appIcon(activity, call.argument<String>("package")!!))
                     "openApp" -> {
                         val launch = activity.packageManager
                             .getLaunchIntentForPackage(call.argument<String>("package")!!)
@@ -100,6 +129,20 @@ object HabitsChannel {
     }
 
     private fun store(c: Context) = LimitStore.get(c)
+    private fun shield(c: Context) = ShieldStore.get(c)
+
+    // PNG, or null if the app is not installed.
+    private fun appIcon(c: Context, pkg: String): ByteArray? {
+        val icon = try {
+            c.packageManager.getApplicationIcon(pkg)
+        } catch (e: PackageManager.NameNotFoundException) {
+            return null
+        }
+        val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, ICON_PX, ICON_PX)
+        icon.draw(Canvas(bitmap))
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
 
     private fun prefs(c: Context) = c.getSharedPreferences("habit_blocker", Context.MODE_PRIVATE)
 

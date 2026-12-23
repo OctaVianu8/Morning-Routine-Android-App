@@ -30,6 +30,8 @@ Built with Flutter: Android today, iOS from the same codebase.
   budget (minutes, opens, blocked hours). When it runs out a block screen opens;
   20 pushups buy 5 more minutes, at most twice a day per limit, for that day only.
   The Limits tab leads to your time per app and per website; tap one to limit it.
+- **Shield:** a ready-made website blocker with your own keywords. It is Locked: making it easier takes 50
+  pushups or 3 days, and so does opening the settings pages that can switch MorningGlory off.
   Needs Accessibility access. Only site names and times are kept, for 30 days, on
   the phone and outside Google backup. Tested in Chrome; the address bars of
   Samsung Internet, Firefox, Edge, Brave and Opera are not verified yet.

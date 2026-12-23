@@ -128,46 +128,55 @@ String pendingText(BuildContext context, AppLimit limit) {
   return 'From ${_fromText(limit.pending!.from)}: $what';
 }
 
+/// How long 50 pushups open the pages the guard covers.
+const guardMinutes = 10;
+
+/// Before making something Locked easier: true once the pushups are done,
+/// false to wait instead, null when the user backed out.
+Future<bool?> askUnlock(BuildContext context, String title) async {
+  final nav = Navigator.of(context);
+  final pushups = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      content: const Text(
+          "Making it easier takes $unlockPushups pushups. If you can't do them, it changes in $lockedWaitDays days."),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep it')),
+        TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Wait $lockedWaitDays days')),
+        TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('$unlockPushups pushups')),
+      ],
+    ),
+  );
+  if (pushups == null || !nav.mounted) return null;
+  if (!pushups) return false;
+  final done =
+      await nav.push<bool>(limitRoute<bool>((_) => const EarnScreen()));
+  return done == true ? true : null;
+}
+
 /// Every change to an existing limit; a null [next] deletes it. A Locked one
 /// asks for the pushups first. False when the user backed out.
 Future<bool> requestLimitChange(
     BuildContext context, String id, AppLimit? next, String done) async {
   final app = context.read<AppState>();
   final messenger = ScaffoldMessenger.of(context);
-  final nav = Navigator.of(context);
   final index = app.limits.indexWhere((l) => l.id == id);
   if (index < 0) return false;
   final before = app.limits[index];
   var unlocked = false;
   if (before.strictness == Strictness.locked &&
       (next == null || next.isEasierThan(before))) {
-    final pushups = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text('${before.name} is Locked'),
-        content: const Text(
-            "Making it easier takes $unlockPushups pushups. If you can't do them, it changes in $lockedWaitDays days."),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Keep it')),
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Wait $lockedWaitDays days')),
-          TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('$unlockPushups pushups')),
-        ],
-      ),
-    );
-    if (pushups == null || !nav.mounted) return false;
-    if (pushups) {
-      unlocked =
-          await nav.push<bool>(limitRoute<bool>((_) => const EarnScreen())) ??
-              false;
-      if (!unlocked) return false;
-    }
+    final answer = await askUnlock(context, '${before.name} is Locked');
+    if (answer == null) return false;
+    unlocked = answer;
   }
   final from = app.changeLimit(id, next, unlocked: unlocked);
   sayWithUndo(

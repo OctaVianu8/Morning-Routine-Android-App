@@ -7,6 +7,7 @@ import '../models/limit.dart';
 import '../services/app_state.dart';
 import '../services/habit_runner.dart';
 import '../services/time_format.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/limit_sheets.dart';
 import 'alarm_edit_screen.dart' show DayToggle, dayNames;
 import 'habits_edit_screen.dart' show pickBlockedApps;
@@ -188,7 +189,8 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
     }
   }
 
-  Widget _chip(String label, VoidCallback onDeleted) => InputChip(
+  Widget _chip(String label, AppIcon icon, VoidCallback onDeleted) => InputChip(
+        avatar: icon,
         label: Text(label, overflow: TextOverflow.ellipsis),
         deleteButtonTooltipMessage: 'Remove $label',
         onDeleted: () => setState(() {
@@ -226,8 +228,8 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
               padding: gutter,
               child: Wrap(spacing: Space.s8, children: [
                 for (final p in _packages)
-                  _chip(_labels[p] ?? p, () => _packages.remove(p)),
-                for (final s in _sites) _chip(s, () => _sites.remove(s)),
+                  _chip(_labels[p] ?? p, AppIcon(p), () => _packages.remove(p)),
+                for (final s in _sites) _chip(s, const AppIcon.site(), () => _sites.remove(s)),
               ]),
             ),
             Padding(

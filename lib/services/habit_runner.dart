@@ -5,13 +5,14 @@ import 'package:flutter/services.dart';
 
 import '../models/limit.dart';
 import '../models/note.dart';
+import '../models/shield.dart';
 import 'weekly_review.dart';
 
 /// Seconds used per app (package) and per site.
 typedef Usage = ({Map<String, int> apps, Map<String, int> sites});
 
-/// What Android just interrupted. [kind] is 'block', 'why', 'checkin' or
-/// 'scroll', which belongs to no limit.
+/// What Android just interrupted. [kind] is 'block', 'why', 'checkin', or one
+/// that belongs to no limit: 'scroll', 'shield', 'browser' or 'guard'.
 typedef BlockedEvent = ({
   String limitId,
   String? package,
@@ -84,7 +85,13 @@ class HabitRunner {
       limitId: id,
       package: package is String ? package : null,
       site: site is String ? site : null,
-      kind: switch (m['kind']) { 'why' => 'why', 'checkin' => 'checkin', 'scroll' => 'scroll', _ => 'block' },
+      kind: switch (m['kind']) {
+        final String k
+            when const {'why', 'checkin', 'scroll', 'shield', 'browser', 'guard'}
+                .contains(k) =>
+          k,
+        _ => 'block',
+      },
     );
   }
 
@@ -118,6 +125,29 @@ class HabitRunner {
   Future<bool> deleteUsage() => _do('deleteUsage');
   Future<bool> openApp(String package) async =>
       await _call<bool>('openApp', {'package': package}) ?? false;
+
+  // ---- Shield and the guard ----
+
+  Future<ShieldState?> shield() async =>
+      ShieldState.parse(await _call<String>('shield'));
+  Future<bool> saveShield(Shield shield) =>
+      _do('saveShield', {'json': shield.toJson()});
+  Future<bool> refreshShieldList() => _do('refreshShieldList');
+  Future<bool> endShieldPause() => _do('endShieldPause');
+  Future<bool> passGuard() => _do('passGuard');
+
+  /// When the covered pages open.
+  Future<DateTime?> waitForGuard() async {
+    final ms = await _call<int>('waitForGuard');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  /// Whether the phone sets its own clock.
+  Future<bool> autoTime() async => await _call<bool>('autoTime') ?? true;
+
+  /// PNG, or null.
+  Future<Uint8List?> appIcon(String package) =>
+      _call<Uint8List>('appIcon', {'package': package});
 
   // ---- habits ----
 

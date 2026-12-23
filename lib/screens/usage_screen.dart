@@ -6,6 +6,7 @@ import '../models/limit.dart';
 import '../services/app_state.dart';
 import '../services/habit_runner.dart';
 import '../services/time_format.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/limit_sheets.dart';
 
 /// Whether [target] may be listed: apps without a launcher icon are system
@@ -105,6 +106,10 @@ class _UsageScreenState extends State<UsageScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.symmetric(
             horizontal: Space.gutter, vertical: Space.s12),
         child: Row(children: [
+          sites
+              ? const AppIcon.site(size: 32)
+              : AppIcon(target, size: 32),
+          const SizedBox(width: Space.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

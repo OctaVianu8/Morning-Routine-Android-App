@@ -8,6 +8,7 @@ import '../models/habit.dart';
 import '../services/app_state.dart';
 import '../services/habit_logic.dart';
 import '../services/habit_runner.dart';
+import '../widgets/app_icon.dart';
 import '../services/reminder_service.dart';
 import '../services/time_format.dart';
 
@@ -463,6 +464,7 @@ class _AppPickerState extends State<_AppPicker> {
                   : ListView(children: [
                       for (final a in shown)
                         CheckboxListTile(
+                          secondary: AppIcon(a.package, size: 32),
                           title: Text(a.label),
                           value: _sel.contains(a.package),
                           onChanged: (v) => setState(() => v == true

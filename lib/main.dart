@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import 'design/theme.dart';
 import 'models/habit.dart';
 import 'screens/blocked_screen.dart';
+import 'screens/shield_block_screen.dart';
+import 'services/due_changes.dart';
 import 'screens/earn_screen.dart';
 import 'screens/focus_screen.dart';
 import 'screens/home_shell.dart';
@@ -80,8 +82,8 @@ Future<void> main() async {
   runApp(ChangeNotifierProvider.value(value: state, child: const MorningGloryApp()));
 
   unawaited(syncAlarms());
-  state.applyDueLimits();
   syncLimits();
+  unawaited(applyDueChanges(state));
   unawaited(ReminderService.instance.syncHabits(state.habits));
   unawaited(ReminderService.instance.syncEvening(state));
   syncWeekly();
@@ -136,7 +138,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    context.read<AppState>().applyDueLimits();
+    unawaited(applyDueChanges(context.read<AppState>()));
     _checkRinging();
     _checkFocus();
     _checkBlocked();
@@ -177,6 +179,9 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
           'why' => WhyScreen(limitId: e.limitId, package: e.package),
           'checkin' => CheckInScreen(limitId: e.limitId, package: e.package),
           'scroll' => CheckInScreen(package: e.package),
+          'shield' => const ShieldBlockScreen(),
+          'browser' => ShieldBlockScreen(browser: e.package),
+          'guard' => const GuardScreen(),
           _ => BlockedScreen(
               limitId: e.limitId, package: e.package, site: e.site),
         }));

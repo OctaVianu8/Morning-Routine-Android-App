@@ -1,5 +1,10 @@
 package com.octavianu.morning_glory
 
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+
 // Which view holds the address in each supported browser, and what site it shows.
 object BrowserAddress {
     // Only Chrome's id is verified on a real phone; a wrong id means that browser's sites are not counted.
@@ -11,6 +16,17 @@ object BrowserAddress {
         "com.brave.browser" to "com.brave.browser:id/url_bar",
         "com.opera.browser" to "com.opera.browser:id/url_field",
     )
+
+    // The ones Shield trusts; it can keep the others closed.
+    val verified = setOf("com.android.chrome")
+
+    // Installed apps that open any web page, or only `pkg` if it is one.
+    fun browsers(context: Context, pkg: String? = null): Set<String> =
+        context.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+                .addCategory(Intent.CATEGORY_BROWSABLE).setPackage(pkg),
+            PackageManager.MATCH_ALL,
+        ).map { it.activityInfo.packageName }.toSet()
 
     private val scheme = Regex("^([a-z][a-z0-9+.-]*)://")
     private val hostChars = Regex("^[\\p{L}\\p{M}\\p{N}_-]+(\\.[\\p{L}\\p{M}\\p{N}_-]+)+$")

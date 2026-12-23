@@ -180,6 +180,9 @@ class LimitStore private constructor(private val context: Context) {
         save()
     }
 
+    // After the rules of Shield or the guard changed.
+    fun recheck() = onChange?.invoke()
+
     fun setBlocked(limitId: String, pkg: String, site: String?, kind: String) {
         blocked = mapOf("limitId" to limitId, "package" to pkg, "site" to site, "kind" to kind)
         blockedAt = elapsed()
