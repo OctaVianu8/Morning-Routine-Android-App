@@ -115,17 +115,15 @@ connects apps with the same package name **and** signature.
 
 ## Releasing
 
-1. Raise `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH+build`; always raise
-   the build number) and merge to `main`.
-2. Tag that commit and push the tag:
+Every push to `main` runs all tests, then publishes a GitHub release with the
+phone and watch APKs, for example `v1.1.0-101`. The last number is the build
+number and goes up by itself. Pushes that only change Markdown files are skipped.
 
-```bash
-git tag v1.1.0 && git push origin v1.1.0
-```
+Raise `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`) when the app changes
+enough to deserve a new version number.
 
-GitHub Actions runs all tests, then publishes a release with the phone and watch
-APKs. It needs one repository secret, `GOOGLE_SERVICES_JSON_BASE64`, holding the
-output of `base64 -w0 android/app/google-services.json`.
+It needs one repository secret, `GOOGLE_SERVICES_JSON_BASE64`, holding the output
+of `base64 -w0 android/app/google-services.json`.
 
 ## Porting to iPhone
 
