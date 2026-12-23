@@ -13,7 +13,10 @@ object GuardPages {
 
     fun covers(root: AccessibilityNodeInfo, label: String): Boolean {
         val pkg = root.packageName?.toString() ?: return false
-        fun ids(name: String) = root.findAccessibilityNodeInfosByViewId("$pkg:id/$name")
+        // Google's installer keeps the ids of the Android one it is built from.
+        val owner = if (pkg in installers) "com.android.packageinstaller" else pkg
+        fun ids(name: String) = listOf(pkg, owner).distinct()
+            .flatMap { root.findAccessibilityNodeInfosByViewId("$it:id/$name") }
         fun List<AccessibilityNodeInfo>.named() =
             any { it.text?.toString() == label || it.contentDescription?.toString() == label }
         return when (pkg) {
