@@ -1,7 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Dart side of the `morning_glory/habits` channel. Never throws.
+import '../models/limit.dart';
+
+/// Seconds used per app (package) and per site.
+typedef Usage = ({Map<String, int> apps, Map<String, int> sites});
+
+/// The app or site Android just blocked.
+typedef BlockedEvent = ({String limitId, String? package, String? site});
+
+/// Dart side of the `morning_glory/habits` channel (habits and limits).
+/// Never throws.
 class HabitRunner {
   HabitRunner._();
   static final HabitRunner instance = HabitRunner._();
@@ -16,6 +27,66 @@ class HabitRunner {
       return null;
     }
   }
+
+  /// For methods that return nothing: whether the call got through.
+  Future<bool> _do(String m, [Object? args]) async {
+    try {
+      await _ch.invokeMethod<void>(m, args);
+      return true;
+    } catch (e) {
+      debugPrint('HabitRunner.$m failed: $e');
+      return false;
+    }
+  }
+
+  // ---- limits; null means "no answer", never "nothing" ----
+
+  Future<bool> setLimits(String json) => _do('setLimits', {'json': json});
+
+  Future<Map<String, LimitStatus>?> limitStatus() async =>
+      LimitStatus.parseAll(await _call<String>('limitStatus'));
+
+  Future<Usage?> usage(int days) async {
+    final raw = await _call<String>('usage', {'days': days});
+    if (raw == null) return null;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      Map<String, int> seconds(Object? m) => {
+            if (m is Map)
+              for (final e in m.entries)
+                if (e.value is num) '${e.key}': (e.value as num).toInt(),
+          };
+      return (apps: seconds(j['apps']), sites: seconds(j['sites']));
+    } catch (e) {
+      debugPrint('HabitRunner.usage parse failed: $e');
+      return null;
+    }
+  }
+
+  Future<bool> earn(String id) async =>
+      await _call<bool>('earn', {'id': id}) ?? false;
+
+  /// Reading clears it.
+  Future<BlockedEvent?> takeBlocked() async {
+    final m = await _call<Object>('takeBlocked');
+    if (m is! Map) return null;
+    final id = m['limitId'], package = m['package'], site = m['site'];
+    if (id is! String) return null;
+    return (
+      limitId: id,
+      package: package is String ? package : null,
+      site: site is String ? site : null,
+    );
+  }
+
+  Future<bool?> historyEnabled() => _call<bool>('historyEnabled');
+  Future<bool> setHistoryEnabled(bool enabled) =>
+      _do('setHistoryEnabled', {'enabled': enabled});
+  Future<bool> deleteUsage() => _do('deleteUsage');
+  Future<bool> openApp(String package) async =>
+      await _call<bool>('openApp', {'package': package}) ?? false;
+
+  // ---- habits ----
 
   Future<bool> blockerEnabled() async => await _call<bool>('blockerEnabled') ?? false;
   Future<bool> openBlockerSettings() async =>

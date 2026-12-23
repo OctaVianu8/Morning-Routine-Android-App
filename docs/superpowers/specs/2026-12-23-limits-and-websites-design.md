@@ -87,7 +87,6 @@ or site already filled in, or adds it to an existing limit.
   "no limit" plus a log line, never a crash or a phone that cannot be used.
 - Backup rules exclude the usage files.
 - `HabitsChannel`: see "Channel contract". The daily
-
   maximum for earning is checked natively.
 
 ### App (Dart)

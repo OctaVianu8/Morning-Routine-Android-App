@@ -17,7 +17,7 @@ import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-// Channel "morning_glory/habits": app blocker, screen pinning, step counter.
+// Channel "morning_glory/habits": app blocker, limits and usage, screen pinning, step counter.
 object HabitsChannel {
     fun register(activity: Activity, messenger: BinaryMessenger) {
         MethodChannel(messenger, "morning_glory/habits").setMethodCallHandler { call, result ->
@@ -44,6 +44,32 @@ object HabitsChannel {
                         result.success(am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE)
                     }
                     "stepCount" -> stepCount(activity, result)
+                    "setLimits" -> {
+                        store(activity).setLimits(call.argument<String>("json")!!)
+                        result.success(null)
+                    }
+                    "limitStatus" -> result.success(store(activity).statusJson())
+                    "usage" -> {
+                        val days = call.argument<Number>("days")!!.toInt()
+                        require(days in 1..UsageClock.KEEP_DAYS) { "bad days" }
+                        result.success(store(activity).usageJson(days))
+                    }
+                    "earn" -> result.success(store(activity).earn(call.argument<String>("id")!!))
+                    "takeBlocked" -> result.success(store(activity).takeBlocked())
+                    "historyEnabled" -> result.success(store(activity).historyEnabled)
+                    "setHistoryEnabled" -> {
+                        store(activity).historyEnabled = call.argument<Boolean>("enabled")!!
+                        result.success(null)
+                    }
+                    "deleteUsage" -> {
+                        store(activity).deleteUsage()
+                        result.success(null)
+                    }
+                    "openApp" -> {
+                        val launch = activity.packageManager
+                            .getLaunchIntentForPackage(call.argument<String>("package")!!)
+                        result.success(launch != null && startSafely(activity, launch))
+                    }
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {
@@ -52,6 +78,8 @@ object HabitsChannel {
             }
         }
     }
+
+    private fun store(c: Context) = LimitStore.get(c)
 
     private fun prefs(c: Context) = c.getSharedPreferences("habit_blocker", Context.MODE_PRIVATE)
 

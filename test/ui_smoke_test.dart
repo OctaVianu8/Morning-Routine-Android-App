@@ -92,6 +92,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Work'), findsOneWidget);
 
+      await tester.tap(find.text('Limits').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Add limit'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
       await tester.tap(find.text('Friends').last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -114,6 +119,8 @@ void main() {
       await tester.pumpAndSettle();
     }
     await tester.tap(find.text('Alarms').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Limits').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();

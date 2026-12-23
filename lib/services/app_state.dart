@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/alarm_config.dart';
 import '../models/app_settings.dart';
 import '../models/habit.dart';
+import '../models/limit.dart';
 import 'habit_logic.dart';
 
 /// Single source of truth for persisted app data (alarms, habits, daily
@@ -25,6 +26,7 @@ class AppState extends ChangeNotifier {
   static const _kBest = 'bestStreak';
   static const _kAttempt = 'activeAttempt';
   static const _kRequired = 'requiredHabits';
+  static const _kLimits = 'limits';
   static const _baseline = '0000-00-00';
 
   List<AlarmConfig> _alarms = [];
@@ -36,7 +38,10 @@ class AppState extends ChangeNotifier {
   // entry. [_baseline] sorts before every real day and covers the time before
   // the first recorded change.
   Map<String, Set<String>> _required = {};
+  List<AppLimit> _limits = [];
   int _best = 0;
+  // Keys whose saved value was damaged when loaded.
+  final _damaged = <String>{};
   HabitAttempt? _attempt;
 
   VoidCallback? onAlarmsChanged;
@@ -44,6 +49,9 @@ class AppState extends ChangeNotifier {
 
   /// Completions or the evening-reminder setting changed (re-plan reminders).
   VoidCallback? onEveningInputsChanged;
+
+  /// Limits changed (send them to Android).
+  VoidCallback? onLimitsChanged;
 
   List<AlarmConfig> get alarms => List.unmodifiable(_alarms);
   List<Habit> get habits => List.unmodifiable(_habits);
@@ -62,6 +70,7 @@ class AppState extends ChangeNotifier {
   void _read() {
     _load(_kBest, () => _best = _prefs.getInt(_kBest) ?? 0);
     _load(_kAlarms, () => _alarms = _readList(_kAlarms, AlarmConfig.fromJson) ?? []);
+    _load(_kLimits, () => _limits = _readList(_kLimits, AppLimit.fromJson) ?? []);
     _habits = List.of(Habit.recommended);
     _load(_kHabits, () {
       final saved = _readList(_kHabits, Habit.fromJson);
@@ -101,7 +110,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// Keeps the damaged value, since the next save overwrites the original.
-  void _backUp(String key) => _prefs.setString('$key.corrupt', '${_prefs.get(key)}');
+  void _backUp(String key) {
+    _damaged.add(key);
+    _prefs.setString('$key.corrupt', '${_prefs.get(key)}');
+  }
 
   /// Null when nothing is saved. Skips damaged entries and keeps the rest.
   List<T>? _readList<T>(String key, T Function(Map<String, dynamic>) fromJson) {
@@ -177,6 +189,48 @@ class AppState extends ChangeNotifier {
   /// Pushups required for the given alarm (falls back to the global target).
   int pushupTargetFor(int alarmId) =>
       alarmById(alarmId)?.pushupsOverride ?? _settings.pushupTarget;
+
+  // ---- limits ----
+
+  List<AppLimit> get limits => List.unmodifiable(_limits);
+  bool get limitsDamaged => _damaged.contains(_kLimits);
+
+  /// What Android should apply. Null after a damaged load, so a list that
+  /// failed to read never replaces Android's good copy.
+  String? get limitsJson => limitsDamaged
+      ? null
+      : jsonEncode(_limits.map((l) => l.toJson()).toList());
+
+  /// Insert or replace (matched by id).
+  void upsertLimit(AppLimit limit) {
+    final i = _limits.indexWhere((l) => l.id == limit.id);
+    if (i < 0) {
+      _limits.add(limit);
+    } else {
+      _limits[i] = limit;
+    }
+    _saveLimits();
+  }
+
+  void deleteLimit(String id) {
+    _limits.removeWhere((l) => l.id == id);
+    _saveLimits();
+  }
+
+  /// Undo for [deleteLimit].
+  void restoreLimit(AppLimit limit, int index) {
+    if (_limits.any((l) => l.id == limit.id)) return;
+    _limits.insert(index.clamp(0, _limits.length), limit);
+    _saveLimits();
+  }
+
+  void _saveLimits() {
+    // The user changed the list, so it is now the one that counts.
+    _damaged.remove(_kLimits);
+    _prefs.setString(_kLimits, jsonEncode(_limits.map((l) => l.toJson()).toList()));
+    notifyListeners();
+    onLimitsChanged?.call();
+  }
 
   // ---- habits ----
 

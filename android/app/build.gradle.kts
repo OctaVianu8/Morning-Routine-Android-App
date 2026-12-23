@@ -75,4 +75,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
     // WearListenerService re-arms the alarm plugin's own stored alarm natively.
     compileOnly(project(":alarm"))
+    testImplementation("junit:junit:4.13.2")
+    // android.jar only has stubs of org.json.
+    testImplementation("org.json:json:20240303")
 }
