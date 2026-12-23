@@ -285,12 +285,44 @@ const whyReasons = {
   'bored': 'Just bored',
 };
 
+/// Another limit that blocks some targets of this one right now, or [all].
+typedef OtherBlock = ({
+  AppLimit by,
+  LimitStatus status,
+  List<String> targets,
+  bool all
+});
+
+/// Empty when [limit] is blocked by itself: then its own state says enough.
+List<OtherBlock> blockedByOthers(AppLimit limit, List<AppLimit> limits,
+    Map<String, LimitStatus>? status) {
+  if (status?[limit.id]?.blocked != null) return const [];
+  final out = <OtherBlock>[];
+  for (final l in limits) {
+    final s = status?[l.id];
+    if (l.id == limit.id || s?.blocked == null) continue;
+    final targets = [
+      ...limit.packages.where(l.coversApp),
+      ...limit.sites.where(l.coversSite),
+    ];
+    if (targets.isEmpty) continue;
+    out.add((
+      by: l,
+      status: s!,
+      targets: targets,
+      all: targets.length == limit.packages.length + limit.sites.length,
+    ));
+  }
+  return out;
+}
+
 /// Blocked limits first, then the ones with the least time left.
 List<AppLimit> byUrgency(
     List<AppLimit> limits, Map<String, LimitStatus>? status) {
   int rank(AppLimit l) => switch (status?[l.id]) {
         null => 1 << 30,
         LimitStatus(blocked: _?) => -1,
+        _ when blockedByOthers(l, limits, status).any((b) => b.all) => -1,
         final s => s.secondsLeft ?? 1 << 29,
       };
   final order = {for (final (i, l) in limits.indexed) l.id: i};

@@ -248,6 +248,10 @@ class _LimitsScreenState extends State<LimitsScreen>
                 label: limitLabel(l, app.limitPresets),
                 onCancel: () => app.cancelPendingLimit(l.id),
                 status: on == true ? (_status?[l.id]) : null,
+                others: on == true
+                    ? blockedByOthers(l, app.limits, _status)
+                    : const [],
+                labels: _labels,
                 onTap: () => limitSheet(context, l),
               ),
             ),
@@ -348,6 +352,8 @@ class _LimitPlate extends StatelessWidget {
       required this.targets,
       required this.label,
       required this.status,
+      required this.others,
+      required this.labels,
       required this.onTap,
       required this.onCancel});
 
@@ -358,6 +364,8 @@ class _LimitPlate extends StatelessWidget {
 
   /// Null when there are no numbers to show.
   final LimitStatus? status;
+  final List<OtherBlock> others;
+  final Map<String, String> labels;
   final VoidCallback onTap;
 
   String _state(BuildContext context, LimitStatus s) {
@@ -374,9 +382,15 @@ class _LimitPlate extends StatelessWidget {
     };
   }
 
+  String _other(BuildContext context, OtherBlock b) => b.all
+      ? 'Because of ${b.by.name}'
+      : '${targetsText(b.targets, const [], labels)}: ${_state(context, b.status)}'
+          ' ${b.status.blocked == 'minutes' || b.status.blocked == 'opens' ? 'in' : 'by'} ${b.by.name}';
+
   @override
   Widget build(BuildContext context) {
     final s = status;
+    final whole = others.where((b) => b.all).firstOrNull;
     final minutes = limit.minutes ?? 0;
     final opens = limit.opens;
     final small = Theme.of(context).textTheme.bodySmall;
@@ -388,7 +402,7 @@ class _LimitPlate extends StatelessWidget {
 
     final (color, icon) = s == null
         ? (Palette.textSecondary, null)
-        : s.blocked != null
+        : s.blocked != null || whole != null
             ? (Palette.negative, Icons.lock_sharp)
             : s.runningLow(limit)
                 ? (Palette.caution, Icons.hourglass_bottom_sharp)
@@ -436,7 +450,7 @@ class _LimitPlate extends StatelessWidget {
                     Icon(icon, size: 18, color: color),
                     const SizedBox(width: Space.s4),
                     Flexible(
-                      child: Text(_state(context, s),
+                      child: Text(_state(context, whole?.status ?? s),
                           style: TypeScale.value.copyWith(color: color)),
                     ),
                   ]),
@@ -474,6 +488,18 @@ class _LimitPlate extends StatelessWidget {
               const SizedBox(height: Space.s4),
               Text(used, style: small),
             ],
+            for (final b in whole == null ? others : [whole])
+              Padding(
+                padding: const EdgeInsets.only(top: Space.s8),
+                child: Row(children: [
+                  const Icon(Icons.lock_sharp,
+                      size: 18, color: Palette.negative),
+                  const SizedBox(width: Space.s8),
+                  Expanded(
+                      child: Text(_other(context, b),
+                          style: small?.copyWith(color: Palette.negative))),
+                ]),
+              ),
             if (limit.pending != null)
               Row(children: [
                 const Icon(Icons.schedule_sharp, size: 18, color: Palette.info),

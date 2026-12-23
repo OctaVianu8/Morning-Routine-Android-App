@@ -325,6 +325,75 @@ void main() {
     expect(native.count('usage'), hidden);
   });
 
+  test('another limit blocks some or all of a limit', () {
+    const night = AppLimit(id: 'night', name: 'Night', packages: ['insta', 'tv']);
+    const insta =
+        AppLimit(id: 'insta', packages: ['insta'], sites: ['instagram.com']);
+    const tv = AppLimit(id: 'tv', packages: ['tv']);
+    const limits = [insta, night, tv];
+    const open = LimitStatus(secondsLeft: 60);
+    const status = {
+      'night': LimitStatus(blocked: 'hours'),
+      'insta': open,
+      'tv': LimitStatus(secondsLeft: 6000),
+    };
+    final some = blockedByOthers(insta, limits, status).single;
+    expect([some.by.id, some.targets, some.all], ['night', ['insta'], false]);
+    expect(blockedByOthers(tv, limits, status).single.all, isTrue);
+    expect(blockedByOthers(night, limits, status), isEmpty);
+    expect(blockedByOthers(tv, limits, {'night': open, 'tv': open}), isEmpty);
+    // Blocked completely counts as blocked, whatever time it has left.
+    expect([for (final l in byUrgency(limits, status)) l.id],
+        ['night', 'tv', 'insta']);
+  });
+
+  testWidgets('a card says which other limit blocks it', (tester) async {
+    final native = _mock(tester);
+    native.status = {
+      'night': _status('always'),
+      'insta': _status(null, secondsLeft: 1740),
+      'tv': _status(null, secondsLeft: 1740),
+    };
+    await _pump(tester, const Scaffold(body: LimitsScreen()), setUp: (state) {
+      state.upsertLimit(const AppLimit(
+          id: 'night', name: 'Night', packages: ['com.insta', 'com.tv'], minutes: 0));
+      state.upsertLimit(const AppLimit(
+          id: 'insta',
+          name: 'Insta',
+          packages: ['com.insta'],
+          sites: ['instagram.com'],
+          minutes: 60));
+      state.upsertLimit(const AppLimit(
+          id: 'tv', name: 'TV', packages: ['com.tv'], minutes: 60));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('29 min left', skipOffstage: false), findsOneWidget);
+    expect(find.text('com.insta: always blocked by Night', skipOffstage: false),
+        findsOneWidget);
+    expect(find.text('always blocked', skipOffstage: false), findsNWidgets(2));
+    expect(find.text('Because of Night', skipOffstage: false), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the editor offers the websites of blocked apps', (tester) async {
+    _mock(tester);
+    final state = await _pump(
+        tester,
+        const LimitEditScreen(
+            draft: AppLimit(
+                id: 'x',
+                name: 'Night',
+                minutes: 0,
+                packages: ['com.instagram.android', 'app.morphe.android.youtube'],
+                sites: ['youtube.com'])));
+    await tester.pumpAndSettle();
+    expect(find.text('Also block the website'), findsOneWidget);
+    await _tapVisible(tester, find.text('Also block the website'));
+    expect(find.textContaining('Also block'), findsNothing);
+    await _tapVisible(tester, find.text('Save'));
+    expect(state.limits.single.sites, ['youtube.com', 'instagram.com']);
+  });
+
   test('blocked limits first, then the least time left', () {
     AppLimit l(String id, {int? minutes = 30, int? opens}) =>
         AppLimit(id: id, minutes: minutes, opens: opens);

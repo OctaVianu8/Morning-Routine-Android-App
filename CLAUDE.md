@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (233 phone,
+- Always finish with `flutter analyze` clean and all tests green (236 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -133,6 +133,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Limits tab** stays short and is about restrictions, not statistics (the owner removed its Day / 7 days switch;
   charts wait for 1.7): usage lists live on their own Websites and Apps screens (`UsageScreen`),
   limits are sorted blocked first, then least time left (`byUrgency`).
+  A card also says when another limit blocks its targets (`blockedByOthers`). The editor offers the websites of
+  the apps in a limit (`missingSites`, pairs in `app_pairs.dart`).
 - **Shield** (`Shield.kt`, `ShieldRules`): Android stores and applies the rules (native `shield` prefs,
   excluded from backups), Dart decides what counts as easier and when it applies (`Shield.change`). Only the
   time of an attempt is saved, never an address, and a blocked site never reaches the history. The list is

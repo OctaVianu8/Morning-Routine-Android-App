@@ -6,6 +6,7 @@ typedef AppPair = ({String package, List<String> sites, bool social});
 const appPairs = <AppPair>[
   (package: 'com.instagram.android', sites: ['instagram.com'], social: true),
   (package: 'com.google.android.youtube', sites: ['youtube.com'], social: false),
+  (package: 'app.morphe.android.youtube', sites: ['youtube.com'], social: false),
   (package: 'com.zhiliaoapp.musically', sites: ['tiktok.com'], social: true),
   (package: 'com.reddit.frontpage', sites: ['reddit.com'], social: true),
   (package: 'com.facebook.katana', sites: ['facebook.com'], social: true),
@@ -19,6 +20,14 @@ const appPairs = <AppPair>[
   (package: 'com.discord', sites: ['discord.com'], social: false),
   (package: 'com.ninegag.android.app', sites: ['9gag.com'], social: true),
 ];
+
+/// The websites of [packages] that [sites] doesn't cover yet.
+List<String> missingSites(List<String> packages, List<String> sites) => {
+      for (final p in appPairs)
+        if (packages.contains(p.package))
+          for (final s in p.sites)
+            if (!AppLimit(id: '', sites: sites).coversSite(s)) s,
+    }.toList();
 
 /// [packages] and [sites] plus their other halves. A half that already has a
 /// limit is left alone, and only [installed] apps are added.

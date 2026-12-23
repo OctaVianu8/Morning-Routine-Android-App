@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../design/components.dart';
+import '../models/app_pairs.dart';
 import '../models/limit.dart';
 import '../services/app_state.dart';
 import '../services/habit_runner.dart';
@@ -205,6 +206,7 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
     const gutter = EdgeInsets.symmetric(horizontal: Space.gutter);
     final problem = _problem;
     final hours = _hours;
+    final missing = missingSites(_packages, _sites);
     return Scaffold(
       appBar: AppBar(
         title: Text(_old == null ? 'New limit' : 'Edit limit'),
@@ -250,6 +252,17 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
                     ),
                   ]),
             ),
+            if (missing.isNotEmpty)
+              ActionRow(
+                title:
+                    'Also block the ${missing.length == 1 ? 'website' : 'websites'}',
+                subtitle: missing.join(', '),
+                icon: Icons.language_sharp,
+                onTap: () => setState(() {
+                  _sites.addAll(missing);
+                  _targetsChanged();
+                }),
+              ),
             const SectionHeader('When to block it'),
             Padding(
               padding: gutter,
