@@ -1,5 +1,29 @@
 import '../models/habit.dart';
 
+const habitKindNames = {
+  HabitKind.check: 'Checkbox',
+  HabitKind.focus: 'Focus block',
+  HabitKind.phoneDown: 'Phone-down timer',
+  HabitKind.steps: 'Step walk',
+};
+
+int defaultTarget(HabitKind k) =>
+    switch (k) { HabitKind.focus => 30, HabitKind.phoneDown => 5, _ => 1000 };
+
+/// "1,000" (the app is English only).
+String formatCount(int n) => n
+    .toString()
+    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
+/// "Focus block · 30 min"; null for plain checkboxes.
+String? habitKindSummary(Habit h) {
+  if (!h.kind.isInteractive) return null;
+  final target = h.target ?? defaultTarget(h.kind);
+  final amount =
+      h.kind == HabitKind.steps ? '${formatCount(target)} steps' : '$target min';
+  return '${habitKindNames[h.kind]} · $amount';
+}
+
 enum FocusOutcome { running, done, failed }
 
 FocusOutcome focusOutcome(

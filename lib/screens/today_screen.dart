@@ -106,7 +106,7 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
-          'Morning checklist',
+          'Checklist',
           padding: const EdgeInsets.fromLTRB(
               Space.gutter, Space.s24, Space.s4, Space.s8),
           trailing: IconButton(
@@ -162,7 +162,7 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
           ],
         Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.gutter, Space.s16, Space.gutter, 0),
+              Space.gutter, Space.s16, Space.gutter, Space.s24),
           child: OutlinedButton.icon(
             icon: const Icon(Icons.fitness_center_sharp),
             label: const Text('Practice pushups'),
@@ -345,6 +345,13 @@ class _HabitRow extends StatelessWidget {
                       opacity: done ? 0.6 : 1,
                       child: Text(habit.title, style: tt.bodyLarge),
                     ),
+                    if (habitKindSummary(habit) case final kind?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Space.s4),
+                        child: Text(kind,
+                            style: tt.bodySmall
+                                ?.copyWith(color: Palette.textSecondary)),
+                      ),
                     if (habit.reminderMinutes != null)
                       Padding(
                         padding: const EdgeInsets.only(top: Space.s4),
@@ -374,10 +381,12 @@ class _HabitRow extends StatelessWidget {
                               const RingScreen(alarmId: -1, practice: true))),
                   child: const Text('Start'),
                 ),
-              Checkbox(
-                value: done,
-                onChanged: runner ? null : (v) => onChanged(v ?? false),
-              ),
+              // Earned in its runner, so there is nothing to tick until it's done.
+              if (!runner || done)
+                Checkbox(
+                  value: done,
+                  onChanged: runner ? null : (v) => onChanged(v ?? false),
+                ),
             ],
           ),
         ),

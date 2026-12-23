@@ -213,9 +213,24 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
   void _delete() {
     _stopPreview();
-    context.read<AppState>().deleteAlarm(widget.existing!.id);
-    final old = widget.existing!.customSoundPath;
-    if (old != null) AlarmSoundStore.instance.delete(old);
+    final app = context.read<AppState>();
+    final alarm = widget.existing!;
+    app.deleteAlarm(alarm.id);
+    final sound = alarm.customSoundPath;
+    final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
+    messenger
+        .showSnackBar(SnackBar(
+          content: const Text('Alarm deleted'),
+          action: SnackBarAction(
+              label: 'Undo', onPressed: () => app.upsertAlarm(alarm)),
+        ))
+        .closed
+        .then((_) {
+      // Keep the sound file while the alarm can still come back.
+      if (sound != null && app.alarmById(alarm.id) == null) {
+        AlarmSoundStore.instance.delete(sound);
+      }
+    });
     Navigator.of(context).pop();
   }
 
@@ -335,7 +350,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
             child: RowGroup(children: [
               SwitchRow(
                 title: 'Use default pushups',
-                subtitle: _useDefault ? 'Uses default ($defaultN)' : null,
+                subtitle: _useDefault ? '$defaultN${nbsp}pushups' : null,
                 value: _useDefault,
                 onChanged: (v) => setState(() => _useDefault = v),
               ),
@@ -357,14 +372,14 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
               SliderRow(
                 title: 'Window',
                 subtitle: _smart == 0
-                    ? 'Off'
+                    ? 'Ring early when your watch detects light sleep'
                     : 'Ring up to $_smart${nbsp}min early when your watch detects light sleep',
                 value: _smart.toDouble(),
                 min: 0,
                 max: 60,
                 divisions: 12,
                 label: _smart == 0 ? 'Off' : '$_smart${nbsp}min',
-                minLabel: 'Off',
+                minLabel: '0${nbsp}min',
                 maxLabel: '60${nbsp}min',
                 onChanged: (v) => setState(() => _smart = (v / 5).round() * 5),
               ),

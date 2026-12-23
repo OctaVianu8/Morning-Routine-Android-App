@@ -66,7 +66,7 @@ void main() {
                 id: 'f', title: 'Focus', kind: HabitKind.focus, target: 30)));
     final btn = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(btn.onPressed, isNull);
-    expect(find.text('Choose apps in Edit habits'), findsOneWidget);
+    expect(find.text('Choose apps to block'), findsOneWidget);
   });
 
   testWidgets('Today groups habits by part of day', (tester) async {

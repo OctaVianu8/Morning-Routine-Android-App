@@ -195,6 +195,13 @@ class AppState extends ChangeNotifier {
     _saveHabits();
   }
 
+  /// Undo for [deleteHabit].
+  void restoreHabit(Habit habit, int index) {
+    if (_habits.any((h) => h.id == habit.id)) return;
+    _habits.insert(index.clamp(0, _habits.length), habit);
+    _saveHabits();
+  }
+
   void reorderHabits(int oldIndex, int newIndex) {
     if (newIndex > oldIndex) newIndex--;
     _habits.insert(newIndex, _habits.removeAt(oldIndex));

@@ -8,7 +8,7 @@ import '../models/habit.dart';
 import '../services/app_state.dart';
 import '../services/habit_logic.dart';
 import '../services/habit_runner.dart';
-import 'habit_runner_routes.dart';
+import '../widgets/runner_parts.dart';
 
 /// Phone-down timer: the screen is pinned and must stay pinned until the end.
 /// Fails on "no longer pinned", never on screen-off or lifecycle changes.
@@ -59,14 +59,21 @@ class _TimerHabitScreenState extends State<TimerHabitScreen> {
         _app.endAttempt(success: true);
         if (mounted) setState(() => _success = true);
       } else if (!await HabitRunner.instance.isPinned()) {
+        if (_attempt == null) return; // quit while this check was running
         _app.endAttempt(success: false);
-        if (mounted) setState(() => _message = 'You left early — try again');
+        if (mounted) setState(() => _message = 'You left early. Try again when ready.');
       } else if (mounted) {
         setState(() {});
       }
     } finally {
       _checking = false;
     }
+  }
+
+  Future<void> _quit() async {
+    _app.endAttempt(success: false);
+    if (mounted) setState(() => _message = 'You left early. Try again when ready.');
+    await HabitRunner.instance.unpin();
   }
 
   Future<void> _start() async {
@@ -109,10 +116,18 @@ class _TimerHabitScreenState extends State<TimerHabitScreen> {
       ]);
     } else if (running) {
       body = Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(formatCountdown(a.endsAt!.difference(_now)),
-            style: TypeScale.scoreboard.copyWith(fontSize: 112, color: Palette.accent)),
+        RunnerScore.countdown(a.endsAt!.difference(_now)),
         const SizedBox(height: Space.s16),
         const Text('Phone down. Breathe.',
+            style: TextStyle(color: Palette.textSecondary)),
+        const SizedBox(height: Space.s40),
+        HoldButton(
+            label: 'Hold to quit',
+            hint: 'Ends the timer and fails the habit',
+            onHeld: _quit),
+        const SizedBox(height: Space.s8),
+        const Text('Quitting fails the habit.',
+            textAlign: TextAlign.center,
             style: TextStyle(color: Palette.textSecondary)),
       ]);
     } else {
@@ -124,7 +139,7 @@ class _TimerHabitScreenState extends State<TimerHabitScreen> {
           const SizedBox(height: Space.s12),
           Text(
               'Your screen gets pinned for $_minutes min. '
-              'Leaving the pin early fails the habit.',
+              'Leaving early fails the habit.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Palette.textSecondary)),
           const SizedBox(height: Space.s24),
@@ -145,9 +160,7 @@ class _TimerHabitScreenState extends State<TimerHabitScreen> {
       child: Scaffold(
         backgroundColor: Palette.deepest,
         appBar: running ? null : AppBar(),
-        body: SafeArea(
-          child: Padding(padding: const EdgeInsets.all(Space.s24), child: body),
-        ),
+        body: RunnerBody(child: body),
       ),
     );
   }

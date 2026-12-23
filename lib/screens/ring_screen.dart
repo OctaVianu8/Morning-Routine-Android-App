@@ -40,6 +40,7 @@ class _RingScreenState extends State<RingScreen> {
   PushupPhase _phase = PushupPhase.noBody;
   bool _finished = false;
   bool _success = false;
+  bool _cameraProblem = false;
 
   @override
   void initState() {
@@ -181,77 +182,85 @@ class _RingScreenState extends State<RingScreen> {
                         style: const TextStyle(
                             fontSize: 16, color: Palette.textSecondary)),
                   const Spacer(),
-                  Plate(
-                    color: Palette.deepest.withValues(alpha: 0.78),
-                    padding: EdgeInsets.symmetric(
-                        horizontal: Space.s24,
-                        vertical: compact ? Space.s8 : Space.s16),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Reps done, hit by a short scale-up whenever a rep counts.
-                        TweenAnimationBuilder<double>(
-                          key: ValueKey(_count),
-                          tween: Tween(
-                              begin: (_count == 0 || reduce)
-                                  ? 1.0
-                                  : Motion.enterScale,
-                              end: 1.0),
-                          duration: reduce ? Duration.zero : Motion.base,
-                          curve: Motion.curve,
-                          builder: (context, scale, child) =>
-                              Transform.scale(scale: scale, child: child),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '$_count',
-                              style: TypeScale.scoreboard.copyWith(
-                                fontSize: digits,
-                                color: _count > 0
-                                    ? Palette.accent
-                                    : Palette.text,
+                  // The camera view behind shows its error and button instead.
+                  if (!_cameraProblem) ...[
+                    Plate(
+                      color: Palette.deepest.withValues(alpha: 0.78),
+                      padding: EdgeInsets.symmetric(
+                          horizontal: Space.s24,
+                          vertical: compact ? Space.s8 : Space.s16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Reps done, hit by a short scale-up whenever a rep counts.
+                          TweenAnimationBuilder<double>(
+                            key: ValueKey(_count),
+                            tween: Tween(
+                                begin: (_count == 0 || reduce)
+                                    ? 1.0
+                                    : Motion.enterScale,
+                                end: 1.0),
+                            duration: reduce ? Duration.zero : Motion.base,
+                            curve: Motion.curve,
+                            builder: (context, scale, child) =>
+                                Transform.scale(scale: scale, child: child),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '$_count',
+                                style: TypeScale.scoreboard.copyWith(
+                                  fontSize: digits,
+                                  color: _count > 0
+                                      ? Palette.accent
+                                      : Palette.text,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: gap),
-                        // Progress toward the target.
-                        SizedBox(
-                          height: Space.s8,
-                          child: ColoredBox(
-                            color: Palette.raised,
-                            child: AnimatedFractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: progress,
-                              duration: reduce ? Duration.zero : Motion.base,
-                              curve: Motion.curve,
-                              child: const ColoredBox(color: Palette.accent),
+                          SizedBox(height: gap),
+                          // Progress toward the target.
+                          SizedBox(
+                            height: Space.s8,
+                            child: ColoredBox(
+                              color: Palette.raised,
+                              child: AnimatedFractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: progress,
+                                duration: reduce ? Duration.zero : Motion.base,
+                                curve: Motion.curve,
+                                child: const ColoredBox(color: Palette.accent),
+                              ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: gap),
-                        Text('/ $_target',
-                            textAlign: TextAlign.center,
-                            style: TypeScale.number.copyWith(
-                                fontSize: compact ? 28 : 44,
-                                color: Palette.textSecondary)),
-                      ],
+                          SizedBox(height: gap),
+                          Text('/ $_target',
+                              textAlign: TextAlign.center,
+                              style: TypeScale.number.copyWith(
+                                  fontSize: compact ? 28 : 44,
+                                  color: Palette.textSecondary)),
+                        ],
+                      ),
                     ),
-                  ),
-                  SizedBox(height: gap),
-                  Plate(
-                    color: Palette.deepest.withValues(alpha: 0.78),
-                    padding: EdgeInsets.symmetric(
-                        horizontal: Space.s16,
-                        vertical: compact ? Space.s4 : Space.s12),
-                    child: Text(_hint,
-                        textAlign: TextAlign.center,
-                        style: TypeScale.section
-                            .copyWith(fontSize: compact ? 18 : 22)),
-                  ),
+                    SizedBox(height: gap),
+                    Plate(
+                      color: Palette.deepest.withValues(alpha: 0.78),
+                      padding: EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: compact ? Space.s4 : Space.s12),
+                      child: Text(_hint,
+                          textAlign: TextAlign.center,
+                          style: TypeScale.section
+                              .copyWith(fontSize: compact ? 18 : 22)),
+                    ),
+                  ],
                   const Spacer(),
-                  if (!widget.practice && settings.fallbackEnabled)
+                  // No camera means no pushups: never leave the alarm unstoppable.
+                  if (!widget.practice && _cameraProblem)
+                    OutlinedButton(
+                        onPressed: _openMath,
+                        child: const Text('Solve math instead'))
+                  else if (!widget.practice && settings.fallbackEnabled)
                     TextButton(
                       onPressed: remainingSec > 0 ? null : _openMath,
                       child: Text(
@@ -275,6 +284,9 @@ class _RingScreenState extends State<RingScreen> {
             onRep: _onRep,
             onPhase: (p) {
               if (mounted) setState(() => _phase = p);
+            },
+            onProblem: (v) {
+              if (mounted) setState(() => _cameraProblem = v);
             },
           ),
           overlay,

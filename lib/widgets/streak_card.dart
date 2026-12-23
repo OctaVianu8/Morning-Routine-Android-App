@@ -140,11 +140,13 @@ class _StreakCardState extends State<StreakCard> {
           backgroundColor: Palette.raised,
         ),
       ),
-      const SizedBox(height: Space.s12),
-      Text(
-        '${next - streak} ${next - streak == 1 ? 'day' : 'days'} to the $next-day milestone',
-        style: tt.bodyMedium?.copyWith(color: Palette.textSecondary),
-      ),
+      if (streak > 0) ...[
+        const SizedBox(height: Space.s12),
+        Text(
+          '${next - streak} ${next - streak == 1 ? 'day' : 'days'} to the $next-day milestone',
+          style: tt.bodyMedium?.copyWith(color: Palette.textSecondary),
+        ),
+      ],
     ]);
 
     // The accent plate is reserved for a live streak.

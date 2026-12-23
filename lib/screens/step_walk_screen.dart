@@ -9,6 +9,7 @@ import '../models/habit.dart';
 import '../services/app_state.dart';
 import '../services/habit_logic.dart';
 import '../services/habit_runner.dart';
+import '../widgets/runner_parts.dart';
 
 /// Walk N steps, counted by the phone's step sensor.
 class StepWalkScreen extends StatefulWidget {
@@ -89,7 +90,26 @@ class _StepWalkScreenState extends State<StepWalkScreen> {
     });
   }
 
-  void _cancel() {
+  Future<void> _cancel() async {
+    if (_steps > 0) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Cancel this walk?'),
+          content: Text('Your ${formatCount(_steps)} steps so far will be lost.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Cancel walk')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Keep walking')),
+          ],
+        ),
+      );
+      // The walk may have finished while the dialog was open.
+      if (ok != true || !mounted || _success) return;
+    }
     _app.endAttempt(success: false);
     Navigator.of(context).pop();
   }
@@ -104,7 +124,7 @@ class _StepWalkScreenState extends State<StepWalkScreen> {
       body = Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         const Icon(Icons.check_sharp, size: 96, color: Palette.accent),
         const SizedBox(height: Space.s16),
-        Text('$_target steps! ${_habit.title} ticked off!',
+        Text('${formatCount(_target)} steps! ${_habit.title} ticked off!',
             textAlign: TextAlign.center, style: TypeScale.title),
         const SizedBox(height: Space.s24),
         FilledButton(
@@ -113,8 +133,7 @@ class _StepWalkScreenState extends State<StepWalkScreen> {
       ]);
     } else if (running) {
       body = Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text('$_steps / $_target',
-            style: TypeScale.scoreboard.copyWith(fontSize: 72, color: Palette.accent)),
+        RunnerScore('${formatCount(_steps)} / ${formatCount(_target)}', fontSize: 72),
         const SizedBox(height: Space.s24),
         LinearProgressIndicator(value: (_steps / _target).clamp(0.0, 1.0)),
         const SizedBox(height: Space.s32),
@@ -130,7 +149,7 @@ class _StepWalkScreenState extends State<StepWalkScreen> {
         children: [
           Text(_habit.title, textAlign: TextAlign.center, style: TypeScale.title),
           const SizedBox(height: Space.s12),
-          Text('Walk $_target steps with the phone on you.',
+          Text('Walk ${formatCount(_target)} steps with the phone on you.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Palette.textSecondary)),
           const SizedBox(height: Space.s24),
@@ -157,9 +176,7 @@ class _StepWalkScreenState extends State<StepWalkScreen> {
     return Scaffold(
       backgroundColor: Palette.deepest,
       appBar: AppBar(),
-      body: SafeArea(
-        child: Padding(padding: const EdgeInsets.all(Space.s24), child: body),
-      ),
+      body: RunnerBody(child: body),
     );
   }
 }
