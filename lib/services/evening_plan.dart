@@ -1,3 +1,5 @@
+import '../models/alarm_config.dart';
+
 /// One planned evening notification.
 class PlannedReminder {
   const PlannedReminder(this.id, this.when, this.title, this.body);
@@ -45,6 +47,45 @@ List<PlannedReminder> planEveningReminders({
       body = 'Tap to tick off today\'s routine and keep your streak going.';
     }
     out.add(PlannedReminder(eveningIdBase + i, when, title, body));
+  }
+  return out;
+}
+
+/// "Check tomorrow's alarm" ids: base + days ahead, 0 = today.
+const alarmCheckIdBase = 50010;
+const alarmCheckPayload = 'open_alarms';
+
+/// Pure planner for the nightly look at the next alarm, [eveningDays] ahead.
+/// Each one names what rings in the 24 hours after it; [clock] writes a time.
+List<PlannedReminder> planAlarmChecks({
+  required DateTime now,
+  required bool enabled,
+  required int minutes,
+  required List<AlarmConfig> alarms,
+  required String Function(DateTime) clock,
+}) {
+  if (!enabled) return const [];
+  final out = <PlannedReminder>[];
+  for (var i = 0; i < eveningDays; i++) {
+    final when = DateTime(
+        now.year, now.month, now.day + i, minutes ~/ 60, minutes % 60);
+    if (!when.isAfter(now)) continue;
+    final end = DateTime(when.year, when.month, when.day + 1, when.hour, when.minute);
+    final rings = [
+      for (final a in alarms)
+        if (a.enabled)
+          // One that doesn't repeat only rings once, counted from now.
+          a.nextOccurrence(a.repeats ? when : now),
+    ].where((t) => t.isAfter(when) && !t.isAfter(end)).toSet().toList()
+      ..sort();
+    out.add(rings.isEmpty
+        ? PlannedReminder(alarmCheckIdBase + i, when,
+            'No alarm set for the morning', 'Tap to set one.')
+        : PlannedReminder(
+            alarmCheckIdBase + i,
+            when,
+            '${rings.length == 1 ? 'Next alarm' : 'Next alarms'}: ${rings.map(clock).join(', ')}',
+            'Is that right for tomorrow? Tap to change it.'));
   }
   return out;
 }

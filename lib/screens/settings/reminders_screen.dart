@@ -12,6 +12,7 @@ class RemindersScreen extends StatelessWidget {
   Widget build(BuildContext context) => const Scaffold(
         body: CollapsingPage(title: 'Reminders', slivers: [
           SliverToBoxAdapter(child: EveningReminderSettings()),
+          SliverToBoxAdapter(child: AlarmCheckSettings()),
           SliverToBoxAdapter(child: WeeklyReviewSettings()),
         ]),
       );

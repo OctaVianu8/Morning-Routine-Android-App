@@ -26,6 +26,8 @@ Built with Flutter: Android today, iOS from the same codebase.
   Finishing the alarm ticks off "Do pushups" automatically. An evening
   reminder (default 21:00, configurable) fires only on days when not
   everything is ticked; tapping it opens the Today checklist.
+- **Alarm check** – every night at 23:00 (configurable) a notification shows when your
+  next alarm rings, or that none is set. Tapping it opens the Alarms tab.
 - **App and website limits** – give a group of apps and websites one daily
   budget (minutes, opens, blocked hours). When it runs out a block screen opens;
   20 pushups buy 5 more minutes, at most twice a day per limit, for that day only.

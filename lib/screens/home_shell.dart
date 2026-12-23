@@ -18,25 +18,31 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
   final _openToday = ReminderService.instance.openTodayRequest;
+  final _openAlarms = ReminderService.instance.openAlarmsRequest;
 
   @override
   void initState() {
     super.initState();
-    _openToday.addListener(_consumeOpenToday);
+    _openToday.addListener(_consumeRequests);
+    _openAlarms.addListener(_consumeRequests);
     // Cold start: the tap may have been recorded before this widget existed.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _consumeOpenToday());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _consumeRequests());
   }
 
   @override
   void dispose() {
-    _openToday.removeListener(_consumeOpenToday);
+    _openToday.removeListener(_consumeRequests);
+    _openAlarms.removeListener(_consumeRequests);
     super.dispose();
   }
 
-  void _consumeOpenToday() {
-    if (!_openToday.value || !mounted) return;
-    _openToday.value = false;
-    setState(() => _index = 0);
+  void _consumeRequests() {
+    if (!mounted) return;
+    for (final (request, tab) in [(_openToday, 0), (_openAlarms, 1)]) {
+      if (!request.value) continue;
+      request.value = false;
+      setState(() => _index = tab);
+    }
   }
 
   @override

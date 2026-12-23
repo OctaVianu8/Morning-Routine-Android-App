@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:morning_glory/models/alarm_config.dart';
 import 'package:morning_glory/models/app_settings.dart';
 import 'package:morning_glory/screens/home_shell.dart';
 import 'package:morning_glory/services/app_state.dart';
 import 'package:morning_glory/services/evening_plan.dart';
+import 'package:morning_glory/services/reminder_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -49,14 +51,80 @@ void main() {
     });
   });
 
+  group('planAlarmChecks', () {
+    // Thursday 24 December 2026.
+    List<PlannedReminder> checks(List<AlarmConfig> alarms,
+            {DateTime? now, bool enabled = true, int minutes = 23 * 60}) =>
+        planAlarmChecks(
+            now: now ?? DateTime(2026, 12, 24, 12),
+            enabled: enabled,
+            minutes: minutes,
+            alarms: alarms,
+            clock: (t) => '${t.hour}:${t.minute}');
+    final weekdays = AlarmConfig(id: 1, hour: 7, minute: 30, weekdays: {1, 2, 3, 4, 5});
+
+    test('names what rings the next morning, night by night', () {
+      final p = checks([weekdays]);
+      expect(p, hasLength(7));
+      expect(p.first.when, DateTime(2026, 12, 24, 23));
+      expect(p[0].title, 'Next alarm: 7:30'); // Friday
+      expect(p[1].title, 'No alarm set for the morning'); // Saturday
+      expect(p[3].title, 'Next alarm: 7:30'); // Monday
+    });
+    test('several alarms in order; off ones are left out', () {
+      final p = checks([
+        AlarmConfig(id: 2, hour: 9, minute: 15, weekdays: {5}),
+        weekdays,
+        AlarmConfig(id: 3, hour: 6, minute: 0, weekdays: {5}, enabled: false),
+      ]);
+      expect(p.first.title, 'Next alarms: 7:30, 9:15');
+    });
+    test('a one-time alarm is only named on the night before it', () {
+      final p = checks([AlarmConfig(id: 4, hour: 9, minute: 45)]);
+      expect(p[0].title, 'Next alarm: 9:45');
+      expect(p[1].title, 'No alarm set for the morning');
+      // Rings this afternoon, so not the morning after.
+      expect(checks([AlarmConfig(id: 4, hour: 15, minute: 0)]).first.title,
+          'No alarm set for the morning');
+    });
+    test('after midnight, passed and off', () {
+      expect(checks([weekdays], minutes: 30).first.title, 'Next alarm: 7:30');
+      expect(checks([], now: DateTime(2026, 12, 24, 23, 30)), hasLength(6));
+      expect(checks([weekdays], enabled: false), isEmpty);
+    });
+    test('ids do not meet the evening ones', () {
+      expect(checks([]).map((p) => p.id).toSet(), {for (var i = 0; i < 7; i++) 50010 + i});
+    });
+  });
+
+  testWidgets('tapping the alarm check opens the Alarms tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = await AppState.load();
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: state, child: const MaterialApp(home: HomeShell())));
+    await tester.pump();
+    ReminderService.instance.handlePayload(alarmCheckPayload);
+    await tester.pump();
+    expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+    expect(ReminderService.instance.openAlarmsRequest.value, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('AppSettings evening round trip and legacy', () {
-    const s = AppSettings(eveningReminderEnabled: false, eveningReminderMinutes: 1234);
+    const s = AppSettings(
+        eveningReminderEnabled: false,
+        eveningReminderMinutes: 1234,
+        alarmCheckEnabled: false,
+        alarmCheckMinutes: 1300);
     final r = AppSettings.fromJson(s.toJson());
+    expect([r.alarmCheckEnabled, r.alarmCheckMinutes], [false, 1300]);
     expect(r.eveningReminderEnabled, false);
     expect(r.eveningReminderMinutes, 1234);
     final legacy = AppSettings.fromJson({'pushupTarget': 10});
     expect(legacy.eveningReminderEnabled, true);
     expect(legacy.eveningReminderMinutes, 21 * 60);
+    expect([legacy.alarmCheckEnabled, legacy.alarmCheckMinutes], [true, 23 * 60]);
     expect(s.copyWith(eveningReminderMinutes: 60).eveningReminderMinutes, 60);
   });
 

@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (226 phone,
+- Always finish with `flutter analyze` clean and all tests green (232 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -183,7 +183,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   WRITE_CALENDAR is declared. The app only reads, so `MainActivity` requests
   READ_CALENDAR itself over the `morning_glory/calendar` channel.
 - **Notification ids:** habit reminders use ids ≥ 100000, evening reminders
-  50000–50006, interactive habits 60000–60099 (focus done = 60000), friend
+  50000–50006, alarm checks 50010–50016, interactive habits 60000–60099 (focus done = 60000), friend
   nudges 60100–60999, limit warning 61000, weekly review 61010. Don't `cancelAll()`.
 - **Notification icon:** use `ic_notification`, never the launcher icon: Android keeps
   only the outline, and the launcher icon's is a solid shape.
@@ -231,6 +231,8 @@ wake signal's outcome.
   Settings), calendar and habits + streak. No alarm/sleep facts.
 - **Evening reminder:** 21:00 by default (configurable), only on days not
   everything is ticked; tapping opens the checklist (no "all done" button).
+- **Alarm check (2026-12-24):** every night at 23:00 (configurable), a notification names the alarms of the next
+  24 hours, or says none is set; tapping opens the Alarms tab.
 - **Streak and habit changes:** each day is judged by the habits enabled on that
   day (`requiredHabits` in `AppState`), so a new habit counts only from the day it
   is added.

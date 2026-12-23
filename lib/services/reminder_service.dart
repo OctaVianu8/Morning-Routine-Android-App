@@ -10,6 +10,7 @@ import '../models/app_settings.dart';
 import '../models/habit.dart';
 import 'app_state.dart';
 import 'evening_plan.dart';
+import 'time_format.dart';
 import 'weekly_review.dart';
 
 /// Daily habit reminders as local notifications. Never throws.
@@ -24,6 +25,9 @@ class ReminderService {
   /// tab; HomeShell consumes it (and resets it to false).
   final ValueNotifier<bool> openTodayRequest = ValueNotifier<bool>(false);
 
+  /// The same for the nightly alarm check and the Alarms tab.
+  final ValueNotifier<bool> openAlarmsRequest = ValueNotifier<bool>(false);
+
   /// Set by a tap on the weekly notification; main.dart consumes it.
   final ValueNotifier<bool> openReviewRequest = ValueNotifier<bool>(false);
 
@@ -32,6 +36,7 @@ class ReminderService {
   @visibleForTesting
   void handlePayload(String? payload) {
     if (payload == eveningPayload) openTodayRequest.value = true;
+    if (payload == alarmCheckPayload) openAlarmsRequest.value = true;
     if (payload == reviewPayload) openReviewRequest.value = true;
   }
 
@@ -211,6 +216,55 @@ class ReminderService {
       }
     } catch (e) {
       debugPrint('ReminderService.syncEvening failed: $e');
+    }
+  }
+
+  Future<void> _alarmChecks = Future.value();
+
+  /// Re-plans the nightly alarm checks. One at a time, so an older plan can't
+  /// overwrite a newer one. Never throws.
+  Future<void> syncAlarmChecks(AppState app) =>
+      _alarmChecks = _alarmChecks.then((_) => _syncAlarmChecks(app));
+
+  Future<void> _syncAlarmChecks(AppState app) async {
+    try {
+      if (!_inited) await init();
+      if (!_inited) return;
+      final use24h = PlatformDispatcher.instance.alwaysUse24HourFormat;
+      final plan = planAlarmChecks(
+        now: DateTime.now(),
+        enabled: app.settings.alarmCheckEnabled,
+        minutes: app.settings.alarmCheckMinutes,
+        alarms: app.alarms,
+        clock: (t) => clockText(t.hour, t.minute, use24h: use24h),
+      );
+      for (var i = 0; i < eveningDays; i++) {
+        await _plugin.cancel(id: alarmCheckIdBase + i);
+      }
+      for (final p in plan) {
+        await _plugin.zonedSchedule(
+          id: p.id,
+          title: p.title,
+          body: p.body,
+          scheduledDate: tz.TZDateTime(tz.local, p.when.year, p.when.month,
+              p.when.day, p.when.hour, p.when.minute),
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'alarm_check',
+              'Alarm check',
+              channelDescription: 'Shows your next alarm before you go to bed',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+            ),
+            iOS: DarwinNotificationDetails(),
+          ),
+          // Too late is useless here: you'd be asleep.
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: alarmCheckPayload,
+        );
+      }
+    } catch (e) {
+      debugPrint('ReminderService.syncAlarmChecks failed: $e');
     }
   }
 

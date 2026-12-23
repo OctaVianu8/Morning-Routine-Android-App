@@ -20,6 +20,8 @@ class AppSettings {
     this.smartWakeDryRun = true,
     this.eveningReminderEnabled = true,
     this.eveningReminderMinutes = 21 * 60,
+    this.alarmCheckEnabled = true,
+    this.alarmCheckMinutes = 23 * 60,
     this.weeklyReviewEnabled = true,
     this.weeklyReviewMinutes = 19 * 60,
     this.ttsEngine,
@@ -79,6 +81,10 @@ class AppSettings {
   /// Minutes after midnight for the evening nudge.
   final int eveningReminderMinutes;
 
+  /// Nightly notification that shows the next alarm.
+  final bool alarmCheckEnabled;
+  final int alarmCheckMinutes;
+
   /// Sunday notification that opens the weekly review.
   final bool weeklyReviewEnabled;
   final int weeklyReviewMinutes;
@@ -118,6 +124,8 @@ class AppSettings {
     bool? smartWakeDryRun,
     bool? eveningReminderEnabled,
     int? eveningReminderMinutes,
+    bool? alarmCheckEnabled,
+    int? alarmCheckMinutes,
     bool? weeklyReviewEnabled,
     int? weeklyReviewMinutes,
     String? ttsEngine,
@@ -150,6 +158,8 @@ class AppSettings {
         smartWakeDryRun: smartWakeDryRun ?? this.smartWakeDryRun,
         eveningReminderEnabled: eveningReminderEnabled ?? this.eveningReminderEnabled,
         eveningReminderMinutes: eveningReminderMinutes ?? this.eveningReminderMinutes,
+        alarmCheckEnabled: alarmCheckEnabled ?? this.alarmCheckEnabled,
+        alarmCheckMinutes: alarmCheckMinutes ?? this.alarmCheckMinutes,
         weeklyReviewEnabled: weeklyReviewEnabled ?? this.weeklyReviewEnabled,
         weeklyReviewMinutes: weeklyReviewMinutes ?? this.weeklyReviewMinutes,
         ttsEngine: clearTtsEngine ? null : (ttsEngine ?? this.ttsEngine),
@@ -181,6 +191,8 @@ class AppSettings {
         'smartWakeDryRun': smartWakeDryRun,
         'eveningReminderEnabled': eveningReminderEnabled,
         'eveningReminderMinutes': eveningReminderMinutes,
+        'alarmCheckEnabled': alarmCheckEnabled,
+        'alarmCheckMinutes': alarmCheckMinutes,
         'weeklyReviewEnabled': weeklyReviewEnabled,
         'weeklyReviewMinutes': weeklyReviewMinutes,
         'ttsEngine': ttsEngine,
@@ -211,6 +223,8 @@ class AppSettings {
         smartWakeDryRun: j['smartWakeDryRun'] as bool? ?? true,
         eveningReminderEnabled: j['eveningReminderEnabled'] as bool? ?? true,
         eveningReminderMinutes: j['eveningReminderMinutes'] as int? ?? 21 * 60,
+        alarmCheckEnabled: j['alarmCheckEnabled'] as bool? ?? true,
+        alarmCheckMinutes: j['alarmCheckMinutes'] as int? ?? 23 * 60,
         weeklyReviewEnabled: j['weeklyReviewEnabled'] as bool? ?? true,
         weeklyReviewMinutes: j['weeklyReviewMinutes'] as int? ?? 19 * 60,
         ttsEngine: j['ttsEngine'] as String?,
