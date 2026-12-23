@@ -54,6 +54,7 @@ Everything from 1.2 stays. New:
 - `answerWhy` `{id, reason}` -> bool. `reason`: `reply|post|lookup|bored`. Records it and lets
   the limit open; the 5-minute check-in starts with use.
 - `extendVisit` `{id}` -> bool. Another 5 minutes until the next check-in.
+- `endVisit` `{id}` -> bool. For Leave: the next opening asks again, even within 30 s.
 - `weekly` `{weeksAgo: 0 or 1}` -> JSON `{"days": n, "apps": {}, "sites": {}, "earns": n,
   "reasons": {limitId: {reason: n}}}` for 7 days; week 0 ends today. `days` = days that have data.
 - Notes are kept natively because Flutter's own preferences file is part of Google backup:
@@ -63,9 +64,9 @@ Android rules:
 - A Why question holds the limit until answered: leaving and opening it again asks again.
   Blocks (always, hours, minutes, opens) come before Why; a focus block before everything.
 - An unanswered question adds no open and no used time. An answer counts one open.
-- For a site, use the same route as a block (leave the page, then show the screen). The
-  native side keeps nothing of the page; the user goes back to the browser.
-- A visit ends after 30 s away. The next opening asks again.
+- For a site, Why and check-in open over the browser WITHOUT leaving the page. `package` is
+  the browser, so `openApp` brings the same page back. Only blocks leave the page.
+- A visit ends after 30 s away (time on the check-in screen itself does not count as away). The next opening asks again.
 - Check-in counts used time in that visit, and never fires in a visit that was not asked.
 - Reasons and earns are in the day data (30 days, excluded from backup); notes are in an
   excluded file. `deleteUsage` clears reasons, keeps today's counters and notes.
