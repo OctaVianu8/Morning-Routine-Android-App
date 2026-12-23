@@ -1,9 +1,15 @@
 name: Release
 
-# Push a tag such as v1.1.0 (it must match pubspec.yaml) to publish both APKs.
+# Every push to main that passes the tests publishes a release with both APKs.
+# Changes to Markdown files alone don't.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths-ignore: ['**.md']
+
+# One release at a time; a newer push waits instead of cancelling this one.
+concurrency:
+  group: release
 
 permissions:
   contents: read
@@ -22,14 +28,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check that the tag matches pubspec.yaml
+      - name: Work out the version
         run: |
           version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version $version"
-            exit 1
-          fi
+          # Android only installs an update whose build number isn't lower. The
+          # offset keeps these above the hand-built APKs.
+          build=$((GITHUB_RUN_NUMBER + 100))
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "BUILD=$build" >> "$GITHUB_ENV"
+          echo "TAG=v$version-$build" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -49,7 +56,7 @@ jobs:
           fi
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --release --target-platform android-arm64
+      - run: flutter build apk --release --target-platform android-arm64 --build-number "$BUILD"
       - run: ./gradlew :app:assembleRelease
         working-directory: wear
       - name: Publish the GitHub release
@@ -58,7 +65,7 @@ jobs:
         run: |
           watch=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' wear/app/build.gradle.kts)
           mkdir dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/MorningGlory-phone-$VERSION.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/MorningGlory-phone-$VERSION-$BUILD.apk"
           cp wear/app/build/outputs/apk/release/app-release.apk "dist/MorningGlory-watch-$watch.apk"
-          gh release create "$GITHUB_REF_NAME" dist/*.apk --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes --title "MorningGlory $VERSION"
+          gh release create "$TAG" dist/*.apk --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --generate-notes --title "MorningGlory $VERSION ($BUILD)"
