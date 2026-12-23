@@ -7,6 +7,7 @@ import '../models/limit.dart';
 import '../services/app_state.dart';
 import '../services/habit_runner.dart';
 import '../services/time_format.dart';
+import '../widgets/limit_sheets.dart';
 import 'alarm_edit_screen.dart' show DayToggle, dayNames;
 import 'habits_edit_screen.dart' show pickBlockedApps;
 
@@ -53,6 +54,7 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
   late final _opens = TextEditingController(text: '${_start?.opens ?? ''}');
   late bool _hoursOn = _start?.hours != null;
   late bool _asksWhy = _start?.asksWhy ?? false;
+  late Strictness _strictness = _start?.strictness ?? Strictness.flexible;
   late final Set<int> _days = {
     ..._start?.hours?.days ?? {1, 2, 3, 4, 5, 6, 7}
   };
@@ -128,7 +130,7 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
     });
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_addSite()) return;
     final always = _time == _Time.always;
     final name = _name.text.trim();
@@ -157,8 +159,9 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
       return;
     }
     final app = context.read<AppState>();
-    final limit = AppLimit(
-          id: _old?.id ?? newLimitId(),
+    final id = _old?.id ?? newLimitId();
+    AppLimit make([String? preset]) => AppLimit(
+          id: id,
           name: name,
           packages: _packages,
           sites: _sites,
@@ -170,29 +173,25 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
           opens: opens,
           hours: hours ? LimitHours(days: _days, from: _from, to: _to) : null,
           asksWhy: !always && _asksWhy,
+          preset: preset,
+          strictness: _strictness,
         );
     // Still the same rules as its preset, or custom from now on.
     final preset = app.limitPresets
-        .where((p) => p.id == _start?.preset && limit.follows(p))
+        .where((p) => p.id == _start?.preset && make().follows(p))
         .firstOrNull;
-    app.upsertLimit(preset == null ? limit : limit.withPreset(preset));
+    final limit = make(preset?.id);
+    if (_old != null) return _change(limit, 'Limit saved');
+    app.upsertLimit(limit);
+    sayWithUndo(ScaffoldMessenger.of(context), 'Limit added',
+        () => app.deleteLimit(id));
     Navigator.of(context).pop();
   }
 
-  void _delete() {
-    final app = context.read<AppState>();
-    final limit = _old!;
-    final index = app.limits.indexWhere((l) => l.id == limit.id);
-    app.deleteLimit(limit.id);
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content: const Text('Limit deleted'),
-        persist: false,
-        action: SnackBarAction(
-            label: 'Undo', onPressed: () => app.restoreLimit(limit, index)),
-      ));
-    Navigator.of(context).pop();
+  Future<void> _change(AppLimit? limit, String done) async {
+    if (await requestLimitChange(context, _old!.id, limit, done) && mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   Widget _chip(String label, VoidCallback onDeleted) => InputChip(
@@ -223,7 +222,7 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
             IconButton(
                 icon: const Icon(Icons.delete_sharp),
                 tooltip: 'Delete',
-                onPressed: _delete),
+                onPressed: () => _change(null, 'Limit deleted')),
         ],
       ),
       // Not a ListView: every field must stay built to keep its error visible.
@@ -337,6 +336,20 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
                 }),
               ),
             ],
+            const SectionHeader('How hard to change', padding: header),
+            RadioGroup<Strictness>(
+              groupValue: _strictness,
+              onChanged: (v) => setState(() => _strictness = v ?? _strictness),
+              child: Column(children: [
+                for (final s in Strictness.values)
+                  RadioListTile<Strictness>(
+                    value: s,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(s.label),
+                    subtitle: Text(s.about),
+                  ),
+              ]),
+            ),
             if (_error != null) ...[
               const SizedBox(height: Space.s16),
               Semantics(

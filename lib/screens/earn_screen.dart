@@ -11,11 +11,11 @@ import '../services/habit_runner.dart';
 import '../services/sound_service.dart';
 import '../services/tts_service.dart';
 
-/// Pushups for extra minutes. Camera only: no math here, and leaving is free.
-/// Pops true when the time was added.
+/// Pushups for extra minutes, or without a [limitId] for changing a Locked
+/// limit. Camera only: no math here, and leaving is free. Pops true when done.
 class EarnScreen extends StatefulWidget {
-  const EarnScreen({super.key, required this.limitId});
-  final String limitId;
+  const EarnScreen({super.key, this.limitId});
+  final String? limitId;
 
   /// Set when an alarm closes this screen: its own screen has already taken
   /// the orientation and system UI, so leave them alone.
@@ -26,6 +26,7 @@ class EarnScreen extends StatefulWidget {
 }
 
 class _EarnScreenState extends State<EarnScreen> {
+  late final _goal = widget.limitId == null ? unlockPushups : earnPushups;
   int _count = 0;
   PushupPhase _phase = PushupPhase.noBody;
   bool _cameraProblem = false;
@@ -54,14 +55,15 @@ class _EarnScreenState extends State<EarnScreen> {
     if (_finished || !mounted) return;
     setState(() => _count = count);
     SoundService.instance.chime();
-    if (count < earnPushups) {
+    if (count < _goal) {
       if (context.read<AppState>().settings.countAloud) {
         TtsService.instance.speak('$count');
       }
       return;
     }
     _finished = true;
-    final ok = await HabitRunner.instance.earn(widget.limitId);
+    final id = widget.limitId;
+    final ok = id == null || await HabitRunner.instance.earn(id);
     if (!mounted) return;
     setState(() => _earned = ok);
     if (!ok) return;
@@ -90,7 +92,9 @@ class _EarnScreenState extends State<EarnScreen> {
               const SizedBox(height: Space.s16),
               Text(
                   ok
-                      ? '$earnMinutes more minutes'
+                      ? widget.limitId == null
+                          ? 'Unlocked'
+                          : '$earnMinutes more minutes'
                       : "Couldn't add extra time",
                   textAlign: TextAlign.center,
                   style: TypeScale.title),
@@ -138,11 +142,11 @@ class _EarnScreenState extends State<EarnScreen> {
                       children: [
                         Semantics(
                           liveRegion: true,
-                          label: '$_count of $earnPushups pushups',
+                          label: '$_count of $_goal pushups',
                           excludeSemantics: true,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text('$_count / $earnPushups',
+                            child: Text('$_count / $_goal',
                                 style: TypeScale.scoreboard.copyWith(
                                     fontSize: compact ? 64 : 112,
                                     color: Palette.accent)),
@@ -151,7 +155,7 @@ class _EarnScreenState extends State<EarnScreen> {
                         const SizedBox(height: Space.s8),
                         ExcludeSemantics(
                           child: LinearProgressIndicator(
-                              value: (_count / earnPushups).clamp(0.0, 1.0),
+                              value: (_count / _goal).clamp(0.0, 1.0),
                               minHeight: Space.s8,
                               color: Palette.accent),
                         ),
@@ -170,7 +174,9 @@ class _EarnScreenState extends State<EarnScreen> {
             child: Align(
               alignment: Alignment.topRight,
               child: IconButton(
-                tooltip: 'Leave without extra time',
+                tooltip: widget.limitId == null
+                    ? 'Leave without changing'
+                    : 'Leave without extra time',
                 icon: const Icon(Icons.close_sharp),
                 color: Palette.text,
                 onPressed: () => Navigator.of(context).pop(false),

@@ -121,11 +121,13 @@ class _BlockedScreenState extends State<BlockedScreen>
       };
 
   /// Why there is no earn button; null when nothing needs saying.
-  String? _noEarn(LimitStatus s) => switch (s.blocked) {
+  String? _noEarn(LimitStatus s, AppLimit? limit) => switch (s.blocked) {
         null => null,
         // The reason above already says until when.
         'hours' => 'No extra time during blocked hours.',
         'always' => 'No extra time for this one.',
+        _ when limit?.strictness == Strictness.locked =>
+          'This limit is Locked: no extra time.',
         _ => s.earnsLeft > 0
             ? 'No extra time right now.'
             : 'No more extra time today.',
@@ -204,8 +206,8 @@ class _BlockedScreenState extends State<BlockedScreen>
               const SizedBox(height: Space.s8),
               Text('${s.earnsLeft} of $earnsPerDay left today',
                   textAlign: TextAlign.center, style: secondary),
-            ] else if (s != null && _noEarn(s) != null)
-              Text(_noEarn(s)!,
+            ] else if (s != null && _noEarn(s, limit) != null)
+              Text(_noEarn(s, limit)!,
                   textAlign: TextAlign.center, style: secondary),
             // Below the main button, so a long note never pushes it away.
             const FutureNote(),

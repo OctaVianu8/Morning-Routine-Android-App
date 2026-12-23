@@ -434,7 +434,7 @@ void main() {
           setUp: (s) => s.upsertLimit(_social),
         );
         await _tap(tester, find.text('Scroll'));
-        await _tap(tester, find.text('Strict'));
+        await _tap(tester, find.text('Strict · Firm'));
         var l = state.limits.single;
         expect(
           [l.id, l.name, l.packages, l.sites, l.minutes, l.opens, l.preset],
@@ -450,7 +450,7 @@ void main() {
         );
 
         await _tap(tester, find.text('Scroll'));
-        expect(find.text('Strict · current'), findsOneWidget);
+        expect(find.text('Strict · Firm · current'), findsOneWidget);
         await _tap(tester, find.text('Customize...'));
         await _tap(tester, find.text('Save'));
         expect(state.limits.single.preset, 'strict', reason: 'unchanged');
@@ -462,7 +462,8 @@ void main() {
           find.widgetWithText(SwitchListTile, "Ask why I'm opening it"),
         );
         await _tap(tester, find.text('Save'));
-        l = state.limits.single;
+        // The preset made it Firm, so asking less waits.
+        l = state.limits.single.pending!.limit!;
         expect([l.asksWhy, l.preset], [false, null]);
       },
     );
@@ -1089,6 +1090,23 @@ void main() {
         await scrollThrough(tester);
       });
     }
+
+    testWidgets('a Locked limit with a waiting change', (tester) async {
+      await small(tester, _limitsTab);
+      final app = tester.element(find.byType(LimitsScreen)).read<AppState>();
+      final l = app.limits.single.withPreset(const LimitPreset(
+          id: 'x', name: 'X', minutes: 5, strictness: Strictness.locked));
+      app.upsertLimit(l);
+      app.changeLimit('s', null);
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.text('Scroll'));
+      expect(find.textContaining(': deleted'), findsOneWidget);
+      await _tap(tester, find.text('Scroll'));
+      await _scrollTo(tester, find.text('Delete'));
+      await _tap(tester, find.text('Delete'));
+      expect(find.text('50 pushups'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('bored step', (tester) async {
       await small(tester, const WhyScreen(limitId: 's'));

@@ -19,6 +19,7 @@ data class Limit(
     val opens: Int?,
     val hours: Hours?,
     val asksWhy: Boolean = false,
+    val locked: Boolean = false, // no extra minutes
 ) {
     fun covers(t: Target) =
         t.pkg in packages || (t.site != null && sites.any { BrowserAddress.matches(t.site, it) })
@@ -85,7 +86,7 @@ object LimitRules {
         }
         return Status(
             c.usedMs / 1000, c.opens, (MAX_EARNS - c.earns).coerceAtLeast(0), msLeft, reason, until,
-            (reason == Reason.MINUTES || reason == Reason.OPENS) && c.earns < MAX_EARNS,
+            !limit.locked && (reason == Reason.MINUTES || reason == Reason.OPENS) && c.earns < MAX_EARNS,
         )
     }
 
@@ -146,6 +147,7 @@ object LimitRules {
             id, o.optString("name"), strings("packages"),
             strings("sites").map { BrowserAddress.siteOf(it) ?: it.lowercase() }.toSet(),
             count("minutes"), count("opens"), hours, o.optBoolean("asksWhy", false),
+            o.optString("strictness") == "locked",
         )
     }
 

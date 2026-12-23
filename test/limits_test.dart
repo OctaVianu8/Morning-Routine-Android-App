@@ -178,6 +178,7 @@ void main() {
       'opens': 5,
       'hours': {'days': [1, 7], 'from': 1320, 'to': 420},
       'asksWhy': false,
+      'strictness': 'flexible',
     });
     expect(AppLimit.fromJson(json).toJson(), _news.toJson());
     final bare = AppLimit.fromJson({'id': 'x'});

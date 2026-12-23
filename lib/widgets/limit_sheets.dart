@@ -5,6 +5,8 @@ import '../design/components.dart';
 import '../models/app_pairs.dart';
 import '../models/limit.dart';
 import '../screens/alarm_edit_screen.dart' show dayNames;
+import '../screens/blocked_screen.dart' show limitRoute;
+import '../screens/earn_screen.dart';
 import '../screens/habits_edit_screen.dart' show pickBlockedApps;
 import '../screens/limit_edit_screen.dart';
 import '../services/app_state.dart';
@@ -55,7 +57,92 @@ Future<T?> _sheet<T>(BuildContext context, List<Widget> children) =>
       ),
     );
 
-void _say(ScaffoldMessengerState messenger, String text, VoidCallback undo) {
+/// "Balanced · Flexible"
+String limitLabel(AppLimit limit, List<LimitPreset> presets) {
+  final preset =
+      presets.where((p) => p.id == limit.preset && limit.follows(p)).firstOrNull;
+  return '${preset?.name ?? 'Custom'} · ${limit.strictness.label}';
+}
+
+String _fromText(DateTime from) {
+  final now = DateTime.now();
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  return DateUtils.isSameDay(from, tomorrow)
+      ? 'tomorrow'
+      : formatShortDate(from);
+}
+
+/// "From tomorrow: 60 min a day"
+String pendingText(BuildContext context, AppLimit limit) {
+  final next = limit.pending!.limit;
+  String rules(AppLimit l) => rulesText(context,
+      minutes: l.minutes, opens: l.opens, hours: l.hours, asksWhy: l.asksWhy);
+  final what = next == null
+      ? 'deleted'
+      : [
+          if (rules(next) != rules(limit)) rules(next),
+          if (!limit.packages.every(next.coversApp) ||
+              !limit.sites.every(next.coversSite))
+            'fewer apps or websites',
+          if (next.strictness != limit.strictness) next.strictness.label,
+        ].join(', ');
+  return 'From ${_fromText(limit.pending!.from)}: $what';
+}
+
+/// Every change to an existing limit; a null [next] deletes it. A Locked one
+/// asks for the pushups first. False when the user backed out.
+Future<bool> requestLimitChange(
+    BuildContext context, String id, AppLimit? next, String done) async {
+  final app = context.read<AppState>();
+  final messenger = ScaffoldMessenger.of(context);
+  final nav = Navigator.of(context);
+  final index = app.limits.indexWhere((l) => l.id == id);
+  if (index < 0) return false;
+  final before = app.limits[index];
+  var unlocked = false;
+  if (before.strictness == Strictness.locked &&
+      (next == null || next.isEasierThan(before))) {
+    final pushups = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text('${before.name} is Locked'),
+        content: const Text(
+            "Making it easier takes $unlockPushups pushups. If you can't do them, it changes in $lockedWaitDays days."),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Keep it')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Wait $lockedWaitDays days')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('$unlockPushups pushups')),
+        ],
+      ),
+    );
+    if (pushups == null || !nav.mounted) return false;
+    if (pushups) {
+      unlocked =
+          await nav.push<bool>(limitRoute<bool>((_) => const EarnScreen())) ??
+              false;
+      if (!unlocked) return false;
+    }
+  }
+  final from = app.changeLimit(id, next, unlocked: unlocked);
+  sayWithUndo(
+      messenger,
+      from == null
+          ? done
+          : '${before.name} changes ${from.difference(DateTime.now()).inHours < 24 ? 'at midnight' : 'on ${_fromText(from)}'}',
+      () => app.limits.any((l) => l.id == id)
+          ? app.upsertLimit(before)
+          : app.restoreLimit(before, index));
+  return true;
+}
+
+void sayWithUndo(ScaffoldMessengerState messenger, String text, VoidCallback undo) {
   messenger
     ..clearSnackBars()
     ..showSnackBar(SnackBar(
@@ -81,12 +168,17 @@ List<Widget> _presetButtons(BuildContext context, List<LimitPreset> presets,
           final chosen = current != null &&
               current.preset == p.id &&
               current.follows(p);
+          final strictness = current != null &&
+                  current.strictness.index > p.strictness.index
+              ? current.strictness
+              : p.strictness;
           final child = Padding(
             padding: const EdgeInsets.symmetric(vertical: Space.s8),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(
                   [
                     p.name,
+                    if (strictness != Strictness.flexible) strictness.label,
                     if (p == suggested) 'suggested',
                     if (chosen) 'current',
                   ].join(' · '),
@@ -151,7 +243,7 @@ Future<void> newLimitSheet(BuildContext context,
           final limit = blank().withPreset(p);
           app.upsertLimit(limit);
           Navigator.pop(sheet);
-          _say(messenger, '$name: ${p.name}', () => app.deleteLimit(limit.id));
+          sayWithUndo(messenger, '$name: ${p.name}', () => app.deleteLimit(limit.id));
         }),
         TextButton(
           onPressed: () {
@@ -247,23 +339,24 @@ Future<void> addLimitSheet(BuildContext context) async {
 /// Tapping a limit: switch its preset, edit it or delete it.
 Future<void> limitSheet(BuildContext context, AppLimit limit) {
   final app = context.read<AppState>();
-  final messenger = ScaffoldMessenger.of(context);
   final nav = Navigator.of(context);
   return _sheet<void>(context, [
     Builder(builder: (sheet) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _title(
             limit.name,
-            rulesText(sheet,
-                minutes: limit.minutes,
-                opens: limit.opens,
-                hours: limit.hours,
-                asksWhy: limit.asksWhy)),
+            [
+              limitLabel(limit, app.limitPresets),
+              rulesText(sheet,
+                  minutes: limit.minutes,
+                  opens: limit.opens,
+                  hours: limit.hours,
+                  asksWhy: limit.asksWhy),
+            ].join('\n')),
         ..._presetButtons(sheet, app.limitPresets, (p) {
-          app.upsertLimit(limit.withPreset(p));
           Navigator.pop(sheet);
-          _say(messenger, '${limit.name}: ${p.name}',
-              () => app.upsertLimit(limit));
+          requestLimitChange(
+              context, limit.id, limit.withPreset(p), '${limit.name}: ${p.name}');
         }, current: limit),
         TextButton(
           onPressed: () {
@@ -275,11 +368,8 @@ Future<void> limitSheet(BuildContext context, AppLimit limit) {
         TextButton(
           style: TextButton.styleFrom(foregroundColor: Palette.negative),
           onPressed: () {
-            final index = app.limits.indexWhere((l) => l.id == limit.id);
-            app.deleteLimit(limit.id);
             Navigator.pop(sheet);
-            _say(messenger, 'Limit deleted',
-                () => app.restoreLimit(limit, index));
+            requestLimitChange(context, limit.id, null, 'Limit deleted');
           },
           child: const Text('Delete'),
         ),

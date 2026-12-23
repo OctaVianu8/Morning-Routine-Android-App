@@ -88,6 +88,7 @@ class _LimitsScreenState extends State<LimitsScreen>
   }
 
   Future<void> _refresh() async {
+    context.read<AppState>().applyDueLimits(); // left open past midnight
     final request = ++_request;
     final runner = HabitRunner.instance;
     final on = await runner.blockerEnabled();
@@ -234,6 +235,8 @@ class _LimitsScreenState extends State<LimitsScreen>
                   Space.gutter, Space.s12, Space.gutter, 0),
               child: _LimitPlate(
                 limit: l,
+                label: limitLabel(l, app.limitPresets),
+                onCancel: () => app.cancelPendingLimit(l.id),
                 status: on == true ? (_status?[l.id]) : null,
                 onTap: () => limitSheet(context, l),
               ),
@@ -366,9 +369,15 @@ class _LimitsScreenState extends State<LimitsScreen>
 
 class _LimitPlate extends StatelessWidget {
   const _LimitPlate(
-      {required this.limit, required this.status, required this.onTap});
+      {required this.limit,
+      required this.label,
+      required this.status,
+      required this.onTap,
+      required this.onCancel});
 
   final AppLimit limit;
+  final String label;
+  final VoidCallback onCancel;
 
   /// Null when there are no numbers to show.
   final LimitStatus? status;
@@ -420,6 +429,7 @@ class _LimitPlate extends StatelessWidget {
               if (s != null) Text(_state(context, s), style: TypeScale.value),
             ],
           ),
+          Text(label, style: small),
           Text(targets, style: small),
           if (s == null) Text(rules, style: small),
           if (s != null && minutes > 0) ...[
@@ -435,6 +445,14 @@ class _LimitPlate extends StatelessWidget {
           if (s != null && opens != null)
             Text('${(opens - s.opens).clamp(0, opens)} of $opens opens left',
                 style: small),
+          if (limit.pending != null)
+            Row(children: [
+              Expanded(child: Text(pendingText(context, limit), style: small)),
+              TextButton(
+                  onPressed: onCancel,
+                  child: Text('Cancel',
+                      semanticsLabel: 'Cancel the change to ${limit.name}')),
+            ]),
         ],
       ),
     );

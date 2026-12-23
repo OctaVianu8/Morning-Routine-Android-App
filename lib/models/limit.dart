@@ -7,6 +7,42 @@ const earnPushups = 20;
 const earnMinutes = 5;
 const earnsPerDay = 2;
 
+/// What making a Locked limit easier costs: the pushups, or else the wait.
+const unlockPushups = 50;
+const lockedWaitDays = 3;
+
+/// How hard a limit is to back out of. Declared from easy to hard.
+enum Strictness {
+  flexible('Flexible', 'Change it any time.'),
+  firm('Firm', 'Making it easier waits until midnight.'),
+  locked('Locked',
+      'No extra minutes. Making it easier takes $unlockPushups pushups, or $lockedWaitDays days.');
+
+  const Strictness(this.label, this.about);
+  final String label;
+  final String about;
+
+  static Strictness of(Object? name) =>
+      values.where((s) => s.name == name).firstOrNull ?? flexible;
+}
+
+/// An easier change that waits. A null [limit] means deleting it.
+class PendingChange {
+  const PendingChange(this.limit, this.from);
+  final AppLimit? limit;
+  final DateTime from;
+
+  Map<String, dynamic> toJson() =>
+      {'limit': limit?.toJson(), 'from': from.millisecondsSinceEpoch};
+
+  factory PendingChange.fromJson(Map<String, dynamic> j) => PendingChange(
+        j['limit'] == null
+            ? null
+            : AppLimit.fromJson(j['limit'] as Map<String, dynamic>),
+        DateTime.fromMillisecondsSinceEpoch(j['from'] as int),
+      );
+}
+
 /// Blocked hours. [to] at or before [from] runs past midnight; [days]
 /// (Monday = 1) are the days it starts on.
 class LimitHours {
@@ -15,6 +51,15 @@ class LimitHours {
   final Set<int> days;
   final int from; // minutes after midnight
   final int to;
+
+  /// Every blocked minute of the week.
+  Set<int> get _week => {
+        for (final d in days)
+          for (var m = from; m < (to <= from ? to + 1440 : to); m++)
+            ((d - 1) * 1440 + m) % (7 * 1440),
+      };
+
+  bool covers(LimitHours other) => _week.containsAll(other._week);
 
   Map<String, dynamic> toJson() =>
       {'days': days.toList()..sort(), 'from': from, 'to': to};
@@ -38,6 +83,8 @@ class AppLimit {
     this.hours,
     this.asksWhy = false,
     this.preset,
+    this.strictness = Strictness.flexible,
+    this.pending,
   });
 
   final String id;
@@ -56,6 +103,46 @@ class AppLimit {
   /// Id of the preset the rules came from; null = custom.
   final String? preset;
 
+  final Strictness strictness;
+  final PendingChange? pending;
+
+  AppLimit withPending(PendingChange? p) => AppLimit(
+        id: id,
+        name: name,
+        packages: packages,
+        sites: sites,
+        minutes: minutes,
+        opens: opens,
+        hours: hours,
+        asksWhy: asksWhy,
+        preset: preset,
+        strictness: strictness,
+        pending: p,
+      );
+
+  /// Same limit, whatever is waiting.
+  bool sameAs(AppLimit? other) =>
+      other != null &&
+      jsonEncode(withPending(null).toJson()) ==
+          jsonEncode(other.withPending(null).toJson());
+
+  /// Whether anything is allowed here that [old] did not allow.
+  bool isEasierThan(AppLimit old) {
+    bool more(int? now, int? before) =>
+        before != null && (now == null || now > before);
+    if (strictness.index < old.strictness.index ||
+        !old.packages.every(coversApp) ||
+        !old.sites.every(coversSite)) {
+      return true;
+    }
+    if (minutes == 0) return false; // always blocked: no other rule matters
+    return more(minutes, old.minutes) ||
+        more(opens, old.opens) ||
+        (old.asksWhy && !asksWhy) ||
+        (old.hours != null && !(hours?.covers(old.hours!) ?? false));
+  }
+
+  /// Takes the preset's rules. Its strictness only ever raises this one's.
   AppLimit withPreset(LimitPreset p) => AppLimit(
         id: id,
         name: name,
@@ -66,6 +153,9 @@ class AppLimit {
         hours: p.hours,
         asksWhy: p.asksWhy,
         preset: p.id,
+        strictness: p.strictness.index > strictness.index
+            ? p.strictness
+            : strictness,
       );
 
   /// Whether the rules are still exactly those of [p].
@@ -91,6 +181,8 @@ class AppLimit {
         'hours': hours?.toJson(),
         'asksWhy': asksWhy,
         'preset': ?preset,
+        'strictness': strictness.name,
+        'pending': ?pending?.toJson(),
       };
 
   factory AppLimit.fromJson(Map<String, dynamic> j) => AppLimit(
@@ -105,6 +197,10 @@ class AppLimit {
             : LimitHours.fromJson(j['hours'] as Map<String, dynamic>),
         asksWhy: j['asksWhy'] == true,
         preset: j['preset'] as String?,
+        strictness: Strictness.of(j['strictness']),
+        pending: j['pending'] == null
+            ? null
+            : PendingChange.fromJson(j['pending'] as Map<String, dynamic>),
       );
 }
 
@@ -120,6 +216,7 @@ class LimitPreset {
     this.hours,
     this.asksWhy = false,
     this.suggested = false,
+    this.strictness = Strictness.flexible,
   });
 
   final String id;
@@ -129,6 +226,7 @@ class LimitPreset {
   final LimitHours? hours;
   final bool asksWhy;
   final bool suggested;
+  final Strictness strictness;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -138,6 +236,7 @@ class LimitPreset {
         'hours': hours?.toJson(),
         'asksWhy': asksWhy,
         'suggested': suggested,
+        'strictness': strictness.name,
       };
 
   factory LimitPreset.fromJson(Map<String, dynamic> j) => LimitPreset(
@@ -150,6 +249,7 @@ class LimitPreset {
             : LimitHours.fromJson(j['hours'] as Map<String, dynamic>),
         asksWhy: j['asksWhy'] == true,
         suggested: j['suggested'] == true,
+        strictness: Strictness.of(j['strictness']),
       );
 }
 
@@ -168,8 +268,10 @@ const defaultLimitPresets = [
       minutes: 15,
       opens: 5,
       hours: LimitHours(days: {1, 2, 3, 4, 5, 6, 7}, from: 22 * 60, to: 7 * 60),
-      asksWhy: true),
-  LimitPreset(id: 'block', name: 'Block', minutes: 0),
+      asksWhy: true,
+      strictness: Strictness.firm),
+  LimitPreset(
+      id: 'block', name: 'Block', minutes: 0, strictness: Strictness.firm),
 ];
 
 /// The answers to "Why am I here?", by the key Android stores.

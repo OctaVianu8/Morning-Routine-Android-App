@@ -7,6 +7,7 @@ import '../services/app_state.dart';
 import '../services/habit_runner.dart';
 import '../services/time_format.dart';
 import '../services/weekly_review.dart';
+import '../widgets/limit_sheets.dart';
 
 /// The last seven days, and one thing worth changing.
 class ReviewScreen extends StatefulWidget {
@@ -55,21 +56,26 @@ class _ReviewScreenState extends State<ReviewScreen> {
     });
   }
 
-  void _apply(Suggestion s) {
+  Future<void> _apply(Suggestion s) async {
     final app = context.read<AppState>();
+    final text = '${s.limit.name}: ${s.preset.name}';
+    if (s.before != null) {
+      if (await requestLimitChange(context, s.limit.id, s.limit, text) &&
+          mounted) {
+        setState(() => _applied = true);
+      }
+      return;
+    }
     app.upsertLimit(s.limit);
     setState(() => _applied = true);
-    final before = s.before;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(SnackBar(
-        content: Text('${s.limit.name}: ${s.preset.name}'),
+        content: Text(text),
         persist: false,
         action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => before == null
-                ? app.deleteLimit(s.limit.id)
-                : app.upsertLimit(before)),
+            onPressed: () => app.deleteLimit(s.limit.id)),
       ));
   }
 

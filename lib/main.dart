@@ -80,6 +80,7 @@ Future<void> main() async {
   runApp(ChangeNotifierProvider.value(value: state, child: const MorningGloryApp()));
 
   unawaited(syncAlarms());
+  state.applyDueLimits();
   syncLimits();
   unawaited(ReminderService.instance.syncHabits(state.habits));
   unawaited(ReminderService.instance.syncEvening(state));
@@ -135,6 +136,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
+    context.read<AppState>().applyDueLimits();
     _checkRinging();
     _checkFocus();
     _checkBlocked();

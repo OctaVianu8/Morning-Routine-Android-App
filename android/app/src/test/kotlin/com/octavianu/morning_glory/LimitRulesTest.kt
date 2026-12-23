@@ -57,6 +57,7 @@ class LimitRulesTest {
     fun earnOnlyWhenOutOfMinutesOrOpens() {
         assertTrue(status(limit(10), Counters(usedMs = 600_000)).canEarn)
         assertTrue(status(limit(opens = 1), Counters(opens = 1)).canEarn)
+        assertEquals(false, status(limit(10).copy(locked = true), Counters(usedMs = 600_000)).canEarn)
         assertEquals(false, status(limit(10), Counters()).canEarn)
         assertEquals(false, status(limit(0), Counters()).canEarn)
         val hours = limit(10, hours = Hours(setOf(1), 0, 1440))

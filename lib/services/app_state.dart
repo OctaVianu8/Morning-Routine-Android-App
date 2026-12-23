@@ -208,7 +208,51 @@ class AppState extends ChangeNotifier {
       ? null
       : jsonEncode(_limits.map((l) => l.toJson()).toList());
 
-  /// Insert or replace (matched by id).
+  /// Every change to an existing limit; a null [next] deletes it. An easier
+  /// change to a Firm or Locked limit waits: returns when it will apply, or
+  /// null when it already did. [unlocked] = the pushups were done.
+  DateTime? changeLimit(String id, AppLimit? next,
+      {bool unlocked = false, DateTime? now}) {
+    final old = _limits.where((l) => l.id == id).firstOrNull;
+    if (old == null || old.sameAs(next)) return null;
+    final waits = !unlocked &&
+        old.strictness != Strictness.flexible &&
+        (next == null || next.isEasierThan(old));
+    if (!waits) {
+      // Whatever was waiting was made from the old rules, so it is dropped.
+      next == null ? deleteLimit(id) : upsertLimit(next.withPending(null));
+      return null;
+    }
+    final p = old.pending;
+    if (p != null && (next == null ? p.limit == null : next.sameAs(p.limit))) {
+      return p.from; // asking again doesn't restart the wait
+    }
+    final t = now ?? DateTime.now();
+    final from = old.strictness == Strictness.locked
+        ? DateTime(t.year, t.month, t.day + lockedWaitDays, t.hour, t.minute)
+        : DateTime(t.year, t.month, t.day + 1);
+    upsertLimit(old.withPending(PendingChange(next?.withPending(null), from)));
+    return from;
+  }
+
+  void cancelPendingLimit(String id) {
+    final l = _limits.where((l) => l.id == id).firstOrNull;
+    if (l?.pending != null) upsertLimit(l!.withPending(null));
+  }
+
+  /// Makes the waiting changes whose time has come.
+  void applyDueLimits([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    bool due(AppLimit l) => l.pending != null && !t.isBefore(l.pending!.from);
+    if (!_limits.any(due)) return;
+    _limits = [
+      for (final l in _limits)
+        if (!due(l)) l else ?l.pending!.limit,
+    ];
+    _saveLimits();
+  }
+
+  /// Insert or replace (matched by id), at once: for new limits and Undo.
   void upsertLimit(AppLimit limit) {
     final i = _limits.indexWhere((l) => l.id == limit.id);
     if (i < 0) {

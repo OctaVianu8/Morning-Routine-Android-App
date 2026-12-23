@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (197 phone,
+- Always finish with `flutter analyze` clean and all tests green (206 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -242,11 +242,16 @@ wake signal's outcome.
   setup must stay at two taps. Presets Light 60, Balanced 30 + why (suggested), Strict
   15 + 5 opens + 22:00-07:00 + why, Block. Notes are text only and of two kinds: morning
   notes (Alarms tab; given once, newest first, read before the briefing and on screen until
-  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.5 strict mode; 1.6 better habits;
-  1.7 sleep-aware days.
+  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.6 ready-made website blocker; 1.7 better
+  habits; 1.8 sleep-aware days.
 - **1.4 is only the doomscrolling check** (2026-12-23; the owner turned down a separate
   Reels/Shorts limit as too much). `ScrollWatch`: 5 min of scroll events with no pause over
   2 min and no keyboard, in its list of apps; asks again every 3 min. On by default, one switch.
+- **1.5 strictness (2026-12-23, spec `docs/superpowers/specs/2026-12-23-strictness-design.md`):** per limit Flexible / Firm / Locked. Easier changes wait
+  until midnight (Firm), or cost 50 pushups and then work at once, or wait 3 days (Locked, which also
+  has no extra minutes). Stricter changes work at once. Every change to an existing limit goes
+  through `requestLimitChange` → `AppState.changeLimit`; `upsertLimit`/`deleteLimit` skip the
+  check and are only for new limits and Undo. Waiting changes apply when the app is next opened.
 
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
@@ -270,7 +275,7 @@ wake signal's outcome.
   on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
   cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
   local).
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.4.0+5. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.5.0+6. Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and

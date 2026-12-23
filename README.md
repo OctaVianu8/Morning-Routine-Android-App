@@ -36,6 +36,9 @@ Built with Flutter: Android today, iOS from the same codebase.
 - **Limit presets** – two taps: pick an app, pick Light, Balanced, Strict or
   Block. The matching website is added for you, and "Social media" puts the social
   apps you have under one limit.
+- **How hard to change** – each limit is Flexible, Firm (making it easier waits
+  until midnight) or Locked (no extra minutes; making it easier takes 50 pushups,
+  or 3 days).
 - **Why am I here?** – limits that ask want one tap on a reason before the app
   opens, then check in after 5 minutes of use.
 - **Doomscrolling check** – after 5 minutes of steady scrolling in a social app or
