@@ -97,7 +97,7 @@ class _NotesScreenState extends State<NotesScreen> {
         padding: const EdgeInsets.all(Space.gutter),
         children: [
           const Text(
-              'Shown when something is blocked, and read out once after an alarm.'),
+              'Shown when something is blocked, and shown and read out once after an alarm.'),
           const SizedBox(height: Space.s16),
           TextField(
             controller: _input,

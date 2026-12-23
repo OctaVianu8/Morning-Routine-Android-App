@@ -30,7 +30,8 @@ taps. The new features must need almost no setup.
 6. After 5 minutes of use it checks in: "Done?" with **Leave** or **5 more minutes**. The
    daily limit still applies.
 7. **Future-you messages:** one text box and a list to delete from. Shown one at a time on
-   the block and Why screens, and spoken once after the next alarm (each note once).
+   the block and Why screens, and once after the next alarm: on its own screen until "Got it", and spoken before
+   the briefing (each note once).
 8. **Weekly review:** on by default, Sunday 19:00, with a switch and time in Settings. Also
    reachable from the Limits tab. Habits done, best and worst day, time per app and site
    against the week before, pushups done for time, most common reason, and one suggestion

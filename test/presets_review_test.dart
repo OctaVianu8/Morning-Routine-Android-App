@@ -13,6 +13,7 @@ import 'package:morning_glory/pushup/pose_camera_view.dart';
 import 'package:morning_glory/screens/blocked_screen.dart';
 import 'package:morning_glory/screens/limit_edit_screen.dart';
 import 'package:morning_glory/screens/limits_screen.dart';
+import 'package:morning_glory/screens/alarm_note_screen.dart';
 import 'package:morning_glory/screens/notes_screen.dart';
 import 'package:morning_glory/screens/review_screen.dart';
 import 'package:morning_glory/screens/ring_screen.dart';
@@ -197,7 +198,7 @@ Future<void> _scrollTo(WidgetTester tester, Finder f) async {
 void main() {
   // Must run first: an earlier test would leave the alarm plugin's storage
   // half started in its own fake clock, and stopping would never finish.
-  testWidgets('stopping an alarm with the briefing off speaks a note', (
+  testWidgets('stopping an alarm with the briefing off speaks and shows a note', (
     tester,
   ) async {
     final native = _mock(tester)
@@ -223,6 +224,7 @@ void main() {
         );
       },
     );
+    var ringClosed = false;
     unawaited(
       tester
           .state<NavigatorState>(find.byType(Navigator))
@@ -230,7 +232,8 @@ void main() {
             MaterialPageRoute<void>(
               builder: (_) => const RingScreen(alarmId: 1),
             ),
-          ),
+          )
+          .whenComplete(() => ringClosed = true),
     );
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -247,10 +250,16 @@ void main() {
     FlutterError.onError = report;
     expect(
       native.spoken.last,
-      'A note from you: Note a',
+      'A note from you: Note a.',
       reason: '${native.methods} ${native.spoken}',
     );
     expect(native.notes.single['spoken'], isTrue);
+    expect(find.byType(RingScreen), findsNothing);
+    expect(find.text('Note a'), findsOneWidget);
+    expect(ringClosed, isTrue, reason: 'main.dart waits for it to show alarms');
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlarmNoteScreen), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -658,33 +667,37 @@ void main() {
       expect(seen, {'Note a', 'Note b'});
     });
 
-    testWidgets('each note is spoken once, one per alarm', (tester) async {
+    testWidgets('each note is given once, one per alarm, before the briefing', (tester) async {
       final native = _mock(tester)..notes = [note('a'), note('b')];
+      final said = <String>[];
       for (var i = 0; i < 3; i++) {
-        await BriefingService.instance.sayWithNote('Morning.');
+        final n = await BriefingService.instance.nextNote();
+        said.add(withNote('Morning.', n));
+        if (n != null) await BriefingService.instance.noteGiven(n);
       }
-      expect(native.spoken, [
-        'Morning. A note from you: Note a',
-        'Morning. A note from you: Note b',
+      expect(said, [
+        'A note from you: Note a. Morning.',
+        'A note from you: Note b. Morning.',
         'Morning.',
       ]);
+      expect(withNote('Hi.', const Note(id: 'c', text: 'Go!')),
+          'A note from you: Go! Hi.');
       expect(native.notes.every((n) => n['spoken'] == true), isTrue);
     });
 
     testWidgets('a silent notes channel does not hold up the briefing', (
       tester,
     ) async {
-      final native = _mock(tester)..notesHang = true;
+      _mock(tester).notesHang = true;
       var done = false;
       unawaited(
         BriefingService.instance
-            .sayWithNote('Morning.')
-            .then((_) => done = true),
+            .nextNote()
+            .then((n) => done = n == null),
       );
       await tester.pump(const Duration(milliseconds: 1100));
       await tester.pump();
       expect(done, isTrue);
-      expect(native.spoken, ['Morning.']);
     });
   });
 
@@ -926,6 +939,10 @@ void main() {
       ('notes', const NotesScreen()),
       ('review', const ReviewScreen()),
       ('reminders', const RemindersScreen()),
+      (
+        'a long note after an alarm',
+        AlarmNoteScreen(note: Note(id: 'x', text: 'Get out of bed now. ' * 10)),
+      ),
       ('blocked with a long note', const BlockedScreen(limitId: 's')),
     ]) {
       testWidgets(name, (tester) async {
