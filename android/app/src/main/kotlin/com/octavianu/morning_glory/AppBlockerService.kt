@@ -205,7 +205,8 @@ class AppBlockerService : AccessibilityService() {
     // Blocks or warns for the current target; returns the ms until something can change.
     private fun evaluate(): Long {
         val target = store.target ?: return LimitStore.SAVE_MS
-        if (store.focusBlocks(target.pkg)) return LimitStore.SAVE_MS
+        // Also here, in case the window event that normally triggers it never came.
+        if (focusBlock(target.pkg)) return BLOCK_PAUSE_MS
         val covering = store.limits.filter { it.covers(target) }.map { it to store.status(it) }
         val block = covering.filter { it.second.blocked != null }.minByOrNull { it.second.blocked!! }
         if (block != null) return if (target.pkg in exempt) LimitStore.SAVE_MS else block(block.first, target)
@@ -222,7 +223,7 @@ class AppBlockerService : AccessibilityService() {
             val counters = store.counters(limit)
             val left = budget - counters.usedMs
             if (counters.warned || left <= 0) continue
-            if (left > WARN_MS) next = minOf(next, left - WARN_MS) else if (warn(limit)) {
+            if (left > WARN_MS) next = minOf(next, left - WARN_MS) else if (warn(limit, left)) {
                 counters.warned = true
                 store.save()
             }
@@ -263,7 +264,8 @@ class AppBlockerService : AccessibilityService() {
         false
     }
 
-    private fun warn(limit: Limit): Boolean {
+    private fun warn(limit: Limit, left: Long): Boolean {
+        val minutes = (left + 59_999) / 60_000 // under 5 if the limit was just lowered
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (!manager.areNotificationsEnabled()) return false
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -282,7 +284,7 @@ class AppBlockerService : AccessibilityService() {
             WARN_ID,
             builder.setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(limit.name)
-                .setContentText("5 minutes left today.")
+                .setContentText("$minutes ${if (minutes == 1L) "minute" else "minutes"} left today.")
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),
