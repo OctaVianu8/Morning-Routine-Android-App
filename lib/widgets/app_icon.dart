@@ -37,6 +37,8 @@ class AppIcon extends StatelessWidget {
         child: p == null
             ? _plain(Icons.language_sharp)
             : FutureBuilder<Uint8List?>(
+                // Without it a reused list row keeps the previous app's icon.
+                key: ValueKey(p),
                 initialData: _loaded[p],
                 future: _loaded[p] == null ? _load(p) : null,
                 builder: (context, snap) => snap.data == null
