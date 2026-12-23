@@ -125,6 +125,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   wants to edit them in Settings later, so no screen may name a preset or its numbers.
 - **Visits** (`UsageClock.Visit`): one stay in a limit's targets, over after 30 s away;
   carries the "why" answer, the open count and the 5-minute check-in.
+- **Scroll events need `flagIncludeNotImportantViews`** (`app_blocker.xml`): without it Android
+  silently drops the ones YouTube Shorts sends.
 - **Blocked event `kind: scroll`** belongs to no limit (`limitId` is empty).
 - **Notes** live in the native `notes` prefs file (not Flutter's), because only that can
   be kept out of Google backup.
