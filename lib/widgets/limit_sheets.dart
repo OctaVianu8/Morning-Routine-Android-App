@@ -60,6 +60,7 @@ void _say(ScaffoldMessengerState messenger, String text, VoidCallback undo) {
     ..clearSnackBars()
     ..showSnackBar(SnackBar(
         content: Text(text),
+        persist: false,
         action: SnackBarAction(label: 'Undo', onPressed: undo)));
 }
 

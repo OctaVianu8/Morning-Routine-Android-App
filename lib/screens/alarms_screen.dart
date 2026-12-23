@@ -113,6 +113,7 @@ class AlarmsScreen extends StatelessWidget {
                 ..clearSnackBars()
                 ..showSnackBar(SnackBar(
                   content: const Text('Alarm deleted'),
+                  persist: false,
                   action: SnackBarAction(label: 'Undo', onPressed: () => app.upsertAlarm(a)),
                 ));
             },

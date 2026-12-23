@@ -188,6 +188,7 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
       ..clearSnackBars()
       ..showSnackBar(SnackBar(
         content: const Text('Limit deleted'),
+        persist: false,
         action: SnackBarAction(
             label: 'Undo', onPressed: () => app.restoreLimit(limit, index)),
       ));

@@ -221,6 +221,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     messenger
         .showSnackBar(SnackBar(
           content: const Text('Alarm deleted'),
+          persist: false,
           action: SnackBarAction(
               label: 'Undo', onPressed: () => app.upsertAlarm(alarm)),
         ))

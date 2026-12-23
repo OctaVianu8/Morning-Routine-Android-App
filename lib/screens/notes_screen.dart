@@ -73,6 +73,7 @@ class _NotesScreenState extends State<NotesScreen> {
       ..clearSnackBars()
       ..showSnackBar(SnackBar(
         content: const Text('Note deleted'),
+        persist: false,
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () async {

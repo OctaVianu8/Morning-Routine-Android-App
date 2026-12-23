@@ -106,6 +106,7 @@ class HabitsEditScreen extends StatelessWidget {
         ..clearSnackBars()
         ..showSnackBar(SnackBar(
           content: const Text('Habit deleted'),
+          persist: false,
           action: SnackBarAction(
               label: 'Undo', onPressed: () => s.restoreHabit(existing, index)),
         ));

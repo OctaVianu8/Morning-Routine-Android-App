@@ -115,6 +115,7 @@ class CalendarService {
       case CalendarAccess.blocked:
         messenger.showSnackBar(SnackBar(
           content: const Text('Calendar access is blocked. Allow it in the app settings.'),
+          persist: false,
           action: SnackBarAction(label: 'Open settings', onPressed: openAppSettings),
         ));
       case CalendarAccess.denied:

@@ -374,6 +374,19 @@ void main() {
       expect(state.limits, isEmpty);
     });
 
+    testWidgets('the Undo message closes by itself', (tester) async {
+      _mock(tester);
+      final state = await _pump(tester, _limitsTab);
+      await _scrollTo(tester, find.text('youtube.com'));
+      await _tap(tester, find.text('Limit').first);
+      await _tap(tester, find.text('Balanced · suggested'));
+      expect(find.text('Undo'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsNothing);
+      expect(state.limits, hasLength(1));
+    });
+
     testWidgets('Social media needs two apps and skips limited ones', (
       tester,
     ) async {

@@ -64,6 +64,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ..clearSnackBars()
       ..showSnackBar(SnackBar(
         content: Text('${s.limit.name}: ${s.preset.name}'),
+        persist: false,
         action: SnackBarAction(
             label: 'Undo',
             onPressed: () => before == null
