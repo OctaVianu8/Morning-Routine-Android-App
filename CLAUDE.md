@@ -240,7 +240,7 @@ wake signal's outcome.
 - **No camera while ringing:** math is offered at once, even when it is turned off
   in Settings, so the alarm can always be stopped.
 - **Dark room (2026-12-24):** `LightCheck` measures the camera's picture; dark for 2 s while no pushup position is seen
-  shows a hint asking for light, and at an alarm also says it once. Its thresholds aren't measured on a phone yet.
+  shows a hint asking for light, and at an alarm also says it once. The owner tried its thresholds on the phone: they work.
 - **Leaving the phone-down timer:** hold to quit (2 s); the habit fails.
 - **Language:** English only.
 - **Briefing:** spoken after the alarm and from a Play button; energetic "drill

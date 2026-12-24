@@ -4,8 +4,7 @@ import 'pushup_counter.dart';
 
 /// Whether the camera's picture has been too dark for a while.
 class LightCheck {
-  // shortcut: chosen without measuring; tune on a real phone in a dark room if
-  // the hint comes too early or too late.
+  // shortcut: tried on one phone only; tune if another camera is off.
   static const darkBelow = 50.0;
   static const brightFrom = 65.0;
 
