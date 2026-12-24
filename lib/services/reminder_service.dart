@@ -219,27 +219,33 @@ class ReminderService {
     }
   }
 
-  Future<void> _alarmChecks = Future.value();
+  Future<void> _night = Future.value();
 
-  /// Re-plans the nightly alarm checks. One at a time, so an older plan can't
+  /// Re-plans the alarm checks and bedtimes. One at a time, so an older plan can't
   /// overwrite a newer one. Never throws.
-  Future<void> syncAlarmChecks(AppState app) =>
-      _alarmChecks = _alarmChecks.then((_) => _syncAlarmChecks(app));
+  Future<void> syncNight(AppState app) =>
+      _night = _night.then((_) => _syncNight(app));
 
-  Future<void> _syncAlarmChecks(AppState app) async {
+  Future<void> _syncNight(AppState app) async {
     try {
       if (!_inited) await init();
       if (!_inited) return;
       final use24h = PlatformDispatcher.instance.alwaysUse24HourFormat;
-      final plan = planAlarmChecks(
+      final s = app.settings;
+      final plan = planNight(
         now: DateTime.now(),
-        enabled: app.settings.alarmCheckEnabled,
-        minutes: app.settings.alarmCheckMinutes,
+        checkEnabled: s.alarmCheckEnabled,
+        checkMinutes: s.alarmCheckMinutes,
+        sleepMinutes: s.bedtimeEnabled ? s.sleepMinutes : null,
+        leadMinutes: s.bedtimeLeadMinutes,
         alarms: app.alarms,
         clock: (t) => clockText(t.hour, t.minute, use24h: use24h),
       );
       for (var i = 0; i < eveningDays; i++) {
         await _plugin.cancel(id: alarmCheckIdBase + i);
+      }
+      for (var i = 0; i <= eveningDays; i++) {
+        await _plugin.cancel(id: bedtimeIdBase + i);
       }
       for (final p in plan) {
         await _plugin.zonedSchedule(
@@ -251,8 +257,9 @@ class ReminderService {
           notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(
               'alarm_check',
-              'Alarm check',
-              channelDescription: 'Shows your next alarm before you go to bed',
+              'Alarm check and bedtime',
+              channelDescription:
+                  'Shows your next alarm and when to go to bed for it',
               importance: Importance.defaultImportance,
               priority: Priority.defaultPriority,
             ),
@@ -264,7 +271,7 @@ class ReminderService {
         );
       }
     } catch (e) {
-      debugPrint('ReminderService.syncAlarmChecks failed: $e');
+      debugPrint('ReminderService.syncNight failed: $e');
     }
   }
 

@@ -53,14 +53,15 @@ void main() {
     });
   });
 
-  group('planAlarmChecks', () {
+  group('planNight: alarm check', () {
     // Thursday 24 December 2026.
     List<PlannedReminder> checks(List<AlarmConfig> alarms,
             {DateTime? now, bool enabled = true, int minutes = 23 * 60}) =>
-        planAlarmChecks(
+        planNight(
             now: now ?? DateTime(2026, 12, 24, 12),
-            enabled: enabled,
-            minutes: minutes,
+            checkEnabled: enabled,
+            checkMinutes: minutes,
+            sleepMinutes: null,
             alarms: alarms,
             clock: (t) => '${t.hour}:${t.minute}');
     final weekdays = AlarmConfig(id: 1, hour: 7, minute: 30, weekdays: {1, 2, 3, 4, 5});
@@ -96,6 +97,72 @@ void main() {
     });
     test('ids do not meet the evening ones', () {
       expect(checks([]).map((p) => p.id).toSet(), {for (var i = 0; i < 7; i++) 50010 + i});
+    });
+  });
+
+  group('planNight: bedtime', () {
+    // Thursday 24 December 2026.
+    List<PlannedReminder> night(List<AlarmConfig> alarms,
+            {DateTime? now, bool check = false, int at = 23 * 60, int lead = 30}) =>
+        planNight(
+            now: now ?? DateTime(2026, 12, 24, 12),
+            checkEnabled: check,
+            checkMinutes: at,
+            sleepMinutes: 8 * 60,
+            leadMinutes: lead,
+            alarms: alarms,
+            clock: (t) => '${t.hour}:${t.minute.toString().padLeft(2, '0')}');
+    AlarmConfig daily(int h, int m) =>
+        AlarmConfig(id: h * 60 + m, hour: h, minute: m, weekdays: {1, 2, 3, 4, 5, 6, 7});
+
+    test('counts back from the first morning alarm, every night', () {
+      final p = night([daily(8, 0), daily(7, 30)]);
+      expect(p, hasLength(7));
+      expect(p.first.when, DateTime(2026, 12, 24, 23));
+      expect(p.first.title, 'Bed by 23:30 for 8 hours of sleep');
+      expect(p.first.body, 'Your alarm rings at 7:30.');
+      expect(p.map((r) => r.id).toSet(), {for (var i = 1; i <= 7; i++) 50020 + i});
+    });
+    test('no morning alarm, no reminder', () {
+      expect(night([]), isEmpty);
+      expect(night([daily(15, 0), daily(1, 0)]), isEmpty);
+      final off = AlarmConfig(id: 1, hour: 7, minute: 0, enabled: false);
+      expect(night([off]), isEmpty);
+    });
+    test('a one-time alarm counts once', () {
+      final p = night([AlarmConfig(id: 1, hour: 7, minute: 0)]);
+      expect(p.single.when, DateTime(2026, 12, 24, 22, 30));
+    });
+    test('after midnight it still counts for this morning', () {
+      final p = night([daily(9, 30)], now: DateTime(2026, 12, 25, 0, 30));
+      expect(p.first.when, DateTime(2026, 12, 25, 1));
+    });
+    test('close to the alarm check they are one, at the earlier time', () {
+      final later = night([daily(8, 0)], check: true); // 23:30
+      expect(later, hasLength(7));
+      expect(later.first.when, DateTime(2026, 12, 24, 23));
+      expect(later.first.title, 'Bed by 0:00 for 8 hours of sleep');
+      expect(later.first.body, 'Next alarm: 8:00. Is that right? Tap to change it.');
+      expect(night([daily(7, 0)], check: true).first.when,
+          DateTime(2026, 12, 24, 22, 30));
+    });
+    test('further apart they stay two', () {
+      final p = night([daily(8, 1)], check: true);
+      expect(p.take(2).map((r) => r.when),
+          [DateTime(2026, 12, 24, 23), DateTime(2026, 12, 24, 23, 31)]);
+    });
+    test('once shown together, neither comes again that night', () {
+      final tomorrow = DateTime(2026, 12, 25, 12);
+      bool tonight(PlannedReminder r) => r.when.isBefore(tomorrow);
+      // Shown at 23:00, bedtime alone would be 23:30.
+      expect(night([daily(8, 0)], check: true, now: DateTime(2026, 12, 24, 23, 5))
+          .where(tonight), isEmpty);
+      // Shown at 22:30, the check alone would be 23:00.
+      expect(night([daily(7, 0)], check: true, now: DateTime(2026, 12, 24, 22, 40))
+          .where(tonight), isEmpty);
+      // Shown before midnight, bedtime alone would be 0:10.
+      expect(night([daily(8, 40)], check: true, at: 23 * 60 + 45,
+          now: DateTime(2026, 12, 25, 0, 5)).where(tonight), isEmpty);
     });
   });
 

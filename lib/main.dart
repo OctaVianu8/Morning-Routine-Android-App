@@ -49,7 +49,7 @@ Future<void> main() async {
   var askedPermissions = false;
   Future<void> syncAlarms() async {
     TtsService.instance.enabled = state.settings.voiceEnabled;
-    unawaited(ReminderService.instance.syncAlarmChecks(state));
+    unawaited(ReminderService.instance.syncNight(state));
     unawaited(TtsService.instance.apply(state.settings));
     if (!askedPermissions && state.alarms.any((a) => a.enabled)) {
       askedPermissions = true;
@@ -149,7 +149,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     unawaited(AlarmScheduler.instance.sync(app.alarms, app.settings));
     unawaited(WearService.instance.syncPlan(app.alarms, dryRun: app.settings.smartWakeDryRun));
     unawaited(ReminderService.instance.syncEvening(app));
-    unawaited(ReminderService.instance.syncAlarmChecks(app));
+    unawaited(ReminderService.instance.syncNight(app));
     unawaited(PermissionStatusService.instance.refresh());
     SocialService.instance.scheduleStatusPush(app);
   }

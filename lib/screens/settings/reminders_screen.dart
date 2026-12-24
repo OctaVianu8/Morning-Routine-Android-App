@@ -13,6 +13,7 @@ class RemindersScreen extends StatelessWidget {
         body: CollapsingPage(title: 'Reminders', slivers: [
           SliverToBoxAdapter(child: EveningReminderSettings()),
           SliverToBoxAdapter(child: AlarmCheckSettings()),
+          SliverToBoxAdapter(child: BedtimeSettings()),
           SliverToBoxAdapter(child: WeeklyReviewSettings()),
         ]),
       );

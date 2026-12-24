@@ -22,6 +22,9 @@ class AppSettings {
     this.eveningReminderMinutes = 21 * 60,
     this.alarmCheckEnabled = true,
     this.alarmCheckMinutes = 23 * 60,
+    this.bedtimeEnabled = true,
+    this.sleepMinutes = 8 * 60,
+    this.bedtimeLeadMinutes = 30,
     this.weeklyReviewEnabled = true,
     this.weeklyReviewMinutes = 19 * 60,
     this.ttsEngine,
@@ -85,6 +88,13 @@ class AppSettings {
   final bool alarmCheckEnabled;
   final int alarmCheckMinutes;
 
+  /// Notification before the time to be in bed for [sleepMinutes] of sleep.
+  final bool bedtimeEnabled;
+  final int sleepMinutes;
+
+  /// How long before that time it comes.
+  final int bedtimeLeadMinutes;
+
   /// Sunday notification that opens the weekly review.
   final bool weeklyReviewEnabled;
   final int weeklyReviewMinutes;
@@ -126,6 +136,9 @@ class AppSettings {
     int? eveningReminderMinutes,
     bool? alarmCheckEnabled,
     int? alarmCheckMinutes,
+    bool? bedtimeEnabled,
+    int? sleepMinutes,
+    int? bedtimeLeadMinutes,
     bool? weeklyReviewEnabled,
     int? weeklyReviewMinutes,
     String? ttsEngine,
@@ -160,6 +173,9 @@ class AppSettings {
         eveningReminderMinutes: eveningReminderMinutes ?? this.eveningReminderMinutes,
         alarmCheckEnabled: alarmCheckEnabled ?? this.alarmCheckEnabled,
         alarmCheckMinutes: alarmCheckMinutes ?? this.alarmCheckMinutes,
+        bedtimeEnabled: bedtimeEnabled ?? this.bedtimeEnabled,
+        sleepMinutes: sleepMinutes ?? this.sleepMinutes,
+        bedtimeLeadMinutes: bedtimeLeadMinutes ?? this.bedtimeLeadMinutes,
         weeklyReviewEnabled: weeklyReviewEnabled ?? this.weeklyReviewEnabled,
         weeklyReviewMinutes: weeklyReviewMinutes ?? this.weeklyReviewMinutes,
         ttsEngine: clearTtsEngine ? null : (ttsEngine ?? this.ttsEngine),
@@ -193,6 +209,9 @@ class AppSettings {
         'eveningReminderMinutes': eveningReminderMinutes,
         'alarmCheckEnabled': alarmCheckEnabled,
         'alarmCheckMinutes': alarmCheckMinutes,
+        'bedtimeEnabled': bedtimeEnabled,
+        'sleepMinutes': sleepMinutes,
+        'bedtimeLeadMinutes': bedtimeLeadMinutes,
         'weeklyReviewEnabled': weeklyReviewEnabled,
         'weeklyReviewMinutes': weeklyReviewMinutes,
         'ttsEngine': ttsEngine,
@@ -225,6 +244,9 @@ class AppSettings {
         eveningReminderMinutes: j['eveningReminderMinutes'] as int? ?? 21 * 60,
         alarmCheckEnabled: j['alarmCheckEnabled'] as bool? ?? true,
         alarmCheckMinutes: j['alarmCheckMinutes'] as int? ?? 23 * 60,
+        bedtimeEnabled: j['bedtimeEnabled'] as bool? ?? true,
+        sleepMinutes: j['sleepMinutes'] as int? ?? 8 * 60,
+        bedtimeLeadMinutes: j['bedtimeLeadMinutes'] as int? ?? 30,
         weeklyReviewEnabled: j['weeklyReviewEnabled'] as bool? ?? true,
         weeklyReviewMinutes: j['weeklyReviewMinutes'] as int? ?? 19 * 60,
         ttsEngine: j['ttsEngine'] as String?,

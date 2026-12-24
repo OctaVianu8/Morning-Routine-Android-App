@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../design/rows.dart';
 import '../services/app_state.dart';
+import '../services/evening_plan.dart';
 import '../services/reminder_service.dart';
 import '../services/time_format.dart';
 
@@ -45,6 +46,79 @@ class AlarmCheckSettings extends StatelessWidget {
       onEnabled: (v) => app.updateSettings(st.copyWith(alarmCheckEnabled: v)),
       onMinutes: (m) => app.updateSettings(st.copyWith(alarmCheckMinutes: m)),
     );
+  }
+}
+
+/// Settings rows for the bedtime reminder.
+class BedtimeSettings extends StatelessWidget {
+  const BedtimeSettings({super.key});
+
+  Future<void> _pick(BuildContext context, String title, List<int> choices,
+      int current, String Function(int) label, ValueChanged<int> onPicked) async {
+    final v = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(title: Text(title), children: [
+        for (final c in choices)
+          ListTile(
+            title: Text(label(c)),
+            selected: c == current,
+            trailing: c == current ? const Icon(Icons.check_sharp) : null,
+            onTap: () => Navigator.pop(ctx, c),
+          ),
+      ]),
+    );
+    if (v != null) onPicked(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final st = app.settings;
+    final on = st.bedtimeEnabled;
+    String lead(int m) => '${durationText(Duration(minutes: m))} before';
+    return RowGroup(children: [
+      SwitchRow(
+        title: 'Bedtime reminder',
+        subtitle: 'Counted back from your morning alarm',
+        value: on,
+        onChanged: (v) {
+          app.updateSettings(st.copyWith(bedtimeEnabled: v));
+          if (v) unawaited(ReminderService.instance.requestPermissions());
+        },
+      ),
+      Opacity(
+        opacity: on ? 1 : 0.4,
+        child: ValueRow(
+          title: 'Sleep',
+          value: sleepText(st.sleepMinutes),
+          onTap: !on
+              ? null
+              : () => _pick(
+                  context,
+                  'How long do you want to sleep?',
+                  [for (var m = 5 * 60; m <= 10 * 60; m += 30) m],
+                  st.sleepMinutes,
+                  sleepText,
+                  (m) => app.updateSettings(st.copyWith(sleepMinutes: m))),
+        ),
+      ),
+      Opacity(
+        opacity: on ? 1 : 0.4,
+        child: ValueRow(
+          title: 'Remind me',
+          value: lead(st.bedtimeLeadMinutes),
+          onTap: !on
+              ? null
+              : () => _pick(
+                  context,
+                  'How early?',
+                  const [10, 15, 30, 45, 60, 90],
+                  st.bedtimeLeadMinutes,
+                  lead,
+                  (m) => app.updateSettings(st.copyWith(bedtimeLeadMinutes: m))),
+        ),
+      ),
+    ]);
   }
 }
 
