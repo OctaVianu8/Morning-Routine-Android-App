@@ -15,13 +15,15 @@ This file is the contract between the Firestore rules / Cloud Functions
 | `codes/{code}` | `uid` | owner, create only (never update) | any signed-in user (`get` only, no `list`) |
 | `status/{uid}` | `displayName`, `streak` (int ≥ 0), `best` (int ≥ 0), `todayDone` (bool), `day` (`YYYY-MM-DD`, the owner's local date), `publicHabits` (list ≤ 30 of `{id, title, icon, done}`), `updatedAt` (server timestamp) | owner | owner + accepted friends |
 | `tokens/{uid}` | `tokens` (list ≤ 10 FCM tokens), `updatedAt` | owner | owner (functions use the Admin SDK) |
+| `backups/{uid}` | `rev` (≤ 64 chars, new with every save), `data` (JSON text ≤ 1,000,000 chars), `savedAt` (server timestamp) | owner | owner |
 | `friendships/{pairId}` | `members` ([uidA, uidB] sorted), `requester`, `requesterName`, `status` (`pending`/`accepted`), `createdAt` | members (see rules) | members |
 | `nudges/{fromUid}_{toUid}` | `from`, `to`, `lastSentAt` | Cloud Function only | `from` |
 
 - `pairId` = the two uids sorted ascending and joined with `_`.
 - Friend codes: `MG-` + 4 characters from `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`
   (no 0/O/1/I). Clients normalise input to upper case and add `MG-` if missing.
-- Private habits never leave the phone. `publicHabits` holds only habits the
+- Private habits are never shown to friends. They are in `backups/{uid}` if the user turned the backup on.
+- `publicHabits` holds only habits the
   user marked public; their `done` is for `day`.
 
 ## Rules (must hold; tested against the emulator)
@@ -52,7 +54,7 @@ This file is the contract between the Firestore rules / Cloud Functions
   Android notification channel: `friend_nudges` (the app creates it at start).
   `retryAt` is epoch milliseconds.
 - `deleteAccount()` → `{ok: true}`. Deletes `users`, `codes`, `status`,
-  `tokens` of the caller, every friendship containing the caller, every nudge
+  `tokens`, `backups` of the caller, every friendship containing the caller, every nudge
   from/to the caller, then the Auth user.
 
 ## App notification ids

@@ -3,11 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../design/components.dart';
 import '../services/app_state.dart';
+import '../services/backup_service.dart';
 import '../services/permission_status.dart';
 import '../services/time_format.dart';
 import '../services/social/social_service.dart';
 import 'settings/account_screen.dart';
 import 'settings/alarm_dismissal_screen.dart';
+import 'settings/backup_screen.dart';
 import 'settings/permissions_screen.dart';
 import 'settings/reminders_screen.dart';
 import 'settings/smart_watch_screen.dart';
@@ -33,6 +35,15 @@ class SettingsScreen extends StatelessWidget {
               title: 'Account',
               value: p?.displayName ?? 'Not signed in',
               onTap: () => _open(context, const AccountScreen()),
+            ),
+          ),
+          ListenableBuilder(
+            listenable: BackupService.instance,
+            builder: (context, _) => NavRow(
+              icon: Icons.backup_sharp,
+              title: 'Backup',
+              value: backupSummary(context, BackupService.instance),
+              onTap: () => _open(context, const BackupScreen()),
             ),
           ),
           NavRow(

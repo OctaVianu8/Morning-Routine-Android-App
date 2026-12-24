@@ -47,6 +47,31 @@ describe('firestore rules', () => {
     await assertFails(getDocs(query(collection(anon(), 'friendships'), where('members', 'array-contains', A))));
   });
 
+  describe('backups', () => {
+    const good = (over = {}) => ({ rev: '1-2', data: '{}', savedAt: serverTimestamp(), ...over });
+    const at = (uid, who = uid) => doc(as(who), 'backups', uid);
+    it('only the owner reads, writes and deletes, not even a friend', async () => {
+      await seedFriendship(A, B, 'accepted');
+      await assertSucceeds(getDoc(at(A)));
+      await assertSucceeds(setDoc(at(A), good()));
+      await assertSucceeds(setDoc(at(A), good({ rev: '3-4' })));
+      await assertFails(getDoc(at(A, B)));
+      await assertFails(setDoc(at(A, B), good()));
+      await assertFails(deleteDoc(at(A, B)));
+      await assertFails(getDoc(doc(anon(), 'backups', A)));
+      await assertFails(getDocs(collection(as(A), 'backups')));
+      await assertSucceeds(deleteDoc(at(A)));
+    });
+    it('rejects invalid documents', async () => {
+      await assertFails(setDoc(at(A), good({ extra: 1 })));
+      await assertFails(setDoc(at(A), good({ data: 5 })));
+      await assertFails(setDoc(at(A), good({ rev: 'x'.repeat(65) })));
+      await assertFails(setDoc(at(A), good({ savedAt: Timestamp.fromMillis(0) })));
+      await assertFails(setDoc(at(A), { rev: '1', data: '{}' }));
+      await assertFails(setDoc(at(A), good({ data: 'x'.repeat(1000001) })));
+    });
+  });
+
   describe('users', () => {
     const good = () => ({ displayName: 'Ann', friendCode: 'MG-7K2P', createdAt: serverTimestamp() });
     it('owner writes valid doc, others cannot', async () => {

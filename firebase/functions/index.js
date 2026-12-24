@@ -95,7 +95,7 @@ exports.sendNudge = onCall({ region: REGION }, async (request) => {
 exports.deleteAccount = onCall({ region: REGION }, async (request) => {
   const uid = requireAuth(request);
 
-  const refs = ['users', 'codes', 'status', 'tokens'].map((c) => db.doc(`${c}/${uid}`));
+  const refs = ['users', 'codes', 'status', 'tokens', 'backups'].map((c) => db.doc(`${c}/${uid}`));
   // The code doc id is the user's friend code, not the uid: look it up.
   const user = await db.doc(`users/${uid}`).get();
   const code = user.exists ? user.get('friendCode') : null;

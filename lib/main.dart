@@ -15,9 +15,11 @@ import 'screens/focus_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/review_screen.dart';
 import 'screens/ring_screen.dart';
+import 'screens/settings/backup_screen.dart';
 import 'screens/why_screen.dart';
 import 'services/alarm_scheduler.dart';
 import 'services/app_state.dart';
+import 'services/backup_service.dart';
 import 'services/habit_runner.dart';
 import 'services/permission_status.dart';
 import 'services/reminder_service.dart';
@@ -90,6 +92,7 @@ Future<void> main() async {
   unawaited(ReminderService.instance.syncEvening(state));
   syncWeekly();
   unawaited(PermissionStatusService.instance.refresh());
+  unawaited(BackupService.instance.attach(state, SocialService.instance.profile));
   // Friends: optional and slow-start; never delays the alarm path.
   unawaited(SocialService.instance
       .init()
@@ -120,6 +123,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     WidgetsBinding.instance.addObserver(this);
     _ringSub = (widget.ringing ?? AlarmScheduler.instance.ringingIds).listen(_onRinging);
     ReminderService.instance.openReviewRequest.addListener(_checkReview);
+    BackupService.instance.addListener(_checkBackup);
     // The app may have been launched *by* a ringing alarm (full-screen intent).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkRinging();
@@ -134,11 +138,15 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     WidgetsBinding.instance.removeObserver(this);
     _ringSub?.cancel();
     ReminderService.instance.openReviewRequest.removeListener(_checkReview);
+    BackupService.instance.removeListener(_checkBackup);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed || state == AppLifecycleState.paused) {
+      unawaited(BackupService.instance.catchUp());
+    }
     if (state != AppLifecycleState.resumed) return;
     unawaited(applyDueChanges(context.read<AppState>()));
     _checkRinging();
@@ -202,6 +210,19 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     nav.push(MaterialPageRoute<void>(builder: (_) => const ReviewScreen()));
   }
 
+  bool _askingBackup = false;
+
+  /// Asks what the backup needs to know; an alarm's screen goes first.
+  Future<void> _checkBackup() async {
+    final q = BackupService.instance.question;
+    final context = navigatorKey.currentContext;
+    if (q == null || _askingBackup || _showing != null || context == null) return;
+    _askingBackup = true;
+    await askBackupQuestion(context, BackupService.instance, q);
+    _askingBackup = false;
+    unawaited(_checkBackup());
+  }
+
   Future<void> _checkRinging() async =>
       _onRinging(await AlarmScheduler.instance.queryRinging());
 
@@ -225,6 +246,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
       _checkRinging().then((_) {
         _checkBlocked();
         _checkReview();
+        _checkBackup();
       });
     });
   }

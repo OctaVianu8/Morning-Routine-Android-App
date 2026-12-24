@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,6 +39,7 @@ class AppState extends ChangeNotifier {
   static const _kDonts = 'dontRuns';
   static const _kFreezesFrom = 'freezesFrom';
   static const _kHabitsVersion = 'habitsVersion';
+  static const _kRestoring = 'restoring';
   static const _baseline = '0000-00-00';
 
   List<AlarmConfig> _alarms = [];
@@ -84,13 +86,152 @@ class AppState extends ChangeNotifier {
 
   static Future<AppState> load() async {
     final s = AppState(await SharedPreferences.getInstance());
+    await s._finishRestore();
     s._read();
     return s;
+  }
+
+  // ---- backup ----
+
+  /// Everything a backup holds from here, with a check of each saved value.
+  static final Map<String, void Function(Object)> _backupKeys = {
+    _kAlarms: (v) => _checkList(v, AlarmConfig.fromJson),
+    _kHabits: (v) => _checkList(v, Habit.fromJson),
+    _kLimits: (v) => _checkList(v, AppLimit.fromJson),
+    _kPresets: (v) => _checkList(v, LimitPreset.fromJson),
+    _kSettings: (v) =>
+        AppSettings.fromJson(jsonDecode(v as String) as Map<String, dynamic>),
+    _kDone: _parseDays,
+    _kRequired: _parseDays,
+    _kWeekly: _parseDays,
+    _kDonts: _parseDonts,
+    _kFreezesFrom: (v) => DateTime.parse(v as String),
+    _kBest: (v) => v as int,
+    _kHabitsVersion: (v) => v as int,
+  };
+
+  static void _checkList(
+      Object v, Object Function(Map<String, dynamic>) fromJson) {
+    for (final e in jsonDecode(v as String) as List) {
+      fromJson(e as Map<String, dynamic>);
+    }
+  }
+
+  /// The saved values as they are. What was never saved, or is damaged, is left
+  /// out.
+  Map<String, Object> get backupValues {
+    final out = <String, Object>{};
+    for (final MapEntry(key: k, value: check) in _backupKeys.entries) {
+      final v = _prefs.get(k);
+      if (v == null) continue;
+      try {
+        check(v);
+        out[k] = v;
+      } catch (e) {
+        debugPrint('AppState: "$k" is not backed up ($e)');
+      }
+    }
+    return out;
+  }
+
+  /// Something in [backupValues] couldn't be read, so it must not replace a
+  /// good backup.
+  bool get damaged => _damaged.any(_backupKeys.containsKey);
+
+  /// Whether the user set anything up here; a new install has nothing.
+  bool get hasOwnData => const [_kAlarms, _kHabits, _kLimits, _kSettings, _kDone, _kDonts]
+      .any(_prefs.containsKey);
+
+  /// Throws when any of [values] can't be used.
+  static void checkBackup(Map<String, Object?> values) {
+    for (final e in values.entries) {
+      final check = _backupKeys[e.key];
+      if (check == null) throw FormatException('unknown value ${e.key}');
+      check(e.value!);
+    }
+    // Always saved, so without them this isn't a whole backup.
+    for (final k in const [_kRequired, _kFreezesFrom]) {
+      if (!values.containsKey(k)) throw FormatException('$k is missing');
+    }
+  }
+
+  /// Replaces everything here with [values], saved at [savedAt]. Throws, and
+  /// changes nothing, when they can't be used. Firm and Locked limits stay.
+  Future<void> restore(Map<String, Object?> values, DateTime savedAt) async {
+    checkBackup(values);
+    final strict = [
+      for (final l in _limits)
+        if (l.strictness != Strictness.flexible) l,
+    ];
+    final saved = [
+      for (final j in jsonDecode(values[_kLimits] as String? ?? '[]') as List)
+        AppLimit.fromJson(j as Map<String, dynamic>),
+    ];
+    final now = clock();
+    final alarms = [
+      for (final j in jsonDecode(values[_kAlarms] as String? ?? '[]') as List)
+        AlarmConfig.fromJson(j as Map<String, dynamic>),
+    ];
+    final next = {
+      ...values,
+      _kLimits: jsonEncode([
+        ...strict,
+        for (final l in saved)
+          if (!strict.any((s) => s.id == l.id)) l,
+      ]),
+      _kAlarms: jsonEncode([
+        for (final a in alarms)
+          a.copyWith(
+            // A one-time alarm whose time passed since then is over.
+            enabled: a.enabled &&
+                (a.repeats || a.nextOccurrence(savedAt).isAfter(now)),
+            // Sound files aren't in the backup.
+            clearCustomSound:
+                a.hasCustomSound && !File(a.customSoundPath!).existsSync(),
+          ),
+      ]),
+    };
+    // First in one piece, so a crash can't leave half of it.
+    await _prefs.setString(_kRestoring, jsonEncode(next));
+    await _finishRestore();
+    _read();
+    notifyListeners();
+    onHabitsChanged?.call();
+    onLimitsChanged?.call();
+    onEveningInputsChanged?.call();
+    onAlarmsChanged?.call();
+  }
+
+  Future<void> _finishRestore() async {
+    final raw = _prefs.getString(_kRestoring);
+    if (raw == null) return;
+    try {
+      final values = jsonDecode(raw) as Map<String, dynamic>;
+      for (final k in _backupKeys.keys) {
+        await switch (values[k]) {
+          final String v => _prefs.setString(k, v),
+          final int v => _prefs.setInt(k, v),
+          _ => _prefs.remove(k),
+        };
+      }
+    } catch (e) {
+      debugPrint('AppState: restore failed ($e)');
+    }
+    await _prefs.remove(_kRestoring);
   }
 
   /// Each section loads on its own: damaged data in one must not reset the
   /// others, least of all the alarms.
   void _read() {
+    _damaged.clear();
+    _streak = null;
+    _attempt = null;
+    _settings = const AppSettings();
+    _presets = defaultLimitPresets;
+    _done = {};
+    _required = {};
+    _weekly = {};
+    _dontRuns = {};
     _load(_kBest, () => _best = _prefs.getInt(_kBest) ?? 0);
     _load(_kAlarms, () => _alarms = _readList(_kAlarms, AlarmConfig.fromJson) ?? []);
     _load(_kLimits, () => _limits = _readList(_kLimits, AppLimit.fromJson) ?? []);
@@ -126,9 +267,7 @@ class AppState extends ChangeNotifier {
     _load(_kWeekly, () => _weekly = _readDays(_kWeekly));
     _load(_kDonts, () {
       final raw = _prefs.getString(_kDonts);
-      if (raw == null) return;
-      _dontRuns = (jsonDecode(raw) as Map<String, dynamic>)
-          .map((k, v) => MapEntry(k, (v as Map).cast<String, int>()));
+      if (raw != null) _dontRuns = _parseDonts(raw);
     });
     // First run, or an update from a version that didn't record this.
     if (_required.isEmpty) _recordRequired(_baseline);
@@ -205,10 +344,16 @@ class AppState extends ChangeNotifier {
 
   Map<String, Set<String>> _readDays(String key) {
     final raw = _prefs.getString(key);
-    if (raw == null) return {};
-    return (jsonDecode(raw) as Map<String, dynamic>)
-        .map((k, v) => MapEntry(k, (v as List).cast<String>().toSet()));
+    return raw == null ? {} : _parseDays(raw);
   }
+
+  static Map<String, Set<String>> _parseDays(Object raw) =>
+      (jsonDecode(raw as String) as Map<String, dynamic>)
+          .map((k, v) => MapEntry(k, (v as List).cast<String>().toSet()));
+
+  static Map<String, Map<String, int>> _parseDonts(Object raw) =>
+      (jsonDecode(raw as String) as Map<String, dynamic>).map(
+          (k, v) => MapEntry(k, Map<String, int>.from(v as Map)));
 
   void _saveDays(String key, Map<String, Set<String>> days) => _prefs.setString(
       key, jsonEncode(days.map((k, v) => MapEntry(k, v.toList()))));

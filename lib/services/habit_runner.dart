@@ -156,8 +156,16 @@ class HabitRunner {
 
   Future<ShieldState?> shield() async =>
       ShieldState.parse(await _call<String>('shield'));
-  Future<bool> saveShield(Shield shield) =>
-      _do('saveShield', {'json': shield.toJson()});
+
+  /// Goes up with every save.
+  final shieldVersion = ValueNotifier<int>(0);
+
+  Future<bool> saveShield(Shield shield) async {
+    final ok = await _do('saveShield', {'json': shield.toJson()});
+    if (ok) shieldVersion.value++;
+    return ok;
+  }
+
   Future<bool> refreshShieldList() => _do('refreshShieldList');
   Future<bool> endShieldPause() => _do('endShieldPause');
   Future<bool> passGuard() => _do('passGuard');

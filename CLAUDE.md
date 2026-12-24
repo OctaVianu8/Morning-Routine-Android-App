@@ -80,8 +80,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (269 phone,
-  23 watch and 25 Firebase emulator tests at the time of writing).
+- Always finish with `flutter analyze` clean and all tests green (297 phone,
+  23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
 - Maven Central sometimes answers HTTP 429 during Gradle builds: wait and retry,
@@ -160,6 +160,9 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Pure logic is unit-tested**: pushup counter, briefing text
   (`composeBriefing`), evening reminder planner, watch plan selection,
   light-sleep detector. Keep new decision logic pure and testable.
+- **Backup** (`BackupService`, `backups/{uid}`): a backup is only replaced by the phone that last saved or
+  restored it (`rev`); anything else becomes a `question`. A new saved value belongs in `AppState._backupKeys`.
+  Never add Shield keywords, morning notes or usage. Firm and Locked limits on the phone survive a restore.
 - **Signing:** both apps are signed with the committed development key
   `android/keystore/dev.keystore` (password `android`, alias
   `androiddebugkey`). The Wear data layer only links apps with the same package
@@ -192,7 +195,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   WRITE_CALENDAR is declared. The app only reads, so `MainActivity` requests
   READ_CALENDAR itself over the `morning_glory/calendar` channel.
 - **Notification ids:** habit reminders use ids ≥ 100000, evening reminders
-  50000–50006, alarm checks 50010–50016, interactive habits 60000–60099 (focus done = 60000), friend
+  50000–50006, alarm checks 50010–50016, bedtime 50020–50027, interactive habits 60000–60099 (focus done = 60000), friend
   nudges 60100–60999, limit warning 61000, weekly review 61010. Don't `cancelAll()`.
 - **Notification icon:** use `ic_notification`, never the launcher icon: Android keeps
   only the outline, and the launcher icon's is a solid shape.
@@ -271,8 +274,7 @@ wake signal's outcome.
   setup must stay at two taps. Presets Light 60, Balanced 30 + why (suggested), Strict
   15 + 5 opens + 22:00-07:00 + why, Block. Notes are text only and of two kinds: morning
   notes (Alarms tab; given once, newest first, read before the briefing and on screen until
-  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.8
-  sleep-aware days.
+  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: see 1.8.
 - **1.4 is only the doomscrolling check** (2026-12-23; the owner turned down a separate
   Reels/Shorts limit as too much). `ScrollWatch`: 5 min of scroll events with no pause over
   2 min and no keyboard, in its list of apps; asks again every 3 min. On by default, one switch.
@@ -286,6 +288,9 @@ wake signal's outcome.
   plus the owner's own keywords. A blocked page closes the browser for 10 minutes or until 10 pushups; they never
   open the page. Browsers Shield can't read stay closed (one switch). Guard exits: 50 pushups open the pages for
   10 minutes, or wait 3 days. The owner left a timer lock without any way out for later.
+- **1.8 (2026-12-24):** bedtime reminder (8 h, 30 min before, first alarm between 3:00 and noon; within 30 min
+  of the alarm check they are one notification) and a backup to the account. Easy days after bad sleep and camera
+  habits were turned down. Next: 1.9 gym checklist (sets and reps, ticks a weekly habit).
 - **Limit editor:** one line per rule, "Off" when unused, and a sentence above Save that says what it does.
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
@@ -309,7 +314,7 @@ wake signal's outcome.
   on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
   cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
   local).
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.7.0+8. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.8.0+9. Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and

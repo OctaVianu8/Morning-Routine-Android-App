@@ -96,6 +96,19 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
+    // ---- backups: the app's data, for its owner alone ----
+    match /backups/{uid} {
+      allow get, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['rev', 'data', 'savedAt'])
+        && request.resource.data.keys().hasAll(['rev', 'data', 'savedAt'])
+        && request.resource.data.rev is string
+        && request.resource.data.rev.size() <= 64
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 1000000
+        && request.resource.data.savedAt == request.time;
+    }
+
     // ---- friendships ----
     match /friendships/{pid} {
       allow get: if signedIn() && request.auth.uid in resource.data.members;

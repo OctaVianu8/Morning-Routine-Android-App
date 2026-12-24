@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/components.dart';
+import '../../services/backup_service.dart';
 import '../../services/social/social_service.dart';
 import '../friends_screen.dart';
 
@@ -50,7 +51,7 @@ class AccountScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Delete account?'),
         content: const Text(
-            'Deletes your account, friends and shared data from the server. Your alarms and habits stay on this phone.'),
+            'Deletes your account, backup, friends and shared data from the server. Your alarms and habits stay on this phone.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -64,13 +65,47 @@ class AccountScreen extends StatelessWidget {
       ),
     );
     if (ok != true) return;
-    final done = await SocialService.instance.deleteAccount();
+    // First, and in turn with the saves, so none can put it back.
+    final done = await BackupService.instance.delete() == null &&
+        await SocialService.instance.deleteAccount();
     if (!context.mounted) return;
     _snack(
         context,
         done
             ? 'Account deleted'
             : 'Could not delete the account. Check your connection and try again.');
+  }
+
+  Future<void> _signOut(BuildContext context) async {
+    final backup = BackupService.instance;
+    if (backup.on) {
+      _snack(context, 'Saving your backup…');
+      final error = await backup.save();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      if (error != null) {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Sign out without a backup?'),
+            content: Text(
+                '$error Your latest changes are only on this phone. If you uninstall the app now, they are lost.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel')),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: Palette.negative),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Sign out anyway'),
+              ),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
+    }
+    await SocialService.instance.signOut();
   }
 
   @override
@@ -104,7 +139,7 @@ class AccountScreen extends StatelessWidget {
                       ActionRow(
                         icon: Icons.logout_sharp,
                         title: 'Sign out',
-                        onTap: () => SocialService.instance.signOut(),
+                        onTap: () => _signOut(context),
                       ),
                       ActionRow(
                         icon: Icons.delete_sharp,

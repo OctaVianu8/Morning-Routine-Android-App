@@ -52,12 +52,12 @@ class SignInPitch extends StatelessWidget {
               )),
           const SizedBox(height: Space.s12),
           const Text(
-            "See your friends' streaks and nudge them when their routine is waiting. Optional — the app works without an account.",
+            "See your friends' streaks and nudge them when their routine is waiting, and back up your app to your account. Optional — the app works without an account.",
             style: TextStyle(fontSize: 16, color: Palette.textSecondary),
           ),
           const SizedBox(height: Space.s16),
           const Text(
-            'Shared: your name, streak, whether today is done, and habits you mark public. Never alarms, sleep or calendar.',
+            'Friends see: your name, streak, whether today is done, and habits you mark public. Never alarms, sleep or calendar.',
             style: TextStyle(fontSize: 14, color: Palette.textMuted),
           ),
           const SizedBox(height: Space.s24),

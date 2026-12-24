@@ -26,6 +26,11 @@ Built with Flutter: Android today, iOS from the same codebase.
   Finishing the alarm ticks off "Do pushups" automatically. An evening
   reminder (default 21:00, configurable) fires only on days when not
   everything is ticked; tapping it opens the Today checklist.
+- **Bedtime reminder** – counts back from your first morning alarm: "Bed by 23:30 for
+  8 hours of sleep". Sleep length and how early it warns you are in Settings.
+- **Backup** – with an account, habits, streaks, alarms, limits and settings are saved
+  after every change and can be restored on a new install. Usage, morning notes and
+  Shield keywords stay on the phone.
 - **Alarm check** – every night at 23:00 (configurable) a notification shows when your
   next alarm rings, or that none is set. Tapping it opens the Alarms tab.
 - **App and website limits** – give a group of apps and websites one daily

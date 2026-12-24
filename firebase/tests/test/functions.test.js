@@ -112,6 +112,8 @@ describe('cloud functions (emulator)', () => {
         await setDoc(doc(db, 'users', a.uid), { displayName: 'A', friendCode: code, createdAt: Timestamp.now() });
         await setDoc(doc(db, 'codes', code), { uid: a.uid });
         await setDoc(doc(db, 'tokens', a.uid), { tokens: [], updatedAt: Timestamp.now() });
+        await setDoc(doc(db, 'backups', a.uid), { rev: 'r', data: '{}', savedAt: Timestamp.now() });
+        await setDoc(doc(db, 'backups', c.uid), { rev: 'r', data: '{}', savedAt: Timestamp.now() });
         await setDoc(doc(db, 'users', c.uid), { displayName: 'C', friendCode: 'MG-KEEP', createdAt: Timestamp.now() });
       });
       await status(a.uid, false);
@@ -123,9 +125,9 @@ describe('cloud functions (emulator)', () => {
         await setDoc(doc(db, 'nudges', `${c.uid}_${b.uid}`), { from: c.uid, to: b.uid, lastSentAt: Timestamp.now() });
       });
       assert.deepStrictEqual((await call('deleteAccount', {}, a.token)).result, { ok: true });
-      const gone = [['users', a.uid], ['codes', code], ['status', a.uid], ['tokens', a.uid],
+      const gone = [['users', a.uid], ['codes', code], ['status', a.uid], ['tokens', a.uid], ['backups', a.uid],
         ['friendships', pid(a.uid, b.uid)], ['nudges', `${a.uid}_${b.uid}`], ['nudges', `${b.uid}_${a.uid}`]];
-      const kept = [['users', c.uid], ['friendships', pid(c.uid, b.uid)], ['nudges', `${c.uid}_${b.uid}`]];
+      const kept = [['users', c.uid], ['backups', c.uid], ['friendships', pid(c.uid, b.uid)], ['nudges', `${c.uid}_${b.uid}`]];
       for (const [col, id] of gone) assert(!(await seed((db) => getDoc(doc(db, col, id)))).exists(), `${col}/${id} should be gone`);
       for (const [col, id] of kept) assert((await seed((db) => getDoc(doc(db, col, id)))).exists(), `${col}/${id} should remain`);
       const lookup = await fetch(`http://${AUTH}/identitytoolkit.googleapis.com/v1/accounts:lookup?key=fake`, {
