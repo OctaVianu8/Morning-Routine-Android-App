@@ -1,4 +1,6 @@
-# MorningGlory
+# PushBack
+
+Formerly MorningGlory.
 
 A morning-routine app whose alarm **does not stop until you do your pushups**.
 The phone camera tracks your body with on-device pose estimation, every rep
@@ -42,7 +44,7 @@ Built with Flutter: Android today, iOS from the same codebase.
   20 pushups buy 5 more minutes, at most twice a day per limit, for that day only.
   The Limits tab leads to your time per app and per website; tap one to limit it.
 - **Shield:** a ready-made website blocker with your own keywords. It is Locked: making it easier takes 50
-  pushups or 3 days, and so does opening the settings pages that can switch MorningGlory off.
+  pushups or 3 days, and so does opening the settings pages that can switch PushBack off.
   Needs Accessibility access. Only site names and times are kept, for 30 days, on
   the phone and outside Google backup. Tested in Chrome; the address bars of
   Samsung Internet, Firefox, Edge, Brave and Opera are not verified yet.
@@ -142,19 +144,25 @@ flutter build apk --release
 ```
 
 The APK lands in `build/app/outputs/flutter-apk/app-release.apk`. Requires
-Flutter 3.50+, Android SDK platform 37, JDK 17+. The release build is signed
-with the debug key; add your own signing config before publishing.
+Flutter 3.50+, Android SDK platform 37, JDK 17+.
 
-Both the phone APK and the watch APK in `wear/` are signed with
-`android/keystore/dev.keystore` and must share it: the Wear OS data layer only
-connects apps with the same package name **and** signature.
+A release build needs a signing key that is not in this repo. `android/key.properties`
+(ignored by git) says where it is:
+
+```
+storeFile=/absolute/path/pushback.keystore
+storePassword=...
+```
+
+The key's alias is `pushback`. The phone APK and the watch APK in `wear/` share it: the
+Wear OS data layer only connects apps with the same package name **and** signature.
 
 ### First run on the phone
 
 1. Create an alarm – the app asks for notification, exact-alarm and camera
    permissions.
 2. On Xiaomi / Huawei / Samsung / OnePlus, disable battery optimisation for
-   MorningGlory (Settings → Permissions in the app has a shortcut). Aggressive
+   PushBack (Settings → Permissions in the app has a shortcut). Aggressive
    OEM task killers are the main reason alarms get dropped on Android.
 3. Use **Practice pushups** (Settings → Alarm & dismissal) once to find a phone position that sees your whole
    upper body: on the floor, leaning against something, 1–1.5 m away, side-on
@@ -169,8 +177,11 @@ number and goes up by itself. Pushes that only change Markdown files are skipped
 Raise `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`) when the app changes
 enough to deserve a new version number.
 
-It needs one repository secret, `GOOGLE_SERVICES_JSON_BASE64`, holding the output
-of `base64 -w0 android/app/google-services.json`.
+It needs three repository secrets:
+
+- `GOOGLE_SERVICES_JSON_BASE64`: the output of `base64 -w0 android/app/google-services.json`
+- `SIGNING_KEY_BASE64`: the output of `base64 -w0` for the keystore
+- `SIGNING_KEY_PASSWORD`: its password
 
 ## Porting to iPhone
 

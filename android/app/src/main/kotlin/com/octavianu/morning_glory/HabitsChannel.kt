@@ -30,6 +30,7 @@ import org.json.JSONObject
 // Channel "morning_glory/habits": app blocker, limits and usage, screen pinning, step counter.
 object HabitsChannel {
     private const val ICON_PX = 128
+    private const val OLD_ID = "com.octavianu.morning_glory"
 
     fun register(activity: Activity, messenger: BinaryMessenger) {
         MethodChannel(messenger, "morning_glory/habits").setMethodCallHandler { call, result ->
@@ -172,6 +173,11 @@ object HabitsChannel {
                     "share" -> result.success(startSafely(activity, Intent.createChooser(
                         Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text")!!), null
+                    )))
+                    // MorningGlory, this app under its old ID. Left installed, it rings too.
+                    "oldApp" -> result.success(activity.packageManager.getLaunchIntentForPackage(OLD_ID) != null)
+                    "openOldAppInfo" -> result.success(startSafely(activity, Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$OLD_ID")
                     )))
                     "openApp" -> {
                         val launch = activity.packageManager

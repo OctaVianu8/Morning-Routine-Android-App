@@ -14,6 +14,7 @@ import '../services/reminder_service.dart';
 import '../services/time_format.dart';
 import '../services/weather_service.dart';
 import '../widgets/briefing_button.dart';
+import '../widgets/old_app_banner.dart';
 import '../widgets/permission_banner.dart';
 import '../widgets/runner_parts.dart';
 import '../widgets/streak_card.dart';
@@ -116,7 +117,7 @@ class _TodayScreenState extends State<TodayScreen> {
               const Padding(
                 key: ValueKey('banner'),
                 padding: EdgeInsets.symmetric(horizontal: Space.gutter),
-                child: PermissionBanner(),
+                child: Column(children: [OldAppBanner(), PermissionBanner()]),
               ),
               // Always in this order, so everything stays where you look for it.
               card(_NextAlarmCard(alarms: s.alarms, now: now), const ValueKey('alarm')),

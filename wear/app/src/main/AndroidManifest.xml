@@ -18,7 +18,7 @@
         android:name=".WatchApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="MorningGlory"
+        android:label="PushBack"
         android:theme="@android:style/Theme.DeviceDefault">
 
         <meta-data

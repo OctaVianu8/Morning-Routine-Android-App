@@ -28,7 +28,7 @@ jobs:
       # The Google plugin only needs a well-formed file here; nothing connects to it.
       - name: Android unit tests
         run: |
-          echo '{"project_info":{"project_number":"1","project_id":"ci","storage_bucket":"ci"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.octavianu.morning_glory"}},"api_key":[{"current_key":"ci"}]}],"configuration_version":"1"}' > android/app/google-services.json
+          echo '{"project_info":{"project_number":"1","project_id":"ci","storage_bucket":"ci"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.octavianu.pushback"}},"api_key":[{"current_key":"ci"}]}],"configuration_version":"1"}' > android/app/google-services.json
           flutter build apk --config-only
           cd android && ./gradlew :app:testDebugUnitTest
 

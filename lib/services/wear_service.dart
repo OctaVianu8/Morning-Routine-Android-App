@@ -275,8 +275,8 @@ class WearStatus {
 
 /// Newest watch app release. Must be bumped with every watch release
 /// (wear/ versionCode / versionName).
-const kLatestWatchVersionCode = 4;
-const kLatestWatchVersionName = '1.3.0';
+const kLatestWatchVersionCode = 5;
+const kLatestWatchVersionName = '1.4.0';
 
 enum WatchVersionState { unknownNoWatch, upToDate, outdated }
 

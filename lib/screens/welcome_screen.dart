@@ -12,6 +12,7 @@ import '../services/app_state.dart';
 import '../services/backup_service.dart';
 import '../services/habit_runner.dart';
 import '../services/permission_status.dart';
+import '../services/saved_file.dart';
 import '../services/social/social_service.dart';
 import '../services/time_format.dart';
 import '../widgets/limit_sheets.dart';
@@ -19,6 +20,7 @@ import 'alarm_edit_screen.dart' show DayToggle, dayNames;
 import 'blocked_screen.dart' show limitRoute;
 import 'earn_screen.dart';
 import 'friends_screen.dart' show signInAndReport;
+import 'settings/backup_screen.dart' show loadSavedFile;
 import 'settings/features_screen.dart';
 
 enum _Step { hello, goals, wake, habits, phone, permissions, account }
@@ -62,10 +64,14 @@ Future<bool> _signInAndRestore(BuildContext context) async {
 /// The first screens of a new install, and from Settings a replay. Each step
 /// saves only what the user confirms in it, so a replay changes nothing.
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({super.key, this.signIn = _signInAndRestore});
+  const WelcomeScreen(
+      {super.key,
+      this.signIn = _signInAndRestore,
+      this.file = const SavedFile()});
 
   /// True when a backup was restored; tests replace it.
   final Future<bool> Function(BuildContext) signIn;
+  final SavedFile file;
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -124,6 +130,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         (restored || SocialService.instance.profile.value != null)) {
       _next();
     }
+  }
+
+  Future<void> _loadFile() async {
+    if (!await loadSavedFile(context, widget.file) || !mounted) return;
+    setState(() => _restored = true);
+    _next();
   }
 
   void _saveAlarm() {
@@ -245,6 +257,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     _busy ? 'Signing in…' : 'I already have an account',
                     textAlign: TextAlign.center)),
           ],
+          TextButton(
+              onPressed: _busy ? null : _loadFile,
+              child:
+                  const Text('Load a saved file', textAlign: TextAlign.center)),
         ],
       _Step.goals => [
           FilledButton(
@@ -311,7 +327,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           child: _RepDemo(),
         ),
         ..._head('Your alarm stops after your pushups',
-            'MorningGlory gets you out of bed, keeps your habits going and keeps your phone from eating your day.'),
+            'PushBack gets you out of bed, keeps your habits going and keeps your phone from eating your day.'),
       ];
 
   List<Widget> _goalList() => [
@@ -627,8 +643,8 @@ class _PermissionsState extends State<_Permissions>
         row(
             Icons.accessibility_new_sharp,
             'Accessibility',
-            'Lets MorningGlory see which app or website is open, to count the time and block it. This stays on your phone.\n\n'
-                'If Android says the setting is restricted, open MorningGlory\'s App info, tap ⋮ and choose "Allow restricted settings".',
+            'Lets PushBack see which app or website is open, to count the time and block it. This stays on your phone.\n\n'
+                'If Android says the setting is restricted, open PushBack\'s App info, tap ⋮ and choose "Allow restricted settings".',
             'nothing is counted or blocked.',
             _blocker,
             () => HabitRunner.instance.openBlockerSettings()),

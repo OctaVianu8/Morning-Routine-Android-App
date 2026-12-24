@@ -1,4 +1,4 @@
-# MorningGlory for Wear OS (smart wake-up companion)
+# PushBack for Wear OS (smart wake-up companion)
 
 A small watch app for Samsung Galaxy Watch 4/5/6 (Wear OS 3 to 5, also newer).
 The phone app tells the watch about an alarm at time T with a window of W
@@ -25,7 +25,7 @@ export ANDROID_HOME=/opt/sdk/android
 ```
 
 The APK is `app/build/outputs/apk/release/app-release.apk`. Copy it to
-`MorningGlory-wear.apk` for the commands below.
+`PushBack-wear.apk` for the commands below.
 
 The phone shows "Watch app outdated" in Settings → Smart watch when the watch app needs updating.
 
@@ -95,17 +95,17 @@ adb devices
 ### 5. Install the app
 
 ```bash
-adb -s 192.168.1.50:37215 install -r MorningGlory-wear.apk
+adb -s 192.168.1.50:37215 install -r PushBack-wear.apk
 ```
 
 If the phone app is not installed on the paired phone yet, install it first.
 
 ### 6. First start
 
-1. Open MorningGlory on the watch once.
+1. Open PushBack on the watch once.
 2. Tap "Grant sensor access" and allow body sensors (heart rate) and
    notifications. Without heart rate it still works using movement only.
-3. If you have the Galaxy Watch battery saver on, exclude MorningGlory from
+3. If you have the Galaxy Watch battery saver on, exclude PushBack from
    battery optimisation if the watch kills it overnight.
 
 ### 7. Turn Wireless debugging off again

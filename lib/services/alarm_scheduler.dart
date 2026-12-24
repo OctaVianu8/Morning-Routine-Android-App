@@ -203,7 +203,7 @@ class AlarmScheduler {
       // Only discards alarms found at boot; keep it generous.
       androidStaleAfter: const Duration(hours: 12),
       notificationSettings: NotificationSettings(
-        title: a.label.isEmpty ? 'MorningGlory' : a.label,
+        title: a.label.isEmpty ? 'PushBack' : a.label,
         body: 'Do $n pushups to stop the alarm',
         icon: 'ic_notification',
         // A swipe must not silence the alarm.

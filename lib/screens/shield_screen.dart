@@ -104,7 +104,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
         title: const Text('Turn on Shield?'),
         content: const Text(
             'It is Locked from the start. Turning it off, removing a keyword or allowing a website takes $unlockPushups pushups, or $lockedWaitDays days.\n\n'
-            "The settings pages that can stop or uninstall MorningGlory are locked the same way."),
+            "The settings pages that can stop or uninstall PushBack are locked the same way."),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),

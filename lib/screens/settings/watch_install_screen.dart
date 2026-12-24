@@ -6,7 +6,7 @@ import '../friends_screen.dart' show downloadPage;
 const _steps = [
   (
     'Get the file',
-    'On a computer, download the file that starts with MorningGlory-watch from:\n$downloadPage',
+    'On a computer, download the file that starts with PushBack-watch from:\n$downloadPage',
   ),
   (
     'Get adb',
@@ -31,7 +31,7 @@ const _steps = [
   ),
   (
     'First start',
-    'Open MorningGlory on the watch once and allow the sensors. Then turn Wireless debugging off, '
+    'Open PushBack on the watch once and allow the sensors. Then turn Wireless debugging off, '
         'because it drains the battery.',
   ),
 ];

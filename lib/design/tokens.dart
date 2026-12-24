@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// Design tokens for MorningGlory's "bold athletic" direction.
+/// Design tokens for PushBack's "bold athletic" direction.
 ///
 /// Direction (see DESIGN.md):
 ///   World: a training gym before sunrise — scoreboards, chalk, rubber floors.

@@ -1,5 +1,10 @@
 # What's new
 
+## 2.1.0 · 24 December 2026
+- **New name:** MorningGlory is now PushBack. It installs next to the old app and is signed with a private key, so nobody else can make an update for it.
+- **Moving over:** save everything to a file in MorningGlory 2.0.1, then tap "Load a saved file" on PushBack's first screen. Today reminds you while the old app is still installed.
+- **Watch app 1.4.0:** has the new name too and needs to be installed again.
+
 ## 2.0.1 · 24 December 2026
 - **Save everything to a file:** also your Shield keywords, morning notes and usage, locked with a password you choose. In Settings, under Backup.
 - **Load a file** on a new phone or after a new install. It never loosens a Firm or Locked limit or Shield, and never gives used minutes back.

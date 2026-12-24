@@ -9,7 +9,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Drives the clock the way the service does: MorningGlory in front is `screen()`.
+// Drives the clock the way the service does: PushBack in front is `screen()`.
 class VisitTest {
     private val zone = ZoneId.of("Europe/Bucharest")
     private var wall = at(21, 12, 0)
@@ -162,7 +162,7 @@ class VisitTest {
     fun leavingOurScreenForHomeEndsTheVisitAfter30Seconds() {
         val l = use(limit())
         enter(l)
-        screen(5) // just opened MorningGlory
+        screen(5) // just opened PushBack
         go(insta, 40)
         assertEquals("a", question())
     }

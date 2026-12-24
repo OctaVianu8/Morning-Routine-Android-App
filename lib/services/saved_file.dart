@@ -106,7 +106,7 @@ class SavedFile {
       final bytes = await runner.seal(text, password);
       if (bytes == null) return "Couldn't lock the file. Nothing was saved.";
       final day = now.toIso8601String().substring(0, 10);
-      if (!await write('morningglory-$day.backup', bytes)) return null;
+      if (!await write('pushback-$day.backup', bytes)) return null;
       return app.damaged
           ? 'Saved, but some data here was damaged and is not in the file.'
           : 'Saved. Keep the password: without it nobody can open the file.';
@@ -158,16 +158,22 @@ class SavedFile {
 
   /// Replaces habits, alarms, streaks and settings; the rest is added to what
   /// is here, so no limit, keyword or used minute is lost. Returns what to say.
-  Future<String> load(AppState app, SavedData d) async {
+  Future<({bool loaded, String text})> load(AppState app, SavedData d) async {
     try {
       final runner = HabitRunner.instance;
       final notes = await runner.notes();
       final shield = (await runner.shield())?.shield;
       if (notes == null || shield == null) {
-        return "Couldn't read what is on this phone. Nothing was changed.";
+        return (
+          loaded: false,
+          text: "Couldn't read what is on this phone. Nothing was changed."
+        );
       }
       if (!await runner.addPhoneData(d._phone)) {
-        return "Couldn't load your usage. Nothing was changed.";
+        return (
+          loaded: false,
+          text: "Couldn't load your usage. Nothing was changed."
+        );
       }
       await app.restore(d._values, d.savedAt);
       final ids = {for (final n in d._notes) n.id};
@@ -177,15 +183,16 @@ class SavedFile {
       ]);
       final shieldOk = await runner.saveShield(shield.change(
           (r) => mergeShield(r, d._shield), now: DateTime.now()));
-      return switch ((notesOk, shieldOk)) {
+      final text = switch ((notesOk, shieldOk)) {
         (true, true) => 'Everything is loaded.',
         (false, true) => 'Loaded, but not your notes. Load the file again.',
         (true, false) => 'Loaded, but not Shield. Load the file again.',
         _ => 'Loaded, but not your notes and Shield. Load the file again.',
       };
+      return (loaded: true, text: text);
     } catch (e) {
       debugPrint('SavedFile.load failed: ${e.runtimeType}');
-      return "Couldn't load the file.";
+      return (loaded: false, text: "Couldn't load the file.");
     }
   }
 }

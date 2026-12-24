@@ -14,7 +14,7 @@ class LimitStore private constructor(private val context: Context) {
     private val rules = context.getSharedPreferences("limits", Context.MODE_PRIVATE)
     private val usage = context.getSharedPreferences("usage", Context.MODE_PRIVATE)
     private val clock = UsageClock()
-    private var blocked: Map<String, String?>? = null // the screen MorningGlory should show
+    private var blocked: Map<String, String?>? = null // the screen PushBack should show
     private var blockedAt = 0L
     private var savedAt = 0L
 

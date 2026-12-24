@@ -25,7 +25,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import java.time.ZoneId
 
-// Sends the user back to MorningGlory when a chosen app opens during a focus block, and
+// Sends the user back to PushBack when a chosen app opens during a focus block, and
 // counts time in apps and websites against the daily limits.
 class AppBlockerService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -128,19 +128,19 @@ class AppBlockerService : AccessibilityService() {
         if (!store.scrollCheck || store.target?.pkg != pkg) return
         if (!scroll.scrolled(SystemClock.elapsedRealtime())) return
         store.setBlocked("", pkg, null, "scroll")
-        openMorningGlory()
+        openPushBack()
     }
 
     // Focus blocks are read on every event (no cache) so stopFocus applies immediately.
     private fun focusBlock(pkg: String): Boolean {
         if (!store.focusBlocks(pkg)) return false
         store.clearBlocked()
-        openMorningGlory()
+        openPushBack()
         return true
     }
 
     // Opens over the blocked app. Never send Home first: Home then ends up covering this screen.
-    private fun openMorningGlory() {
+    private fun openPushBack() {
         startActivity(
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -285,10 +285,10 @@ class AppBlockerService : AccessibilityService() {
     }
 
     private fun openOver(pkg: String, leave: Boolean) {
-        if (!leave || !leavePage(pkg)) return openMorningGlory()
+        if (!leave || !leavePage(pkg)) return openPushBack()
         site = null
         shieldHit = false
-        handler.postDelayed({ openMorningGlory() }, LEAVE_PAGE_MS)
+        handler.postDelayed({ openPushBack() }, LEAVE_PAGE_MS)
     }
 
     // Null when Shield has nothing against what is in front.
@@ -307,7 +307,7 @@ class AppBlockerService : AccessibilityService() {
         return BLOCK_PAUSE_MS
     }
 
-    // Covers the pages that can switch MorningGlory off while something is Locked.
+    // Covers the pages that can switch PushBack off while something is Locked.
     private fun guard(root: AccessibilityNodeInfo, pkg: String) {
         if (pkg !in GuardPages.packages || !shield.guards(store.limits)) return
         val label = applicationInfo.loadLabel(packageManager).toString()
@@ -315,7 +315,7 @@ class AppBlockerService : AccessibilityService() {
         store.setBlocked("", pkg, null, "guard")
         // Back first: it also closes the "Force stop?" question at once.
         performGlobalAction(GLOBAL_ACTION_BACK)
-        openMorningGlory()
+        openPushBack()
     }
 
     private fun isUnreadableBrowser(pkg: String) =

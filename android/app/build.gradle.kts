@@ -1,9 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// The private key; see "Signing" in CLAUDE.md. Without it there is no release build.
+val keyFile = rootProject.file("key.properties")
+val key = Properties().apply { if (keyFile.exists()) keyFile.inputStream().use(::load) }
 
 android {
     namespace = "com.octavianu.morning_glory"
@@ -18,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.octavianu.morning_glory"
+        applicationId = "com.octavianu.pushback"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -32,25 +38,23 @@ android {
         multiDexEnabled = true
     }
 
-    // One fixed development key, checked into the repo, signs the phone app and
-    // the watch app. The Wear OS data layer only connects apps that share a
-    // package name AND signature, and a stable key lets new builds install
-    // over old ones. Replace with a private key before any store release.
+    // The phone and the watch app share one key: the Wear OS data layer only
+    // connects apps with the same package name AND signature.
     signingConfigs {
-        create("dev") {
-            storeFile = rootProject.file("keystore/dev.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        if (keyFile.exists()) create("private") {
+            storeFile = file(key.getProperty("storeFile"))
+            storePassword = key.getProperty("storePassword")
+            keyAlias = "pushback"
+            keyPassword = key.getProperty("storePassword")
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("dev")
+            signingConfigs.findByName("private")?.let { signingConfig = it }
         }
         release {
-            signingConfig = signingConfigs.getByName("dev")
+            signingConfig = signingConfigs.findByName("private")
             // Code shrinking is off on purpose: the alarm and ML Kit plugins
             // use reflection, and a stripped class would only show up as an
             // alarm that fails to ring.

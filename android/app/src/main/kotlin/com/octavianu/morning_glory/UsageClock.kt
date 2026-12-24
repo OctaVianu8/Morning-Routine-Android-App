@@ -134,7 +134,7 @@ class UsageClock(private val zone: () -> ZoneId = ZoneId::systemDefault) {
         for (limit in covering(t)) day.counters(limit.id).usedMs += ms
     }
 
-    // ownScreen: MorningGlory itself is in front.
+    // ownScreen: PushBack itself is in front.
     fun switchTo(next: Target?, wall: Long, elapsed: Long, ownScreen: Boolean = false) {
         settle(wall, elapsed)
         val before = covering(target)

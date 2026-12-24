@@ -2,7 +2,7 @@ package com.octavianu.morning_glory
 
 import android.view.accessibility.AccessibilityNodeInfo
 
-// The three pages that can switch MorningGlory off. Read from a Samsung with One UI
+// The three pages that can switch PushBack off. Read from a Samsung with One UI
 // (Android 17); a page that looks different is simply not covered.
 object GuardPages {
     private const val SETTINGS = "com.android.settings"

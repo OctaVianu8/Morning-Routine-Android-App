@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## MorningGlory — overview
+## PushBack (formerly MorningGlory) — overview
 
 A morning-routine app whose alarm only stops after camera-counted pushups.
 Flutter app for Android (iOS project exists but has never been built), plus a
@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (372 phone,
+- Always finish with `flutter analyze` clean and all tests green (374 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -146,7 +146,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   excluded from backups), Dart decides what counts as easier and when it applies (`Shield.change`). Only the
   time of an attempt is saved, never an address, and a blocked site never reaches the history. The list is
   downloaded weekly into `noBackupFilesDir`; no site list belongs in this repo.
-- **Guard** (`GuardPages`): while a limit or Shield is Locked, covers MorningGlory's App info, accessibility
+- **Guard** (`GuardPages`): while a limit or Shield is Locked, covers PushBack's App info, accessibility
   switch and uninstall window. It matches view ids read from One UI and must let anything else through,
   updates included.
 - **Waits** end through `applyDueChanges`, only while the phone sets its own time.
@@ -175,11 +175,13 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Test alarm** (`TestAlarm`, id `testAlarmId`): rings through the real path but is not in `AppState.alarms`, so nothing about
   habits, streaks, notes or the watch may learn of it. A test refuses to start within 10 minutes of a real
   alarm and ends itself after 5, so it never delays one.
-- **Signing:** both apps are signed with the committed development key
-  `android/keystore/dev.keystore` (password `android`, alias
-  `androiddebugkey`). The Wear data layer only links apps with the same package
-  name (`com.octavianu.morning_glory`) AND signature, and a stable key lets new
-  builds install over old ones without losing data. Don't change it.
+- **Name (2026-12-24):** MorningGlory became PushBack with 2.1, with a new ID and key. Code names (Dart package, Kotlin namespace,
+  channels, Wear paths, `MorningGloryApp`) keep the old name on purpose; anything a person reads says PushBack.
+- **Signing:** both apps are signed with a private key that is NOT in the repo: `~/keys/pushback/`, named by `android/key.properties`
+  (git-ignored). The owner's copy is in their password manager. Without the key there is no installable release build. Never print the
+  password, commit the key or make a new one: updates only install with the same key. The Wear data layer only links apps with the
+  same package name (`com.octavianu.pushback`) AND signature.
+- **Old app:** `OldAppBanner` on Today shows while `com.octavianu.morning_glory` is installed, because both would ring.
 - **Release builds** have code shrinking off on purpose (the alarm and ML Kit
   plugins use reflection).
 
@@ -237,7 +239,7 @@ Paths are in `wear/.../Protocol.kt` and `WearBridge.kt`; keep both sides in sync
 **On every watch release:** bump `versionCode`/`versionName` in
 `wear/app/build.gradle.kts` AND `kLatestWatchVersionCode` /
 `kLatestWatchVersionName` in `lib/services/wear_service.dart`. Otherwise the
-phone's "watch app outdated" notice is wrong. Current: 4 / 1.3.0.
+phone's "watch app outdated" notice is wrong. Current: 5 / 1.4.0.
 
 Light-sleep rule (watch, `LightSleepDetector.kt`): 30-s epochs, movement in at
 least 2 of the last 4 epochs inside the window. Heart rate only labels the

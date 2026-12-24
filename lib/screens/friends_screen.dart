@@ -134,7 +134,7 @@ const downloadPage =
 
 /// What an invitation says.
 String inviteText(String code) =>
-    'Join me on MorningGlory, an alarm that only stops after your pushups. '
+    'Join me on PushBack, an alarm that only stops after your pushups. '
     'My friend code is $code.\n'
     '$downloadPage';
 

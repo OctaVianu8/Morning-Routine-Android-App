@@ -267,7 +267,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     // Dark only: the app is used in a dark bedroom at dawn (see DESIGN.md).
     final theme = buildAppTheme();
     return MaterialApp(
-      title: 'MorningGlory',
+      title: 'PushBack',
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: theme,

@@ -112,7 +112,7 @@ class _PermissionsScreenState extends State<PermissionsScreen>
                     title: 'Samsung: never let it sleep',
                     subtitle:
                         'Tap to open Battery, then Background usage limits, then Never auto sleeping apps, '
-                        'and add MorningGlory. An app can\'t check this list, so test your alarm afterwards.',
+                        'and add PushBack. An app can\'t check this list, so test your alarm afterwards.',
                     onTap: HabitRunner.instance.openBatterySettings,
                   ),
                   NavRow(

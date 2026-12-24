@@ -93,7 +93,7 @@ class _ShieldBlockScreenState extends State<ShieldBlockScreen> {
         );
 }
 
-/// What opens instead of a page that can switch MorningGlory off.
+/// What opens instead of a page that can switch PushBack off.
 class GuardScreen extends StatefulWidget {
   const GuardScreen({super.key});
 
@@ -135,8 +135,8 @@ class _GuardScreenState extends State<GuardScreen> {
         text: _open
             ? 'That page is open for $guardMinutes minutes.'
             : _from != null
-                ? 'That page can switch MorningGlory off. It opens for a day on ${formatShortDate(_from!)} at ${formatClockOf(context, _from!)}.'
-                : 'That page can switch MorningGlory off, so it stays closed while a limit or Shield is Locked.',
+                ? 'That page can switch PushBack off. It opens for a day on ${formatShortDate(_from!)} at ${formatClockOf(context, _from!)}.'
+                : 'That page can switch PushBack off, so it stays closed while a limit or Shield is Locked.',
         good: _open,
         actions: [
           if (!_open) ...[

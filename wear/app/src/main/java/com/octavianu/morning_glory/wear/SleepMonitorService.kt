@@ -123,8 +123,8 @@ class SleepMonitorService : Service(), SensorEventListener {
             NotificationChannel(CHANNEL, "Smart wake-up", NotificationManager.IMPORTANCE_LOW),
         )
         val n = Notification.Builder(this, CHANNEL)
-            .setContentTitle("MorningGlory")
-            .setContentText("MorningGlory is watching for light sleep")
+            .setContentTitle("PushBack")
+            .setContentText("PushBack is watching for light sleep")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setOngoing(true)
             .build()

@@ -13,4 +13,3 @@ key.properties
 **/*.keystore
 **/*.jks
 # Shared, non-secret development key (see app/build.gradle.kts).
-!keystore/dev.keystore

@@ -8,9 +8,11 @@ import 'package:morning_glory/models/alarm_config.dart';
 import 'package:morning_glory/models/limit.dart';
 import 'package:morning_glory/models/shield.dart';
 import 'package:morning_glory/screens/settings/backup_screen.dart';
+import 'package:morning_glory/screens/welcome_screen.dart';
 import 'package:morning_glory/services/app_state.dart';
 import 'package:morning_glory/services/backup_service.dart';
 import 'package:morning_glory/services/saved_file.dart';
+import 'package:morning_glory/widgets/old_app_banner.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,6 +24,7 @@ late Map<String, dynamic> _phone;
 List<int> _attempts = [];
 Map<String, dynamic>? _added;
 String? _fail;
+bool _oldApp = false;
 
 Map<String, dynamic> _rules(
         {bool on = false,
@@ -65,7 +68,7 @@ Future<(Uint8List, Map<String, Object>)> _saved() async {
   _attempts = [111, 222];
   Uint8List? file;
   final said = await SavedFile(write: (name, bytes) async {
-    expect(name, matches(r'^morningglory-\d{4}-\d\d-\d\d\.backup$'));
+    expect(name, matches(r'^pushback-\d{4}-\d\d-\d\d\.backup$'));
     file = bytes;
     return true;
   }).save(app, 'password');
@@ -94,6 +97,8 @@ void main() {
           });
         case 'saveShield':
           _shield = jsonDecode((a as Map)['json'] as String) as Map<String, dynamic>;
+        case 'oldApp':
+          return _oldApp;
         case 'phoneData':
           return jsonEncode(_phone);
         case 'addPhoneData':
@@ -123,7 +128,7 @@ void main() {
     final r = await file.open(bytes, 'password');
     expect(r.error, isNull);
     expect(app.alarms, isEmpty, reason: 'opening changes nothing');
-    expect(await file.load(app, r.data!), 'Everything is loaded.');
+    expect((await file.load(app, r.data!)).text, 'Everything is loaded.');
     expect(app.backupValues, before);
     expect(app.streak, 3);
     expect(app.settings.pushupTarget, 33);
@@ -196,12 +201,12 @@ void main() {
     final fresh = await AppState.load();
     final d = (await file.open(bytes, 'password')).data!;
     _fail = 'addPhoneData';
-    expect(await file.load(fresh, d), contains('Nothing was changed'));
+    expect((await file.load(fresh, d)).text, contains('Nothing was changed'));
     expect(fresh.alarms, isEmpty);
     _fail = 'saveNotes';
-    expect(await file.load(fresh, d), contains('not your notes'));
+    expect((await file.load(fresh, d)).text, contains('not your notes'));
     _fail = null;
-    expect(await file.load(fresh, d), 'Everything is loaded.');
+    expect((await file.load(fresh, d)).text, 'Everything is loaded.');
   });
 
   test('closing the file window saves nothing and says nothing', () async {
@@ -272,5 +277,44 @@ void main() {
     await tap('Load');
     expect(app.settings.pushupTarget, 33);
     expect(find.text('Everything is loaded.'), findsOneWidget);
+  });
+
+  testWidgets('a new install loads the file on its first screen', (t) async {
+    final (bytes, before) = (await t.runAsync(_saved))!;
+    _wipe();
+    final app = (await t.runAsync(AppState.load))!;
+    expect(app.welcoming, isTrue);
+    await t.pumpWidget(ChangeNotifierProvider.value(
+      value: app,
+      child: MaterialApp(
+          theme: buildAppTheme(),
+          home: WelcomeScreen(file: SavedFile(pick: () async => bytes))),
+    ));
+    await t.tap(find.text('Load a saved file'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'password');
+    await t.tap(find.text('Open'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Load'));
+    await t.pumpAndSettle();
+    expect(app.backupValues, before);
+    // Nothing to set up any more, only what Android has to allow.
+    expect(find.text('Let it do its job'), findsOneWidget);
+  });
+
+  testWidgets('Today says so while the old app is still installed', (t) async {
+    _oldApp = true;
+    addTearDown(() => _oldApp = false);
+    await t.pumpWidget(MaterialApp(
+        theme: buildAppTheme(), home: const Scaffold(body: OldAppBanner())));
+    await t.pumpAndSettle();
+    expect(find.textContaining('both apps will ring'), findsOneWidget);
+    // Uninstalled in Android's settings, then back here.
+    _oldApp = false;
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      t.binding.handleAppLifecycleStateChanged(s);
+    }
+    await t.pumpAndSettle();
+    expect(find.textContaining('both apps will ring'), findsNothing);
   });
 }

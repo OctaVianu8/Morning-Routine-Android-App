@@ -56,6 +56,18 @@ jobs:
             exit 1
           fi
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+      - name: Restore the signing key
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEY_BASE64" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
+            echo "::error::Add the SIGNING_KEY_BASE64 and SIGNING_KEY_PASSWORD repository secrets (see README)"
+            exit 1
+          fi
+          umask 077
+          echo "$SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/pushback.keystore"
+          printf 'storeFile=%s\nstorePassword=%s\n' "$RUNNER_TEMP/pushback.keystore" "$SIGNING_KEY_PASSWORD" > android/key.properties
       - run: flutter pub get --enforce-lockfile
       - run: flutter build apk --release --target-platform android-arm64 --build-number "$BUILD"
       - run: ./gradlew :app:assembleRelease
@@ -66,9 +78,9 @@ jobs:
         run: |
           watch=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' wear/app/build.gradle.kts)
           mkdir dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/MorningGlory-phone-$VERSION-$BUILD.apk"
-          cp wear/app/build/outputs/apk/release/app-release.apk "dist/MorningGlory-watch-$watch.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/PushBack-phone-$VERSION-$BUILD.apk"
+          cp wear/app/build/outputs/apk/release/app-release.apk "dist/PushBack-watch-$watch.apk"
           # This version's part of the changelog; a test makes sure it is there.
           awk -v v="$VERSION" '/^## /{on = ($2 == v); next} on' CHANGELOG.md > notes.md
           gh release create "$TAG" dist/*.apk --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --notes-file notes.md --generate-notes --title "MorningGlory $VERSION ($BUILD)"
+            --target "$GITHUB_SHA" --notes-file notes.md --generate-notes --title "PushBack $VERSION ($BUILD)"

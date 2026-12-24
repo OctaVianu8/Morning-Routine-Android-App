@@ -32,7 +32,7 @@ Future<void> askBackupQuestion(
         'Back up to your account?',
         'Saves your habits, streaks, alarms, limits, block notes and settings, '
             'so a new install can pick up where you left off.\n\n'
-            'Other users can\'t read it, but the person who runs MorningGlory\'s '
+            'Other users can\'t read it, but the person who runs PushBack\'s '
             'server could. Your usage, morning notes and Shield keywords stay '
             'on this phone.',
         'No thanks',
@@ -98,6 +98,66 @@ void _snack(BuildContext context, String message) =>
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
 
+/// Loads a saved file, asking for its password first. True when it was loaded.
+Future<bool> loadSavedFile(BuildContext context, SavedFile file) async {
+  final app = context.read<AppState>();
+  final chosen = await file.choose();
+  if (!context.mounted) return false;
+  final bytes = chosen.bytes;
+  if (bytes == null) {
+    if (chosen.error != null) _snack(context, chosen.error!);
+    return false;
+  }
+  SavedData? data;
+  String? error;
+  await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _PasswordDialog(
+      title: 'Password of the file',
+      action: 'Open',
+      onPassword: (p) async {
+        final r = await file.open(bytes, p);
+        if (r.wrongPassword) return r.error;
+        data = r.data;
+        error = r.error;
+        return null;
+      },
+    ),
+  );
+  if (!context.mounted) return false;
+  final d = data;
+  if (d == null) {
+    if (error != null) _snack(context, error!);
+    return false;
+  }
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Load this file?'),
+      content: SingleChildScrollView(
+        child: Text(
+            'Saved ${_when(ctx, d.savedAt)}. It replaces the habits, streaks, '
+            'alarms, gym results and settings on this phone.\n\n'
+            'Notes, Shield keywords and usage are added to what is here. '
+            'Firm and Locked limits on this phone stay.'),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel')),
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Load')),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  final message = await file.load(app, d);
+  if (context.mounted) _snack(context, message.text);
+  return message.loaded;
+}
+
 /// Settings → Backup.
 class BackupScreen extends StatelessWidget {
   const BackupScreen({super.key, this.service, this.file = const SavedFile()});
@@ -152,64 +212,6 @@ class BackupScreen extends StatelessWidget {
     if (done == true && message != null && context.mounted) {
       _snack(context, message!);
     }
-  }
-
-  Future<void> _loadFile(BuildContext context) async {
-    final app = context.read<AppState>();
-    final chosen = await file.choose();
-    if (!context.mounted) return;
-    final bytes = chosen.bytes;
-    if (bytes == null) {
-      if (chosen.error != null) _snack(context, chosen.error!);
-      return;
-    }
-    SavedData? data;
-    String? error;
-    await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _PasswordDialog(
-        title: 'Password of the file',
-        action: 'Open',
-        onPassword: (p) async {
-          final r = await file.open(bytes, p);
-          if (r.wrongPassword) return r.error;
-          data = r.data;
-          error = r.error;
-          return null;
-        },
-      ),
-    );
-    if (!context.mounted) return;
-    final d = data;
-    if (d == null) {
-      if (error != null) _snack(context, error!);
-      return;
-    }
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Load this file?'),
-        content: SingleChildScrollView(
-          child: Text(
-              'Saved ${_when(ctx, d.savedAt)}. It replaces the habits, streaks, '
-              'alarms, gym results and settings on this phone.\n\n'
-              'Notes, Shield keywords and usage are added to what is here. '
-              'Firm and Locked limits on this phone stay.'),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Load')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final message = await file.load(app, d);
-    if (context.mounted) _snack(context, message);
   }
 
   Future<void> _saveNow(BuildContext context, BackupService b) async {
@@ -299,7 +301,7 @@ class BackupScreen extends StatelessWidget {
                   icon: Icons.file_open_sharp,
                   title: 'Load a file',
                   subtitle: 'For a new phone or a new install',
-                  onTap: () => _loadFile(context),
+                  onTap: () => loadSavedFile(context, file),
                 ),
               ]),
             ),

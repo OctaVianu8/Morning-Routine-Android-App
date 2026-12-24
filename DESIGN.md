@@ -1,4 +1,4 @@
-# MorningGlory design direction
+# PushBack design direction
 
 The direction file for the UI. New screens inherit it; they don't re-decide it.
 Code lives in `lib/design/` (`tokens.dart`, `motion.dart`, `theme.dart`,

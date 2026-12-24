@@ -178,7 +178,7 @@ class _LimitsScreenState extends State<LimitsScreen>
                       const Text('Limits are off', style: TypeScale.section),
                       const SizedBox(height: Space.s8),
                       const Text(
-                          "Turn on MorningGlory's accessibility service so it can count your time and block what you limit."),
+                          "Turn on PushBack's accessibility service so it can count your time and block what you limit."),
                       const SizedBox(height: Space.s16),
                       FilledButton(
                           onPressed: HabitRunner.instance.openBlockerSettings,

@@ -1,35 +1,41 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// The same private key as the phone app; see "Signing" in CLAUDE.md.
+val keyFile = rootProject.file("../android/key.properties")
+val key = Properties().apply { if (keyFile.exists()) keyFile.inputStream().use(::load) }
 
 android {
     namespace = "com.octavianu.morning_glory.wear"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.octavianu.morning_glory"
+        applicationId = "com.octavianu.pushback"
         minSdk = 30
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
     }
 
-    // Same dev key as the phone app: the Wear data layer only links apps with
+    // Same key as the phone app: the Wear data layer only links apps with
     // the same package name AND signature.
     signingConfigs {
-        create("dev") {
-            storeFile = rootProject.file("../android/keystore/dev.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        if (keyFile.exists()) create("private") {
+            storeFile = file(key.getProperty("storeFile"))
+            storePassword = key.getProperty("storePassword")
+            keyAlias = "pushback"
+            keyPassword = key.getProperty("storePassword")
         }
     }
 
     buildTypes {
-        debug { signingConfig = signingConfigs.getByName("dev") }
+        debug { signingConfigs.findByName("private")?.let { signingConfig = it } }
         release {
-            signingConfig = signingConfigs.getByName("dev")
+            signingConfig = signingConfigs.findByName("private")
             isMinifyEnabled = false
         }
     }

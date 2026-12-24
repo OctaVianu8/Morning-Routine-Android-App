@@ -121,7 +121,7 @@ class ShieldStore private constructor(private val context: Context) {
     fun addAttempts(saved: List<Long>) = prefs.edit()
         .putString("attempts", (attempts() + saved).distinct().sorted().takeLast(MAX_ATTEMPTS).joinToString(",")).apply()
 
-    // ---- the guard over the pages that can switch MorningGlory off ----
+    // ---- the guard over the pages that can switch PushBack off ----
 
     val autoTime get() = Settings.Global.getInt(context.contentResolver, Settings.Global.AUTO_TIME, 1) == 1
 

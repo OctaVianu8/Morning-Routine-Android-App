@@ -177,7 +177,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
           if (!_blockerOn) ...[
             const Text(
                 'Blocking apps needs Accessibility access. In the next screen, '
-                'find MorningGlory and turn it on.',
+                'find PushBack and turn it on.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Palette.textSecondary)),
             const SizedBox(height: Space.s12),

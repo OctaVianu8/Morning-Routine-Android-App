@@ -168,6 +168,11 @@ class HabitRunner {
   Future<bool> openBatterySettings() async =>
       await _call<bool>('openBatterySettings') ?? false;
 
+  /// Whether MorningGlory, this app under its old name, is still installed.
+  Future<bool> oldApp() async => await _call<bool>('oldApp') ?? false;
+  Future<bool> openOldAppInfo() async =>
+      await _call<bool>('openOldAppInfo') ?? false;
+
   /// Opens Android's share sheet; false when it couldn't.
   Future<bool> share(String text) async =>
       await _call<bool>('share', {'text': text}) ?? false;
