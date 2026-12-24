@@ -9,6 +9,7 @@
 - **An easier start:** the welcome asks how many pushups you can do in a row and suggests half. It also asks for the lock screen permission and ends with Test my alarm.
 - **Permissions:** Today names what is missing. Tap a missing one to allow it. The locked settings pages stay open until you have allowed the camera, notifications and battery once.
 - **Guard:** it now also covers PushBack's battery page on Samsung, which has Force stop and Uninstall.
+- **Fixed:** the briefing's button says Stop for as long as it is being read, and stops it.
 - **Watch app 1.4.0:** has the new name too and needs to be installed again.
 
 ## 2.0.1 · 24 December 2026

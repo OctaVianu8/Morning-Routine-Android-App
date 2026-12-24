@@ -222,13 +222,28 @@ class BriefingService {
 
   /// Speaks the briefing, after [note] if there is one.
   Future<void> speak(AppState app, {bool afterAlarm = false, Note? note}) async {
+    final run = ++_run;
+    playing.value = true;
     try {
       final text = await buildText(app, afterAlarm: afterAlarm);
-      await TtsService.instance.speak(withNote(text, note));
+      if (run != _run) return; // stopped while the weather was loading
+      await TtsService.instance.speakToEnd(withNote(text, note));
     } catch (e) {
       debugPrint('BriefingService.speak failed: $e');
+    } finally {
+      if (run == _run) playing.value = false;
     }
   }
+
+  Future<void> stop() async {
+    _run++;
+    playing.value = false;
+    await TtsService.instance.stop();
+  }
+
+  /// True from the tap until the last word, whoever started it.
+  final playing = ValueNotifier<bool>(false);
+  int _run = 0;
 
   static const noteBudget = Duration(seconds: 1);
 

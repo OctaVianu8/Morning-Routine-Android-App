@@ -13,7 +13,15 @@ import '../models/app_settings.dart';
 /// errors if init fails). Language, voice, rate and pitch belong to the
 /// instance, so they are (re)applied after every engine change.
 class TtsService {
-  TtsService._();
+  TtsService._() {
+    // The end of a sentence that was cut off can arrive late, so only one that
+    // has started can end.
+    void ended() => _started ? _end() : null;
+    _tts.setStartHandler(() => _started = true);
+    _tts.setCompletionHandler(ended);
+    _tts.setCancelHandler(ended);
+    _tts.setErrorHandler((_) => _end());
+  }
   static final TtsService instance = TtsService._();
 
   static const sampleText = "Good morning. Twenty pushups. Let's go.";
@@ -21,6 +29,15 @@ class TtsService {
   final FlutterTts _tts = FlutterTts();
   bool enabled = true;
   bool _inited = false;
+
+  /// Open while the last text is being read out.
+  Completer<void>? _speech;
+  bool _started = false;
+
+  void _end() {
+    _speech?.complete();
+    _speech = null;
+  }
 
   AppSettings _settings = const AppSettings();
   Future<void> _queue = Future.value();
@@ -104,6 +121,7 @@ class TtsService {
     final target = wanted ?? _defaultEngine;
     if (target == null || target == (_activeEngine ?? _defaultEngine)) return;
     final ok = await _setEngine(target);
+    _end(); // the old engine says nothing more
     if (ok) {
       _activeEngine = target;
       return;
@@ -167,7 +185,7 @@ class TtsService {
     return _queue = _queue.then((_) async {
       try {
         if (!_inited) await init();
-        await _tts.stop();
+        await stop();
         await _applyVoice(voiceName, voiceLocale);
         await _guard(
             () => _tts.setSpeechRate(rate ?? _settings.ttsRate), 'setSpeechRate');
@@ -186,18 +204,29 @@ class TtsService {
     });
   }
 
-  Future<void> speak(String text, {bool interrupt = true}) async {
-    if (!enabled || text.trim().isEmpty) return;
+  Future<void> speak(String text) async => _say(text);
+
+  /// Like [speak], but waits until it was read out, stopped or replaced.
+  Future<void> speakToEnd(String text) async => (await _say(text))?.future;
+
+  Future<Completer<void>?> _say(String text) async {
+    if (!enabled || text.trim().isEmpty) return null;
+    if (!_inited) await init();
+    await stop();
+    _end();
+    _started = false;
+    final speech = _speech = Completer<void>();
     try {
-      if (!_inited) await init();
-      if (interrupt) await _tts.stop();
       await _tts.speak(text);
     } catch (e) {
       debugPrint('TtsService.speak failed: $e');
+      if (_speech == speech) _end();
     }
+    return speech;
   }
 
   Future<void> stop() async {
+    _end();
     try {
       await _tts.stop();
     } catch (e) {
