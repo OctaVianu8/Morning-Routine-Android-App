@@ -352,6 +352,8 @@ wake signal's outcome.
 
 ## Open ideas (not started)
 
+- **Encrypted account backups (the owner wants this later, 2026-12-24):** end-to-end, so not even the developer can read `backups/{uid}`.
+  Backups saved before it must still open. Then change the backup part of `site/privacy.html`, which now says they can be read.
 - **Smarter sleep detection:** collect labelled nights by reading Samsung
   Health's sleep stages from Health Connect next to the watch's per-epoch
   features. Then train a small model (logistic regression / trees, pure Kotlin
