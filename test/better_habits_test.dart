@@ -370,6 +370,37 @@ void main() {
     expect(find.text('3 times a week'), findsOneWidget);
   });
 
+  testWidgets('app picker: chosen apps come first', (tester) async {
+    _android({
+      'launchableApps': [
+        for (final l in ['Alpha', 'Beta', 'Gamma'])
+          {'package': l.toLowerCase(), 'label': l},
+      ],
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () => pickBlockedApps(context, ['gamma']),
+                    child: const Text('open'))))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    List<String> shown() => [
+          for (final t in tester
+              .widgetList<CheckboxListTile>(find.byType(CheckboxListTile)))
+            (t.title! as Text).data!,
+        ];
+    expect(shown(), ['Gamma', 'Alpha', 'Beta']);
+    // Ticking moves nothing until the search changes.
+    await tester.tap(find.text('Beta'));
+    await tester.pumpAndSettle();
+    expect(shown(), ['Gamma', 'Alpha', 'Beta']);
+    await tester.enterText(find.byType(TextField), 'a');
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    expect(shown(), ['Beta', 'Gamma', 'Alpha']);
+  });
+
   for (final (name, screen) in <(String, Widget)>[
     ('today', const Scaffold(body: TodayScreen())),
     ('history', const HabitHistoryScreen()),

@@ -522,6 +522,10 @@ class _AppPicker extends StatefulWidget {
 
 class _AppPickerState extends State<_AppPicker> {
   late final Set<String> _sel = {...widget.selected};
+
+  /// Shown first. Follows [_sel] only when the search changes, so a row never
+  /// jumps away from under a finger.
+  late Set<String> _top = {..._sel};
   List<({String package, String label})>? _apps;
   String _query = '';
 
@@ -536,9 +540,13 @@ class _AppPickerState extends State<_AppPicker> {
   @override
   Widget build(BuildContext context) {
     final apps = _apps;
-    final shown = [
+    final found = [
       for (final a in apps ?? const <({String package, String label})>[])
         if (a.label.toLowerCase().contains(_query.toLowerCase())) a,
+    ];
+    final shown = [
+      ...found.where((a) => _top.contains(a.package)),
+      ...found.where((a) => !_top.contains(a.package)),
     ];
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.8,
@@ -548,7 +556,10 @@ class _AppPickerState extends State<_AppPicker> {
           child: TextField(
             decoration: const InputDecoration(
                 labelText: 'Search apps', prefixIcon: Icon(Icons.search_sharp)),
-            onChanged: (v) => setState(() => _query = v),
+            onChanged: (v) => setState(() {
+              _query = v;
+              _top = {..._sel};
+            }),
           ),
         ),
         Expanded(
