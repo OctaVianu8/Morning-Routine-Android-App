@@ -13,6 +13,7 @@ import '../services/habit_logic.dart';
 import '../services/reminder_service.dart';
 import '../services/time_format.dart';
 import '../services/weather_service.dart';
+import '../widgets/break_banner.dart';
 import '../widgets/briefing_button.dart';
 import '../widgets/old_app_banner.dart';
 import '../widgets/permission_banner.dart';
@@ -118,7 +119,8 @@ class _TodayScreenState extends State<TodayScreen> {
               const Padding(
                 key: ValueKey('banner'),
                 padding: EdgeInsets.symmetric(horizontal: Space.gutter),
-                child: Column(children: [OldAppBanner(), PermissionBanner()]),
+                child: Column(
+                    children: [BreakBanner(), OldAppBanner(), PermissionBanner()]),
               ),
               // Always in this order, so everything stays where you look for it.
               card(_NextAlarmCard(alarms: s.alarms, now: now), const ValueKey('alarm')),
@@ -153,8 +155,7 @@ class _NextAlarmCard extends StatelessWidget {
     }
     if (next == null || alarm == null) {
       return Plate(
-        child: Column(children: [
-          Row(children: [
+        child: Row(children: [
           const Icon(Icons.alarm_sharp, size: 24, color: Palette.textSecondary),
           const SizedBox(width: Space.s16),
           Expanded(
@@ -164,8 +165,6 @@ class _NextAlarmCard extends StatelessWidget {
             onPressed: () => AlarmsScreen.openEditor(context),
             child: const Text('Add alarm'),
           ),
-          ]),
-          const BreakRow(),
         ]),
       );
     }
@@ -208,9 +207,10 @@ class _NextAlarmCard extends StatelessWidget {
         ),
         const Icon(Icons.chevron_right_sharp, color: Palette.textMuted),
       ]),
-        if (context.watch<AppState>().currentBreak?.ring ?? false)
-          const BreakRow(),
-        SkipRow(silent ?? a),
+        // The banner above already says why a break keeps it silent.
+        if (silent == null ||
+            (context.watch<AppState>().currentBreak?.ring ?? true))
+          SkipRow(silent ?? a),
       ]),
     );
   }

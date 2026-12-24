@@ -258,7 +258,7 @@ wake signal's outcome.
 - **Skip and breaks (2026-12-24):** both are `AlarmConfig.quietUntil`; ask `nextOccurrence` for the next ring, never the hour and weekdays.
   A break (`DayBreak`, 14 days at most, 7 normal days between two) starts today, never in the past. A missed day changes nothing, a full
   one counts, "don't" habits don't start, a week with a break can't end a weekly streak. Limits and Shield stay on. One-time alarms
-  still ring. A repeating notification can't start later, so reminders after a break are planned one by one (`syncHabits`).
+  still ring. `BreakBanner` on top of Today shows the days left and cancels it; opening the app never does. A repeating notification can't start later, so reminders after a break are planned one by one (`syncHabits`).
 - **Pushups or math (2026-12-24):** `AlarmConfig.math`, per alarm; with it `RingScreen` never opens the camera and nothing asks for that
   permission. When no enabled alarm uses pushups any more, the editor offers to turn the Pushups habit off. The welcome suggests half of
   what someone can do in a row (`suggestedPushups`, 3 to 20) and makes it the default. Knee pushups count.

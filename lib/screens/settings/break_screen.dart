@@ -5,6 +5,7 @@ import '../../design/components.dart';
 import '../../models/day_break.dart';
 import '../../services/app_state.dart';
 import '../../services/time_format.dart';
+import '../../widgets/break_banner.dart';
 
 /// Starts a break, or changes and ends the one that is going on.
 class BreakScreen extends StatefulWidget {
@@ -44,9 +45,8 @@ class _BreakScreenState extends State<BreakScreen> {
     _close('On a break until ${formatNearDay(_to)}');
   }
 
-  void _end() {
-    context.read<AppState>().endBreak();
-    _close('The break is over. Today counts again.');
+  Future<void> _end() async {
+    if (await cancelBreak(context) && mounted) _close('The break is over. Today counts again.');
   }
 
   @override
@@ -103,7 +103,7 @@ class _BreakScreenState extends State<BreakScreen> {
                     if (_now != null) ...[
                       const SizedBox(height: Space.s8),
                       OutlinedButton(
-                          onPressed: _end, child: const Text('End it now')),
+                          onPressed: _end, child: const Text('Cancel break')),
                     ] else ...[
                       const SizedBox(height: Space.s8),
                       const Text(

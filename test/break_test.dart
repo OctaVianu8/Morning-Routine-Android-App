@@ -216,7 +216,21 @@ void main() {
       await t.pumpAndSettle();
       expect(s.currentBreak!.ring, isFalse);
       await show(const HomeShell());
-      expect(find.textContaining('On a break until'), findsWidgets);
+      expect(find.textContaining('On a break until'), findsOneWidget);
+      expect(find.text('3 days left, today included. Repeating alarms are silent.'),
+          findsOneWidget);
+      // Looking at the app changes nothing; cancelling asks first.
+      await t.tap(find.text('Cancel break'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Keep it'));
+      await t.pumpAndSettle();
+      expect(s.currentBreak, isNotNull);
+      await t.tap(find.text('Cancel break'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel break').last);
+      await t.pumpAndSettle();
+      expect(s.currentBreak, isNull);
+      expect(find.textContaining('On a break until'), findsNothing);
     });
   }
 }

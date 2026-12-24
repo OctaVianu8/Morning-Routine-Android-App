@@ -9,7 +9,6 @@ import '../screens/habit_history_screen.dart';
 import '../services/app_state.dart';
 import '../services/sound_service.dart';
 import '../services/streaks.dart';
-import '../services/time_format.dart';
 import '../services/tts_service.dart';
 
 const _milestones = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365, 500, 1000];
@@ -75,8 +74,8 @@ class _StreakCardState extends State<StreakCard> {
     final String message;
     if (todayDone) {
       message = 'Today is done. See you tomorrow!';
-    } else if (app.currentBreak case final pause?) {
-      message = 'On a break until ${formatNearDay(pause.to)}. Your streaks wait.';
+    } else if (app.currentBreak != null) {
+      message = 'Your streaks wait until the break is over.';
     } else if (alive) {
       message = '${frozen ? 'A freeze saved yesterday. ' : ''}'
           'Finish today to reach day ${streak + 1}';
