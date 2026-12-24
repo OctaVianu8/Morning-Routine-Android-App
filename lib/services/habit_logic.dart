@@ -9,6 +9,20 @@ const habitKindNames = {
   HabitKind.dont: "Don't",
 };
 
+/// What each type does, for someone who has never used it.
+const habitKindHelp = {
+  HabitKind.check: 'You tick it yourself.',
+  HabitKind.focus:
+      'Blocks the apps you choose for some minutes. Giving up early costs math problems.',
+  HabitKind.phoneDown:
+      'Leave the phone alone for some minutes. Using it before the time is up fails.',
+  HabitKind.steps: 'Press Start and walk. It is done when you reach your steps.',
+  HabitKind.timer:
+      'A countdown that ticks the habit at the end. You can use your phone meanwhile.',
+  HabitKind.dont:
+      'Stay off the apps and websites you choose after your alarm. Starts by itself.',
+};
+
 int defaultTarget(HabitKind k) =>
     switch (k) { HabitKind.focus => 30, HabitKind.phoneDown || HabitKind.timer => 5,
       HabitKind.dont => 30, _ => 1000 };

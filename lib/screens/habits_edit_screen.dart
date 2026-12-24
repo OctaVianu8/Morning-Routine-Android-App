@@ -352,10 +352,34 @@ class _HabitSheetState extends State<_HabitSheet> {
             const SizedBox(height: Space.s16),
             DropdownButtonFormField<HabitKind>(
               initialValue: _kind,
-              decoration: const InputDecoration(labelText: 'Type'),
+              decoration: InputDecoration(
+                  labelText: 'Type',
+                  helperText: habitKindHelp[_kind],
+                  helperMaxLines: 5),
+              isExpanded: true,
+              // As tall as each explanation needs.
+              itemHeight: null,
+              selectedItemBuilder: (_) => [
+                for (final name in habitKindNames.values) Text(name),
+              ],
               items: [
                 for (final e in habitKindNames.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  DropdownMenuItem(
+                    value: e.key,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: Space.s8),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(e.value),
+                            Text(habitKindHelp[e.key]!,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: Palette.textSecondary)),
+                          ]),
+                    ),
+                  ),
               ],
               onChanged: (k) {
                 if (k == null) return;
@@ -390,7 +414,7 @@ class _HabitSheetState extends State<_HabitSheet> {
             if (_kind == HabitKind.dont) ...[
               const SizedBox(height: Space.s8),
               const Text(
-                  'Starts by itself when you turn the alarm off. Changes count from the next alarm.',
+                  'Changes count from the next alarm.',
                   style: TextStyle(color: Palette.textSecondary)),
               if (!_canBlock)
                 ActionRow(
@@ -426,6 +450,7 @@ class _HabitSheetState extends State<_HabitSheet> {
               const SizedBox(height: Space.s12),
               DropdownButtonFormField<int>(
                 initialValue: _perWeek ?? 0,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'How often'),
                 items: [
                   const DropdownMenuItem(value: 0, child: Text('Every day')),
@@ -438,6 +463,7 @@ class _HabitSheetState extends State<_HabitSheet> {
             const SizedBox(height: Space.s12),
             DropdownButtonFormField<PartOfDay>(
               initialValue: _part,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Part of day'),
               items: [
                 for (final p in PartOfDay.values)
@@ -474,7 +500,10 @@ class _HabitSheetState extends State<_HabitSheet> {
             ),
             ],
             const SizedBox(height: Space.s16),
-            Row(
+            // One line, or two when the text is large.
+            OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.end,
               children: [
                 if (existing != null &&
                     existing.id != Habit.pushupsId &&
@@ -485,13 +514,15 @@ class _HabitSheetState extends State<_HabitSheet> {
                     style: TextButton.styleFrom(
                         foregroundColor: Palette.negative),
                     onPressed: () => Navigator.pop(context, _EditResult.remove()),
-                  ),
-                const Spacer(),
-                TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel')),
-                const SizedBox(width: Space.s8),
-                FilledButton(onPressed: _save, child: const Text('Save')),
+                  )
+                else
+                  const SizedBox.shrink(),
+                Wrap(alignment: WrapAlignment.end, spacing: Space.s8, children: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel')),
+                  FilledButton(onPressed: _save, child: const Text('Save')),
+                ]),
               ],
             ),
           ],

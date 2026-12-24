@@ -370,6 +370,31 @@ void main() {
     expect(find.text('3 times a week'), findsOneWidget);
   });
 
+  testWidgets('editor: every type says what it does', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final s = await _state([_daily]);
+    await tester.pumpWidget(_app(s, const HabitsEditScreen()));
+    await tester.tap(find.text('Make the bed'));
+    await tester.pumpAndSettle();
+    expect(find.text(habitKindHelp[HabitKind.check]!), findsOneWidget);
+    // Tall enough for the whole menu.
+    tester.view.physicalSize = const Size(320, 3000);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Checkbox'));
+    await tester.pumpAndSettle();
+    for (final k in HabitKind.values) {
+      expect(find.text(habitKindHelp[k]!), findsWidgets, reason: k.name);
+    }
+    await tester.tap(find.text('Timer').last);
+    await tester.pumpAndSettle();
+    expect(find.text(habitKindHelp[HabitKind.timer]!), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('app picker: chosen apps come first', (tester) async {
     _android({
       'launchableApps': [
