@@ -23,6 +23,7 @@ import 'services/alarm_scheduler.dart';
 import 'services/app_state.dart';
 import 'services/backup_service.dart';
 import 'services/habit_runner.dart';
+import 'services/home_widget.dart';
 import 'services/permission_status.dart';
 import 'services/reminder_service.dart';
 import 'services/social/social_service.dart';
@@ -89,10 +90,12 @@ Future<void> main() async {
   state.onEveningInputsChanged = () => ReminderService.instance.syncEvening(state);
 
   state.addListener(() => SocialService.instance.scheduleStatusPush(state));
+  state.addListener(() => HomeWidget.sync(state));
 
   runApp(ChangeNotifierProvider.value(value: state, child: const MorningGloryApp()));
 
   unawaited(syncAlarms());
+  HomeWidget.sync(state);
   syncLimits();
   unawaited(applyDueChanges(state));
   unawaited(syncHabits());
@@ -169,6 +172,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     app.onHabitsChanged?.call();
     unawaited(PermissionStatusService.instance.refresh());
     SocialService.instance.scheduleStatusPush(app);
+    HomeWidget.sync(app);
   }
 
   /// Ticks a focus block that ended while away; shows the running one if any.

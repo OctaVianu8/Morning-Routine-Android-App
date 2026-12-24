@@ -174,6 +174,21 @@ object HabitsChannel {
                         Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text")!!), null
                     )))
+                    "setWidget" -> {
+                        TodayWidget.save(activity, call.argument<String>("plan")!!)
+                        result.success(null)
+                    }
+                    "offerWidget" -> result.success(TodayWidget.offer(activity))
+                    // Opens the email app with a draft; nothing is sent from here.
+                    "reportProblem" -> {
+                        val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
+                        val body = "What happened?\n\n\nWhat did you expect?\n\n\n" +
+                            "PushBack $version\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
+                        result.success(startSafely(activity, Intent(Intent.ACTION_SENDTO, Uri.parse(
+                            "mailto:${call.argument<String>("to")!!}" +
+                                "?subject=${Uri.encode("Problem with PushBack")}&body=${Uri.encode(body)}"
+                        ))))
+                    }
                     // MorningGlory, this app under its old ID. Left installed, it rings too.
                     "oldApp" -> result.success(activity.packageManager.getLaunchIntentForPackage(OLD_ID) != null)
                     "openOldAppInfo" -> result.success(startSafely(activity, Intent(

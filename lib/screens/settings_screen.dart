@@ -12,6 +12,7 @@ import 'settings/alarm_dismissal_screen.dart';
 import 'settings/backup_screen.dart';
 import 'settings/break_screen.dart';
 import 'settings/features_screen.dart';
+import 'settings/help_screen.dart';
 import 'settings/permissions_screen.dart';
 import 'settings/reminders_screen.dart';
 import 'settings/smart_watch_screen.dart';
@@ -107,6 +108,12 @@ class SettingsScreen extends StatelessWidget {
             tint: Topic.app,
             title: 'What this app can do',
             onTap: () => _open(context, const FeaturesScreen()),
+          ),
+          NavRow(
+            icon: Icons.help_sharp,
+            tint: Topic.app,
+            title: 'Help & feedback',
+            onTap: () => _open(context, const HelpScreen()),
           ),
           NavRow(
             icon: Icons.new_releases_sharp,

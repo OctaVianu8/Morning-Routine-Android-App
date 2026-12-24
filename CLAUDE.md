@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (396 phone,
+- Always finish with `flutter analyze` clean and all tests green (405 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -119,7 +119,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Limits:** Android owns the rules and counting (`LimitRules`, `UsageClock`,
   `LimitStore`), Dart only shows them; contract in
   `docs/superpowers/specs/2026-12-23-limits-and-websites-design.md`. Android unit
-  tests (56): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
+  tests (60): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
   and `normalizeSite` (Dart) must match. The `usage` prefs file is excluded from
   backups; keep it that way.
 - **Presets are data** (`AppState.limitPresets`, defaults in `limit.dart`): the owner
@@ -152,6 +152,9 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   It starts only after camera, notifications and battery were all allowed once (`checkSetup`, 2026-12-24), then for good.
 - **Waits** end through `applyDueChanges`, only while the phone sets its own time.
 - **App icons** come from `AppIcon`; websites get a globe, because fetching a logo reveals the visit.
+- **Widget** (`TodayWidget.kt`): Dart writes a plan for 20 days (`widgetPlan`), Android picks the current moment and draws it, so midnight
+  needs no app. No habit names in it. New things on it go into the plan; Android has no rules of its own.
+- **Weights** are saved in kg, always. `GymLog.pounds` only changes how they are shown and typed (`inUnit`, `toKg`).
 - **Notes** live in the native `notes` prefs file (not Flutter's), because only that can
   be kept out of Google backup.
 - **SnackBars with an action** never close by themselves in this Flutter version: always

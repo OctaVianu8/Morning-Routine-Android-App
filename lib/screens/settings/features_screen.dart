@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/components.dart';
+import '../../services/habit_runner.dart';
 import '../gym_screen.dart';
 import '../habit_history_screen.dart';
 import '../habits_edit_screen.dart';
@@ -75,6 +76,19 @@ class FeaturesScreen extends StatelessWidget {
             row(Icons.fitness_center_sharp, Topic.you, 'Gym',
                 'Suggests your exercises and shows whether you get stronger',
                 open(const GymScreen())),
+          ]),
+          const SectionHeader('On your home screen'),
+          RowGroup(children: [
+            row(Icons.widgets_sharp, Topic.app, 'Widget',
+                'Next alarm, streak and habits left. Tap to add it', () async {
+              final messenger = ScaffoldMessenger.of(context);
+              if (await HabitRunner.instance.offerWidget()) return;
+              messenger
+                ..clearSnackBars()
+                ..showSnackBar(const SnackBar(
+                    content: Text(
+                        'Hold an empty place on your home screen, then choose Widgets and PushBack.')));
+            }),
           ]),
           const SectionHeader('Less phone time'),
           RowGroup(children: [

@@ -776,16 +776,21 @@ class AppState extends ChangeNotifier {
     final key = dayKey(now);
     final known = _streak;
     if (known != null && known.$1 == key) return known.$2;
-    final s = countStreak(
-        first: firstRecordedDay ?? now,
-        today: now,
-        freezesFrom: _freezesFrom,
-        dayKey: dayKey,
-        isFull: isPerfectDay,
-        onBreak: onBreak);
+    final s = _count(now);
     _streak = (key, s);
     return s;
   }
+
+  Streak _count(DateTime today) => countStreak(
+      first: firstRecordedDay ?? today,
+      today: today,
+      freezesFrom: _freezesFrom,
+      dayKey: dayKey,
+      isFull: isPerfectDay,
+      onBreak: onBreak);
+
+  /// What [streak] will be on [day] if nothing is ticked until then.
+  int streakOn(DateTime day) => _count(day).streak;
 
   /// Full days in a row ending today, over days a freeze covered (today not yet
   /// full doesn't break it).

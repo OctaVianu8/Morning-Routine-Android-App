@@ -37,7 +37,8 @@ class ChangeMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (:change, :text) = compareEntries(now, before);
+    final (:change, :text) = compareEntries(now, before,
+        pounds: context.select((AppState a) => a.gym.pounds));
     final (color, word, from) = switch (change) {
       Change.up => (Palette.positive, 'Up', 1.0),
       Change.down => (Palette.negative, 'Down', -1.0),
@@ -187,6 +188,7 @@ class _GymChartState extends State<GymChart> {
     final picked = min(_picked ?? all.length - 1, all.length - 1);
     final e = all[picked];
     final tt = Theme.of(context).textTheme;
+    final pounds = context.select((AppState a) => a.gym.pounds);
 
     Widget line(String title, List<double> values, String Function(double) text) {
       final low = values.reduce(min), high = values.reduce(max);
@@ -230,11 +232,13 @@ class _GymChartState extends State<GymChart> {
     return ExcludeSemantics(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (all.any((e) => e.weight != null))
-          line('Weight', [for (final e in all) e.weight ?? 0],
-              (v) => '${kgText(v)} kg'),
+          line(
+              'Weight',
+              [for (final e in all) inUnit(e.weight ?? 0, pounds: pounds)],
+              (v) => '${numberText(v)} ${unitText(pounds: pounds)}'),
         line('Reps', [for (final e in all) e.reps.toDouble()],
             (v) => '${v.toInt()}'),
-        Text('${formatShortDate(DateTime.parse(e.day))}: ${resultText(e)}',
+        Text('${formatShortDate(DateTime.parse(e.day))}: ${resultText(e, pounds: pounds)}',
             textAlign: TextAlign.center,
             style: tt.bodyMedium?.copyWith(fontFeatures: TypeScale.tabular)),
       ]),
@@ -267,13 +271,17 @@ class _ResultSheet extends StatefulWidget {
 }
 
 class _ResultSheetState extends State<_ResultSheet> {
-  late final _weight = TextEditingController(
-      text: widget.from?.weight == null ? '' : kgText(widget.from!.weight!));
+  late final _pounds = context.read<AppState>().gym.pounds;
+  late final _before = switch (widget.from?.weight) {
+    null => '',
+    final kg => numberText(inUnit(kg, pounds: _pounds)),
+  };
+  late final _weight = TextEditingController(text: _before);
   late final _reps =
       TextEditingController(text: '${widget.from?.reps ?? 8}');
   String? _weightError, _repsError;
 
-  static const maxKg = 999.0, maxReps = 999;
+  static const maxWeight = 999.0, maxReps = 999;
 
   @override
   void dispose() {
@@ -283,12 +291,12 @@ class _ResultSheetState extends State<_ResultSheet> {
   }
 
   /// A comma works too: many keyboards have nothing else.
-  double? get _kg => double.tryParse(_weight.text.trim().replaceAll(',', '.'));
+  double? get _typed => double.tryParse(_weight.text.trim().replaceAll(',', '.'));
 
-  void _addKg(double by) {
-    final next = ((_kg ?? 0) + by).clamp(0, maxKg).toDouble();
+  void _addWeight(double by) {
+    final next = ((_typed ?? 0) + by).clamp(0, maxWeight).toDouble();
     setState(() {
-      _weight.text = next == 0 ? '' : kgText(next);
+      _weight.text = next == 0 ? '' : numberText(next);
       _weightError = null;
     });
   }
@@ -303,10 +311,13 @@ class _ResultSheetState extends State<_ResultSheet> {
 
   void _save() {
     final reps = int.tryParse(_reps.text);
-    final kg = _kg;
+    final typed = _typed;
+    // Not converted again, or it would change a little each time.
+    final same = _weight.text == _before;
     setState(() {
-      _weightError = _weight.text.trim().isNotEmpty &&
-              (kg == null || kg < 0 || kg > maxKg)
+      _weightError = !same &&
+              _weight.text.trim().isNotEmpty &&
+              (typed == null || typed < 0 || typed > maxWeight)
           ? 'Enter a number up to 999'
           : null;
       _repsError =
@@ -315,7 +326,11 @@ class _ResultSheetState extends State<_ResultSheet> {
     if (_weightError != null || _repsError != null) return;
     // Two decimals are kept, so what is shown is what is compared.
     Navigator.pop(context, (
-      weight: kg == null || kg == 0 ? null : double.parse(kg.toStringAsFixed(2)),
+      weight: same
+          ? widget.from?.weight
+          : typed == null || typed == 0
+              ? null
+              : toKg(typed, pounds: _pounds),
       reps: reps!,
       delete: false,
     ));
@@ -369,12 +384,12 @@ class _ResultSheetState extends State<_ResultSheet> {
                   ? gymDayText(entry.day, today)
                   : from == null
                       ? 'Your best set today'
-                      : 'Your best set today. Last: ${resultText(from)}, ${gymDayText(from.day, today)}',
+                      : 'Your best set today. Last: ${resultText(from, pounds: _pounds)}, ${gymDayText(from.day, today)}',
               style: const TextStyle(color: Palette.textSecondary)),
           const SizedBox(height: Space.s20),
-          _field('Weight in kg', _weight, _weightError, [
+          _field('Weight in ${unitText(pounds: _pounds)}', _weight, _weightError, [
             FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-          ], (n) => _addKg(n * 2.5), hint: 'None', decimal: true),
+          ], (n) => _addWeight(n * (_pounds ? 5 : 2.5)), hint: 'None', decimal: true),
           const SizedBox(height: Space.s16),
           _field('Reps', _reps, _repsError, [
             FilteringTextInputFormatter.digitsOnly,
@@ -403,7 +418,7 @@ void removeEntry(BuildContext context, GymEntry entry) {
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
     ..showSnackBar(SnackBar(
-      content: Text('Removed ${resultText(entry)}'),
+      content: Text('Removed ${resultText(entry, pounds: app.gym.pounds)}'),
       persist: false,
       action: SnackBarAction(
           label: 'Undo', onPressed: () => app.changeGym((g) => g.put(entry))),

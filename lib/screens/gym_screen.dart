@@ -88,6 +88,11 @@ class _GymScreenState extends State<GymScreen> {
               ],
           ],
           const SizedBox(height: Space.s16),
+          SwitchRow(
+            title: 'Weights in pounds',
+            value: gym.pounds,
+            onChanged: (on) => app.changeGym((g) => g.pounds = on),
+          ),
           NavRow(
             icon: Icons.list_sharp,
             title: 'All exercises',
@@ -150,7 +155,7 @@ class _ProgressRow extends StatelessWidget {
           spacing: Space.s12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text('${resultText(last)} · ${gymDayText(last.day, today)}',
+            Text('${resultText(last, pounds: gym.pounds)} · ${gymDayText(last.day, today)}',
                 style: const TextStyle(fontFeatures: TypeScale.tabular)),
             if (entries.length > 1)
               ChangeMark(last, entries[entries.length - 2]),

@@ -5,6 +5,9 @@
 - **Moving over:** save everything to a file in MorningGlory 2.0.1, then tap "Load a saved file" on PushBack's first screen. Today reminds you while the old app is still installed.
 - **Skip the next alarm:** on Today and in Alarms, with Undo. The watch and the evening reminders follow it.
 - **Take a break:** up to 14 days for when you're ill or away, in Settings. Missed days cost no streak and no freeze, and your alarms can be silent.
+- **Home screen widget:** your next alarm, your streak and how many habits are left today. It names no habit. Add it from Settings → What this app can do.
+- **Help & feedback:** short answers in Settings, and "Report a problem", which opens an email you can read and change first.
+- **Gym in pounds:** a switch on the Gym page. Your results stay the same, only shown in the other unit.
 - **Pushups or math:** each alarm has "Stop it with". With math the camera never opens.
 - **An easier start:** the welcome asks how many pushups you can do in a row and suggests half. It also asks for the lock screen permission and ends with Test my alarm.
 - **Permissions:** Today names what is missing. Tap a missing one to allow it. The locked settings pages stay open until you have allowed the camera, notifications and battery once.

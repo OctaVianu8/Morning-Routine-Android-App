@@ -197,7 +197,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final last = _app.gym.lastBefore(id, _day);
     return last == null
         ? 'New'
-        : '${resultText(last)} · ${gymDayText(last.day, _day)}';
+        : '${resultText(last, pounds: _app.gym.pounds)} · ${gymDayText(last.day, _day)}';
   }
 
   Widget _row(Exercise e) {
@@ -227,7 +227,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                     spacing: Space.s12,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(resultText(now),
+                      Text(resultText(now, pounds: _app.gym.pounds),
                           style: const TextStyle(
                               fontWeight: FontWeight.w600,
                               fontFeatures: TypeScale.tabular)),
@@ -235,7 +235,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         ChangeMark(now, before,
                             key: ValueKey('${now.weight} ${now.reps}'),
                             animate: _saved == e.id),
-                        Text('was ${resultText(before)}', style: secondary),
+                        Text('was ${resultText(before, pounds: _app.gym.pounds)}', style: secondary),
                       ],
                     ]),
             ]),

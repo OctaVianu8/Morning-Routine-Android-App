@@ -173,6 +173,17 @@ class HabitRunner {
   Future<bool> openOldAppInfo() async =>
       await _call<bool>('openOldAppInfo') ?? false;
 
+  // ---- home screen widget ----
+
+  Future<bool> setWidget(String plan) => _do('setWidget', {'plan': plan});
+
+  /// Shows Android's "add widget" window; false when the launcher has none.
+  Future<bool> offerWidget() async => await _call<bool>('offerWidget') ?? false;
+
+  /// Opens a draft in the email app; false when there is none.
+  Future<bool> reportProblem(String to) async =>
+      await _call<bool>('reportProblem', {'to': to}) ?? false;
+
   /// Opens Android's share sheet; false when it couldn't.
   Future<bool> share(String text) async =>
       await _call<bool>('share', {'text': text}) ?? false;

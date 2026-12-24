@@ -211,7 +211,7 @@ class ExerciseScreen extends StatelessWidget {
                   if (best == null)
                     const Text('Nothing written down yet.')
                   else
-                    Text('Best: ${resultText(best)}', style: TypeScale.section),
+                    Text('Best: ${resultText(best, pounds: gym.pounds)}', style: TypeScale.section),
                   if (entries.length > 1) ...[
                     const SizedBox(height: Space.s16),
                     GymChart(entries),
@@ -240,7 +240,7 @@ class ExerciseScreen extends StatelessWidget {
           if (entries.isNotEmpty) const SectionHeader('Every entry'),
           for (var i = entries.length - 1; i >= 0; i--)
             ListTile(
-              title: Text(resultText(entries[i]),
+              title: Text(resultText(entries[i], pounds: gym.pounds),
                   style: const TextStyle(fontFeatures: TypeScale.tabular)),
               subtitle: Text(formatShortDate(DateTime.parse(entries[i].day))),
               trailing:

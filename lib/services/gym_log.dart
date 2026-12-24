@@ -16,14 +16,17 @@ const skipsAllowed = 2;
 enum Change { up, same, down }
 
 /// How [now] compares to [before]: more weight, or as much with more reps, is up.
-({Change change, String text}) compareEntries(GymEntry now, GymEntry before) {
-  final kg = (now.weight ?? 0) - (before.weight ?? 0);
+({Change change, String text}) compareEntries(GymEntry now, GymEntry before,
+    {bool pounds = false}) {
+  // As shown, so the difference is the one between the two numbers you see.
+  final more = inUnit(now.weight ?? 0, pounds: pounds) -
+      inUnit(before.weight ?? 0, pounds: pounds);
   final reps = now.reps - before.reps;
   String signed(num n, String text) => '${n > 0 ? '+' : '−'}$text';
-  if (kg != 0) {
+  if (more != 0) {
     return (
-      change: kg > 0 ? Change.up : Change.down,
-      text: signed(kg, '${kgText(kg.abs())} kg')
+      change: more > 0 ? Change.up : Change.down,
+      text: signed(more, '${numberText(more.abs())} ${unitText(pounds: pounds)}')
     );
   }
   if (reps != 0) {
@@ -35,15 +38,28 @@ enum Change { up, same, down }
   return (change: Change.same, text: 'same');
 }
 
+const _poundsInKg = 2.2046226;
+
+String unitText({required bool pounds}) => pounds ? 'lb' : 'kg';
+
+/// A saved weight, always kg, as it is shown. Pounds go to the nearest 0.05,
+/// which gives back what was typed although only two decimals of kg are saved.
+double inUnit(double kg, {required bool pounds}) =>
+    pounds ? (kg * _poundsInKg * 20).round() / 20 : kg;
+
+/// What was typed, as the kg to save.
+double toKg(double shown, {required bool pounds}) =>
+    double.parse((pounds ? shown / _poundsInKg : shown).toStringAsFixed(2));
+
 /// "60", "22.5"
-String kgText(double kg) => kg
+String numberText(double n) => n
     .toStringAsFixed(2)
     .replaceFirst(RegExp(r'\.?0+$'), '');
 
 /// "60 kg × 8", or "8 reps" without a weight.
-String resultText(GymEntry e) => e.weight == null
+String resultText(GymEntry e, {bool pounds = false}) => e.weight == null
     ? '${e.reps} ${e.reps == 1 ? 'rep' : 'reps'}'
-    : '${kgText(e.weight!)} kg × ${e.reps}';
+    : '${numberText(inUnit(e.weight!, pounds: pounds))} ${unitText(pounds: pounds)} × ${e.reps}';
 
 int daysBetween(String from, String to) {
   DateTime utc(String day) => DateTime.parse('${day}T00:00:00Z');
@@ -60,6 +76,9 @@ class GymLog {
   int _max = 7;
   int restSeconds = 90;
 
+  /// Only how weights are shown and typed; they are saved in kg.
+  bool pounds = false;
+
   // ---- saving ----
 
   String encode() => jsonEncode({
@@ -69,6 +88,7 @@ class GymLog {
         'workouts': [for (final w in _workouts) w.toJson()],
         'max': _max,
         'rest': restSeconds,
+        'pounds': pounds,
       });
 
   /// Throws when damaged.
@@ -88,7 +108,8 @@ class GymLog {
           Workout.fromJson(w as Map<String, dynamic>),
       ]
       .._max = j['max'] as int
-      ..restSeconds = j['rest'] as int;
+      ..restSeconds = j['rest'] as int
+      ..pounds = j['pounds'] as bool? ?? false;
   }
 
   // ---- exercises ----

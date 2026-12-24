@@ -4,4 +4,5 @@
     <exclude domain="sharedpref" path="usage.xml" />
     <exclude domain="sharedpref" path="notes.xml" />
     <exclude domain="sharedpref" path="shield.xml" />
+    <exclude domain="sharedpref" path="widget.xml" />
 </full-backup-content>

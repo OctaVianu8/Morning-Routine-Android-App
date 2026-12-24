@@ -5,10 +5,12 @@
         <exclude domain="sharedpref" path="usage.xml" />
         <exclude domain="sharedpref" path="notes.xml" />
         <exclude domain="sharedpref" path="shield.xml" />
+        <exclude domain="sharedpref" path="widget.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="usage.xml" />
         <exclude domain="sharedpref" path="notes.xml" />
         <exclude domain="sharedpref" path="shield.xml" />
+        <exclude domain="sharedpref" path="widget.xml" />
     </device-transfer>
 </data-extraction-rules>
