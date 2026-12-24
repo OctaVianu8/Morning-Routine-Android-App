@@ -16,6 +16,7 @@ import 'screens/home_shell.dart';
 import 'screens/review_screen.dart';
 import 'screens/ring_screen.dart';
 import 'screens/settings/backup_screen.dart';
+import 'screens/settings/test_alarm_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/why_screen.dart';
 import 'services/alarm_scheduler.dart';
@@ -26,6 +27,7 @@ import 'services/permission_status.dart';
 import 'services/reminder_service.dart';
 import 'services/social/social_service.dart';
 import 'services/sound_service.dart';
+import 'services/test_alarm.dart';
 import 'services/tts_service.dart';
 import 'services/wear_service.dart';
 
@@ -39,6 +41,7 @@ Future<void> main() async {
 
   // Each service swallows its own errors; a broken TTS engine or notification
   // channel must never keep the alarm from working.
+  await TestAlarm.instance.load();
   await AlarmScheduler.instance.init();
   await Future.wait([
     TtsService.instance.init(),
@@ -225,14 +228,20 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     unawaited(_checkBackup());
   }
 
-  Future<void> _checkRinging() async =>
-      _onRinging(await AlarmScheduler.instance.queryRinging());
+  Future<void> _checkRinging() async {
+    final ids = await AlarmScheduler.instance.queryRinging();
+    _onRinging(ids);
+    if (_showing != null || !await TestAlarm.instance.checkMissed(ids)) return;
+    if (TestAlarmScreen.showing) return;
+    navigatorKey.currentState?.push(
+        MaterialPageRoute<void>(builder: (_) => const TestAlarmScreen()));
+  }
 
   void _onRinging(Set<int> ids) {
     if (ids.isEmpty || _showing != null) return;
     final nav = navigatorKey.currentState;
     if (nav == null) return;
-    final id = ids.first;
+    final id = ids.where((id) => id != testAlarmId).firstOrNull ?? testAlarmId;
     _showing = id;
     // Removed, not popped: Earn must let go of the camera now.
     EarnScreen.alarmTakingOver = true;

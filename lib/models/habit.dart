@@ -93,7 +93,7 @@ class Habit {
   static const starters = {'water', 'bed'};
 
   static final List<Habit> recommended = [
-    const Habit(id: pushupsId, title: 'Do pushups', icon: 'fitness'),
+    const Habit(id: pushupsId, title: 'Do pushups', icon: 'pushups'),
     const Habit(id: 'water', title: 'Drink a glass of water', icon: 'water'),
     const Habit(id: 'bed', title: 'Make the bed', icon: 'bed'),
     const Habit(id: 'yogurt', title: 'Drink yogurt', icon: 'drink'),

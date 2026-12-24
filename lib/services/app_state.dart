@@ -309,15 +309,18 @@ class AppState extends ChangeNotifier {
     _upgradeHabits();
   }
 
-  /// 1.7 turned two ready-made habits into kinds of their own; 2.0 added Gym.
+  /// 1.7 turned two ready-made habits into kinds of their own; 2.0 added Gym,
+  /// which kept the dumbbell that pushups had.
   void _upgradeHabits() {
     final version = _prefs.getInt(_kHabitsVersion) ?? 1;
-    if (version >= 3) return;
-    _prefs.setInt(_kHabitsVersion, 3);
+    if (version >= 4) return;
+    _prefs.setInt(_kHabitsVersion, 4);
     if (!_prefs.containsKey(_kHabits) || _damaged.contains(_kHabits)) return;
     _habits = [
       for (final h in _habits)
-        if (version >= 2)
+        if (h.id == Habit.pushupsId && h.icon == 'fitness')
+          h.copyWith(icon: 'pushups')
+        else if (version >= 2)
           h
         else if (h.id == 'nophone' &&
             (h.kind == HabitKind.check || h.kind == HabitKind.focus))
@@ -334,7 +337,7 @@ class AppState extends ChangeNotifier {
           h.copyWith(kind: HabitKind.timer, target: h.target ?? 5)
         else
           h,
-      if (!_habits.any((h) => h.id == Habit.gymId)) Habit.gym,
+      if (version < 3 && !_habits.any((h) => h.id == Habit.gymId)) Habit.gym,
     ];
     _prefs.setString(_kHabits, jsonEncode(_habits.map((h) => h.toJson()).toList()));
     _recordRequired(dayKey(clock()));

@@ -149,6 +149,25 @@ class HabitRunner {
   Future<bool> setScrollCheck(bool enabled) =>
       _do('setScrollCheck', {'enabled': enabled});
   Future<bool> deleteUsage() => _do('deleteUsage');
+  // ---- alarm checks ----
+
+  /// When Android put up the ringing alarm [id], and whether the phone is locked.
+  Future<({DateTime? rangAt, bool? locked})> ringInfo(int id) async {
+    final m = await _call<Map<Object?, Object?>>('ringInfo', {'id': id});
+    final at = m?['rangAt'] as int?;
+    return (
+      rangAt: at == null ? null : DateTime.fromMillisecondsSinceEpoch(at),
+      locked: m?['locked'] as bool?,
+    );
+  }
+
+  /// Whether an alarm may open over the lock screen; null = no answer.
+  Future<bool?> canFullScreen() => _call<bool>('canFullScreen');
+  Future<bool> openFullScreenSettings() async =>
+      await _call<bool>('openFullScreenSettings') ?? false;
+  Future<bool> openBatterySettings() async =>
+      await _call<bool>('openBatterySettings') ?? false;
+
   /// Opens Android's share sheet; false when it couldn't.
   Future<bool> share(String text) async =>
       await _call<bool>('share', {'text': text}) ?? false;

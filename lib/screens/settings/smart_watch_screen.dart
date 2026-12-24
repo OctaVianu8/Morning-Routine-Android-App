@@ -8,6 +8,7 @@ import '../../services/app_state.dart';
 import '../../services/time_format.dart';
 import '../../services/wear_service.dart';
 import 'wake_history_screen.dart';
+import 'watch_install_screen.dart';
 
 /// Describes the latest watch state as one line, e.g.
 /// "Monitoring, 42 min of data, battery 63%". Pure for testing.
@@ -164,13 +165,16 @@ class _SmartWatchState extends State<SmartWatchSettingsScreen>
                   color: Palette.negative),
               title: Text(
                   'Watch app outdated (installed: $installed, latest: $kLatestWatchVersionName)'),
-              subtitle: const Text(
-                  'Install the new MorningGlory-wear.apk \u2014 see wear/README.md'),
+              subtitle: const Text('Tap to see how to update it'),
+              onTap: _openInstall,
             ),
           ),
         );
     }
   }
+
+  void _openInstall() => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const WatchInstallScreen()));
 
   @override
   Widget build(BuildContext context) {
@@ -182,7 +186,7 @@ class _SmartWatchState extends State<SmartWatchSettingsScreen>
     } else {
       title = s.watchReachable
           ? (s.watchName.isEmpty ? 'Watch connected' : '${s.watchName} connected')
-          : 'Watch app not found \u2014 see wear/README.md';
+          : 'Watch app not found';
       final d = describeWatchState(s);
       if (d.isNotEmpty) lines.add(d);
       final w = _lastWake(s);
@@ -207,6 +211,11 @@ class _SmartWatchState extends State<SmartWatchSettingsScreen>
                 ),
                 if (s != null) _versionRow(context, s),
               ]),
+              NavRow(
+                icon: Icons.install_mobile_sharp,
+                title: 'Install the watch app',
+                onTap: _openInstall,
+              ),
               ActionRow(
                 icon: Icons.wifi_tethering_sharp,
                 title: 'Test connection',

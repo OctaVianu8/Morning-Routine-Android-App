@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (342 phone,
+- Always finish with `flutter analyze` clean and all tests green (361 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -169,6 +169,9 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   `finishWelcome()` first. A new feature needs a row in `FeaturesScreen`.
 - **Gym** (`GymLog` in `gym_log.dart`, pure; `models/gym.dart`): the habit is `Habit.gymId`, ticked by the first entry of a day.
   Change it only through `AppState.changeGym` / `logExercise`. Exercise ids and `MusclePart` names are saved: never rename one.
+- **Test alarm** (`TestAlarm`, id `testAlarmId`): rings through the real path but is not in `AppState.alarms`, so nothing about
+  habits, streaks, notes or the watch may learn of it. The plugin silently DROPS an alarm that goes off while another one rings
+  (`allowAlarmOverlap` false), so a test refuses to start within 10 minutes of a real alarm and ends itself after 5.
 - **Signing:** both apps are signed with the committed development key
   `android/keystore/dev.keystore` (password `android`, alias
   `androiddebugkey`). The Wear data layer only links apps with the same package
@@ -311,6 +314,8 @@ wake signal's outcome.
 - **Less scrolling (2026-12-24):** + for a new limit beside the day's total, Websites and Apps side by side, history settings on
   their own page (`HistorySettingsScreen`); Today's first part of the day carries the list's title ("Morning checklist") and the pencil;
   the streak card no longer repeats the checklist. Rows about different things get coloured tiles (`Topic`, DESIGN.md).
+- **Test my alarm (2026-12-24):** full real ring in one minute, "Stop test" always there, result per step; a step not reached is
+  "not tested", never failed. No watch test and no automatic tests. Own exercises can be renamed and deleted (with results).
 - **Limit editor:** tapping a limit opens it directly; presets are only for a new limit (2026-12-24). One line per rule, "Off" when unused, and a sentence above Save that says what it does.
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend

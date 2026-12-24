@@ -3,6 +3,8 @@ package com.octavianu.morning_glory
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -13,6 +15,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -122,6 +126,23 @@ object HabitsChannel {
                     "waitForGuard" -> result.success(shield(activity).waitForGuard())
                     "autoTime" -> result.success(shield(activity).autoTime)
                     "appIcon" -> result.success(appIcon(activity, call.argument<String>("package")!!))
+                    "ringInfo" -> {
+                        val id = call.argument<Number>("id")!!.toInt()
+                        val shown = activity.getSystemService(NotificationManager::class.java).activeNotifications
+                        result.success(mapOf(
+                            // The alarm's notification goes up the moment it starts to ring.
+                            "rangAt" to shown.firstOrNull { it.id == id }?.postTime,
+                            "locked" to activity.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+                        ))
+                    }
+                    "canFullScreen" -> result.success(
+                        Build.VERSION.SDK_INT < 34 ||
+                            activity.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+                    )
+                    "openFullScreenSettings" -> result.success(startSafely(activity, Intent(
+                        "android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:${activity.packageName}")
+                    )))
+                    "openBatterySettings" -> result.success(startSafely(activity, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)))
                     "share" -> result.success(startSafely(activity, Intent.createChooser(
                         Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text")!!), null

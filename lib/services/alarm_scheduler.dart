@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/alarm_config.dart';
 import '../models/app_settings.dart';
 import 'alarm_sound_store.dart';
+import 'test_alarm.dart';
 import 'wear_service.dart';
 
 /// Audio path to schedule: the custom file only if it still exists, else the
@@ -114,8 +115,10 @@ class AlarmScheduler {
     for (final e in existing) {
       if (!e.dateTime.isAfter(now) && await _isRinging(e.id)) ringing.add(e.id);
     }
+    final keepTest = TestAlarm.instance.keep(alarms, now);
     for (final e in existing) {
       if (ringing.contains(e.id) || wanted.containsKey(e.id)) continue;
+      if (e.id == testAlarmId && keepTest) continue;
       try {
         await Alarm.stop(e.id);
       } catch (err) {
@@ -129,39 +132,8 @@ class AlarmScheduler {
     for (final a in wanted.values) {
       if (ringing.contains(a.id)) continue;
       try {
-        final target = settings.pushupTarget;
-        final n = a.pushupsOverride ?? target;
-        var customExists = true;
-        if (a.hasCustomSound) {
-          customExists = await AlarmSoundStore.instance.exists(a.customSoundPath!);
-          if (!customExists) {
-            debugPrint('Custom sound missing for alarm ${a.id} '
-                '(${a.customSoundPath}); using built-in sound');
-          }
-        }
-        final next = AlarmSettings(
-          id: a.id,
-          dateTime: nextOccurrenceAfterEarlyWake(a, now, earlyWake, dismissal),
-          assetAudioPath: resolveAlarmAudioPath(a, customExists: customExists),
-          loopAudio: true,
-          vibrate: settings.vibrate,
-          volumeSettings: VolumeSettings.fixed(
-            volume: settings.alarmVolume,
-            volumeEnforced: true,
-          ),
-          androidFullScreenIntent: true,
-          androidStopAlarmOnTermination: false,
-          warningNotificationOnKill: true,
-          // Only discards alarms found at boot; keep it generous.
-          androidStaleAfter: const Duration(hours: 12),
-          notificationSettings: NotificationSettings(
-            title: a.label.isEmpty ? 'MorningGlory' : a.label,
-            body: 'Do $n pushups to stop the alarm',
-            icon: 'ic_notification',
-            // A swipe must not silence the alarm.
-            androidStopAlarmOnDismiss: false,
-          ),
-        );
+        final next = await _settingsFor(a,
+            nextOccurrenceAfterEarlyWake(a, now, earlyWake, dismissal), settings);
         // A watch may have pulled this alarm forward natively (stored time is
         // now+6 s, earlier than the next regular occurrence) while the app was
         // dead. Re-setting it to the regular time would silence that early
@@ -193,6 +165,55 @@ class AlarmScheduler {
     }
   }
 
+  Future<AlarmSettings> _settingsFor(
+      AlarmConfig a, DateTime at, AppSettings settings) async {
+    final n = a.pushupsOverride ?? settings.pushupTarget;
+    var customExists = true;
+    if (a.hasCustomSound) {
+      customExists = await AlarmSoundStore.instance.exists(a.customSoundPath!);
+      if (!customExists) {
+        debugPrint('Custom sound missing for alarm ${a.id} '
+            '(${a.customSoundPath}); using built-in sound');
+      }
+    }
+    return AlarmSettings(
+      id: a.id,
+      dateTime: at,
+      assetAudioPath: resolveAlarmAudioPath(a, customExists: customExists),
+      loopAudio: true,
+      vibrate: settings.vibrate,
+      volumeSettings: VolumeSettings.fixed(
+        volume: settings.alarmVolume,
+        volumeEnforced: true,
+      ),
+      androidFullScreenIntent: true,
+      androidStopAlarmOnTermination: false,
+      warningNotificationOnKill: true,
+      // Only discards alarms found at boot; keep it generous.
+      androidStaleAfter: const Duration(hours: 12),
+      notificationSettings: NotificationSettings(
+        title: a.label.isEmpty ? 'MorningGlory' : a.label,
+        body: 'Do $n pushups to stop the alarm',
+        icon: 'ic_notification',
+        // A swipe must not silence the alarm.
+        androidStopAlarmOnDismiss: false,
+      ),
+    );
+  }
+
+  /// Sets the test alarm exactly like a real one; see [TestAlarm].
+  Future<bool> setTest(AlarmConfig a, DateTime at, AppSettings settings) async {
+    var ok = false;
+    _queue = _queue.then((_) async {
+      if (!_inited) await init();
+      ok = await Alarm.set(alarmSettings: await _settingsFor(a, at, settings));
+    }).catchError((Object e) {
+      debugPrint('AlarmScheduler.setTest failed: $e');
+    });
+    await _queue;
+    return ok;
+  }
+
   Future<bool> _isRinging(int id) async {
     try {
       return await Alarm.isRinging(id);
@@ -220,7 +241,7 @@ class AlarmScheduler {
   Future<void> stop(int id) async {
     // The wake-up was completed: only now may today's regular ring be skipped
     // after an early wake.
-    await WearService.instance.recordDismissal(id);
+    if (id != testAlarmId) await WearService.instance.recordDismissal(id);
     try {
       await Alarm.stop(id);
     } catch (e) {

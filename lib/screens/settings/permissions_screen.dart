@@ -5,8 +5,10 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../design/components.dart';
 import '../../services/alarm_scheduler.dart';
+import '../../services/habit_runner.dart';
 import '../../services/permission_status.dart';
 import '../../services/reminder_service.dart';
+import 'test_alarm_screen.dart';
 
 /// Settings → Permissions & reliability. Pushed from the Today warning
 /// banner too.
@@ -70,6 +72,14 @@ class _PermissionsScreenState extends State<PermissionsScreen>
                     for (final i in items)
                       ListTile(
                         title: Text(i.title),
+                        subtitle: i.kind == PermissionKind.fullScreen &&
+                                i.granted == false
+                            ? const Text('Tap to allow it')
+                            : null,
+                        onTap: i.kind == PermissionKind.fullScreen &&
+                                i.granted == false
+                            ? HabitRunner.instance.openFullScreenSettings
+                            : null,
                         trailing: Text(
                           _status(i),
                           style: TypeScale.value.copyWith(
@@ -96,6 +106,22 @@ class _PermissionsScreenState extends State<PermissionsScreen>
                         'On some phones (Xiaomi, Huawei, Samsung, OnePlus...) disable battery '
                         'optimisation for this app so alarms ring reliably.',
                     onTap: _openBattery,
+                  ),
+                  NavRow(
+                    icon: Icons.bedtime_off_sharp,
+                    title: 'Samsung: never let it sleep',
+                    subtitle:
+                        'Tap to open Battery, then Background usage limits, then Never auto sleeping apps, '
+                        'and add MorningGlory. An app can\'t check this list, so test your alarm afterwards.',
+                    onTap: HabitRunner.instance.openBatterySettings,
+                  ),
+                  NavRow(
+                    icon: Icons.alarm_on_sharp,
+                    title: 'Test my alarm',
+                    subtitle: 'Rings for real in one minute',
+                    onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const TestAlarmScreen())),
                   ),
                 ],
               );

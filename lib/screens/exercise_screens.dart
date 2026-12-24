@@ -144,11 +144,57 @@ class ExerciseScreen extends StatelessWidget {
         (g) => g.log(id, entry.day, r.weight, r.reps, DateTime.now()));
   }
 
+  Future<void> _rename(BuildContext context, Exercise e) async {
+    final app = context.read<AppState>();
+    final name = await showDialog<String>(
+        context: context, builder: (_) => _RenameDialog(e, app.gym));
+    if (name != null) app.changeGym((g) => g.renameExercise(id, name));
+  }
+
+  Future<void> _delete(BuildContext context, Exercise e, int results) async {
+    final app = context.read<AppState>();
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${e.name}?'),
+        content: results == 0
+            ? null
+            : Text('Its $results ${results == 1 ? 'result' : 'results'} '
+                'will be deleted too.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Keep it')),
+          TextButton(
+              style: TextButton.styleFrom(foregroundColor: Palette.negative),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    nav.pop();
+    late (Exercise, List<GymEntry>) gone;
+    app.changeGym((g) => gone = g.deleteExercise(id));
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+        content: Text('${e.name} deleted'),
+        persist: false,
+        action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => app.changeGym((g) => g.restoreExercise(gone))),
+      ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final gym = app.gym;
-    final e = gym.exercise(id)!;
+    final e = gym.exercise(id);
+    if (e == null) return const Scaffold(); // deleted, and on its way out
     final entries = gym.entriesOf(id);
     final best = gym.best(id);
     return Scaffold(
@@ -178,6 +224,19 @@ class ExerciseScreen extends StatelessWidget {
             value: !gym.isHidden(id),
             onChanged: (on) => app.changeGym((g) => g.setHidden(id, !on)),
           ),
+          if (gym.isOwn(id)) ...[
+            ActionRow(
+              icon: Icons.edit_sharp,
+              title: 'Rename',
+              onTap: () => _rename(context, e),
+            ),
+            ActionRow(
+              icon: Icons.delete_sharp,
+              title: 'Delete exercise',
+              destructive: true,
+              onTap: () => _delete(context, e, entries.length),
+            ),
+          ],
           if (entries.isNotEmpty) const SectionHeader('Every entry'),
           for (var i = entries.length - 1; i >= 0; i--)
             ListTile(
@@ -192,4 +251,52 @@ class ExerciseScreen extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog(this.exercise, this.gym);
+  final Exercise exercise;
+  final GymLog gym;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _name = TextEditingController(text: widget.exercise.name);
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    final taken = widget.gym.exercises.any((e) =>
+        e.id != widget.exercise.id &&
+        e.name.toLowerCase() == name.toLowerCase());
+    if (name.isNotEmpty && !taken) return Navigator.pop(context, name);
+    setState(() => _error =
+        taken ? 'You already have one with this name' : 'Enter a name');
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Rename'),
+        content: TextField(
+          controller: _name,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          onSubmitted: (_) => _save(),
+          decoration: InputDecoration(labelText: 'Name', errorText: _error),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          TextButton(onPressed: _save, child: const Text('Save')),
+        ],
+      );
 }

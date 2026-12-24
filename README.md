@@ -95,6 +95,7 @@ Built with Flutter: Android today, iOS from the same codebase.
   recorded nights under Settings > Smart watch > Recent nights, then switch it
   off to let the watch wake you early. Needs a Galaxy Watch 4 or newer (Wear OS 3+); it is a
   movement-based estimate, not medical sleep staging. Settings > Smart watch warns when the installed watch app is outdated. Android only.
+- **Test my alarm** – rings a real alarm in one minute and shows what worked (Settings → Alarm & dismissal).
 - **Practice mode** – try the pushup counter without an alarm (Settings → Alarm & dismissal).
 
 ## Project layout

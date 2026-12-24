@@ -221,6 +221,69 @@ void main() {
       expect((await AppState.load()).habits, hasLength(2));
     });
 
+    test('pushups get their own icon, unless another one was picked', () async {
+      Future<String> icon(String saved) async {
+        SharedPreferences.setMockInitialValues({
+          'habits': jsonEncode([
+            Habit(id: Habit.pushupsId, title: 'Do pushups', icon: saved).toJson(),
+          ]),
+          'habitsVersion': 3,
+        });
+        final app = await AppState.load();
+        return app.habits.firstWhere((h) => h.id == Habit.pushupsId).icon;
+      }
+
+      expect([await icon('fitness'), await icon('sun')], ['pushups', 'sun']);
+    });
+
+    testWidgets('own exercises: rename, delete and Undo keep the results',
+        (tester) async {
+      final app = await load();
+      late String id;
+      app.changeGym((g) =>
+          id = g.addExercise('My press', MusclePart.upperChest, DateTime.now()).id);
+      app.logExercise(id, '2026-12-01', 40, 8);
+      app.logExercise(id, '2026-12-08', 42.5, 8);
+      app.logExercise('squat', '2026-12-08', 60, 8);
+      final all = app.gym.entriesOf(id);
+
+      await pump(tester, app, const ExerciseScreen('squat'));
+      expect(find.text('Rename'), findsNothing, reason: 'ready-made');
+
+      await pump(tester, app, const ExercisesScreen());
+      await tester.enterText(find.byType(TextField), 'my press');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('My press'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'squat');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('You already have one with this name'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'My old press');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(app.gym.exercise(id)!.name, 'My old press');
+      expect(app.gym.entriesOf(id), hasLength(2));
+
+      await tester.tap(find.text('Delete exercise'));
+      await tester.pumpAndSettle();
+      expect(find.text('Its 2 results will be deleted too.'), findsOneWidget);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(app.gym.exercise(id), isNull);
+      expect(app.gym.logged, {'squat'});
+      expect((await AppState.load()).gym.logged, {'squat'});
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(app.gym.exercise(id)!.name, 'My old press');
+      expect(app.gym.entriesOf(id), all);
+    });
+
     test('the first exercise ticks Gym, and a hand untick stays', () async {
       final app = await load();
       app.logExercise('squat', app.today, 60, 8);

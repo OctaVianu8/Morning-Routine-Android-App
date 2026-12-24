@@ -18,9 +18,11 @@ import '../services/app_state.dart';
 import '../services/briefing_service.dart';
 import '../services/habit_runner.dart';
 import '../services/sound_service.dart';
+import '../services/test_alarm.dart';
 import '../services/tts_service.dart';
 import 'alarm_note_screen.dart';
 import 'math_challenge_screen.dart';
+import 'settings/test_alarm_screen.dart';
 
 /// Full-screen screen shown while an alarm rings. Stops the alarm only after
 /// the pushup target is reached (or the math escape hatch is solved).
@@ -48,6 +50,12 @@ class _RingScreenState extends State<RingScreen> {
   bool _dark = false;
   bool _saidDark = false;
 
+  /// A test alarm: rings for real, but leaves no trace in the app.
+  bool get _test => widget.alarmId == testAlarmId;
+  DateTime? _rangAt, _shownAt;
+  bool? _locked;
+  bool _sawBody = false;
+
   @override
   void initState() {
     super.initState();
@@ -56,7 +64,15 @@ class _RingScreenState extends State<RingScreen> {
     _alarm = _app.alarmById(widget.alarmId);
     _target = widget.practice
         ? _app.settings.pushupTarget
-        : _app.pushupTargetFor(widget.alarmId);
+        : (_test ? TestAlarm.instance.pushups : null) ??
+            _app.pushupTargetFor(widget.alarmId);
+    if (_test) {
+      unawaited(HabitRunner.instance.ringInfo(testAlarmId).then((r) {
+        _rangAt = r.rangAt;
+        _locked = r.locked;
+      }));
+      _noteShown();
+    }
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     // The phone is usually propped up on the floor, often sideways. Letting the
     // UI rotate keeps the camera image upright, which the posture check needs.
@@ -65,6 +81,10 @@ class _RingScreenState extends State<RingScreen> {
       if (!mounted) return;
       setState(() => _now = DateTime.now());
       _sayDark();
+      if (_test) {
+        _noteShown();
+        if (_now.difference(_opened) >= testRingsAtMost) _finishTest();
+      }
     });
     if (!widget.practice) {
       BriefingService.instance.prefetch(_app);
@@ -80,6 +100,70 @@ class _RingScreenState extends State<RingScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     super.dispose();
+  }
+
+  /// Without permission to cover the lock screen, this screen exists but stays
+  /// behind it.
+  void _noteShown() {
+    if (switch (WidgetsBinding.instance.lifecycleState) {
+      null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+      _ => false,
+    }) {
+      _shownAt ??= DateTime.now();
+    }
+  }
+
+  Future<void> _finishTest({bool pushupsDone = false, bool done = false}) async {
+    if (_finished) return;
+    _finished = true;
+    if (mounted && done) setState(() => _success = true);
+    final route = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    await TestAlarm.instance.finish(judgeTest(
+      planned: TestAlarm.instance.pending ?? _rangAt ?? _opened,
+      rangAt: _rangAt,
+      openedAt: _opened,
+      shownAt: _shownAt,
+      locked: _locked,
+      cameraProblem: _cameraProblem,
+      sawBody: _sawBody,
+      pushupsDone: pushupsDone,
+    ));
+    await AlarmScheduler.instance.stop(testAlarmId);
+    if (done) {
+      SoundService.instance.success();
+      _speakAfter(null);
+      await Future<void>.delayed(const Duration(seconds: 2));
+    } else {
+      unawaited(TtsService.instance.stop());
+    }
+    if (!mounted) return;
+    // The math problems may be on top.
+    nav.popUntil((r) => r == route);
+    if (TestAlarmScreen.showing) return nav.pop();
+    unawaited(nav.pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const TestAlarmScreen())));
+  }
+
+  /// The briefing or a short message, after [note] if there is one.
+  void _speakAfter(Note? note) {
+    if (_app.settings.briefingEnabled) {
+      unawaited(
+          BriefingService.instance.speak(_app, afterAlarm: true, note: note));
+      return;
+    }
+    final msg = StringBuffer();
+    if (_app.settings.speakHabitsAfterAlarm) {
+      final remaining = _app.dailyHabits
+          .where((h) => !_app.isDone(h.id))
+          .map((h) => h.title)
+          .toList();
+      msg.write('Great job! Alarm off.');
+      if (remaining.isNotEmpty) {
+        msg.write(' Next up: ${remaining.join(', ')}.');
+      }
+    }
+    unawaited(TtsService.instance.speak(withNote(msg.toString(), note)));
   }
 
   /// Once, and after the greeting: speaking cuts off what is being said.
@@ -104,10 +188,10 @@ class _RingScreenState extends State<RingScreen> {
   }
 
   Future<void> _finish({required bool pushupsDone}) async {
+    if (_test) return _finishTest(pushupsDone: pushupsDone, done: true);
     if (_finished) return;
     _finished = true;
     if (mounted) setState(() => _success = true);
-    final settings = _app.settings;
     SoundService.instance.success();
     Note? note;
     if (!widget.practice) {
@@ -119,23 +203,7 @@ class _RingScreenState extends State<RingScreen> {
         _app.upsertAlarm(alarm.repeats ? alarm : alarm.copyWith(enabled: false));
       }
       note = await BriefingService.instance.nextNote();
-      if (settings.briefingEnabled) {
-        unawaited(BriefingService.instance
-            .speak(_app, afterAlarm: true, note: note));
-      } else {
-        final msg = StringBuffer();
-        if (settings.speakHabitsAfterAlarm) {
-          final remaining = _app.dailyHabits
-              .where((h) => !_app.isDone(h.id))
-              .map((h) => h.title)
-              .toList();
-          msg.write('Great job! Alarm off.');
-          if (remaining.isNotEmpty) {
-            msg.write(' Next up: ${remaining.join(', ')}.');
-          }
-        }
-        unawaited(TtsService.instance.speak(withNote(msg.toString(), note)));
-      }
+      _speakAfter(note);
     } else {
       TtsService.instance.speak('Great job!');
     }
@@ -161,7 +229,7 @@ class _RingScreenState extends State<RingScreen> {
     final settings = _app.settings;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final remainingSec = settings.fallbackDelaySec - _now.difference(_opened).inSeconds;
-    final label = _alarm?.label ?? '';
+    final label = _test ? 'Test alarm' : _alarm?.label ?? '';
     final size = MediaQuery.sizeOf(context);
     final compact = size.height < 520; // landscape phone
     final gap = compact ? Space.s8 : Space.s16;
@@ -198,6 +266,13 @@ class _RingScreenState extends State<RingScreen> {
                         color: Palette.text,
                         onPressed: () => Navigator.of(context).pop(),
                       ),
+                    ),
+                  if (_test)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                          onPressed: _finishTest,
+                          child: const Text('Stop test')),
                     ),
                   Text(formatClockOf(context, _now),
                       style: TypeScale.number
@@ -308,6 +383,7 @@ class _RingScreenState extends State<RingScreen> {
           PushupCameraView(
             onRep: _onRep,
             onPhase: (p) {
+              if (p != PushupPhase.noBody) _sawBody = true;
               if (mounted) setState(() => _phase = p);
             },
             onProblem: (v) {

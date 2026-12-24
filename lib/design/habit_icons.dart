@@ -10,6 +10,7 @@ import 'tokens.dart';
 /// Keys are persisted in the habit JSON, so never rename one.
 const Map<String, IconData> habitIcons = {
   'check': Icons.check_sharp,
+  'pushups': Icons.sports_gymnastics_sharp,
   'fitness': Icons.fitness_center_sharp,
   'run': Icons.directions_run_sharp,
   'walk': Icons.directions_walk_sharp,

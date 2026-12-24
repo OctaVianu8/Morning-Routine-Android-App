@@ -14,6 +14,7 @@ import 'backup_screen.dart';
 import 'reminders_screen.dart';
 import 'smart_watch_screen.dart';
 import 'voice_briefing_screen.dart';
+import 'test_alarm_screen.dart';
 
 /// Settings → What this app can do: every feature in a line, and the way to it.
 class FeaturesScreen extends StatelessWidget {
@@ -40,6 +41,9 @@ class FeaturesScreen extends StatelessWidget {
           RowGroup(children: [
             row(Icons.alarm_sharp, Topic.wake, 'Pushup alarm',
                 'Stops after the camera has counted your pushups', tab(1)),
+            row(Icons.alarm_on_sharp, Topic.wake, 'Test my alarm',
+                'Rings for real in one minute and shows what worked',
+                open(const TestAlarmScreen())),
             row(Icons.watch_sharp, Topic.wake, 'Smart wake-up',
                 'A Wear OS watch wakes you when you sleep lightly',
                 open(const SmartWatchSettingsScreen())),

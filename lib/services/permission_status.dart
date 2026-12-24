@@ -2,10 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'habit_runner.dart';
+
 /// Live status of the permissions an alarm needs to ring reliably.
 /// Shown in Settings → Permissions & reliability and as a banner on Today.
 
-enum PermissionKind { notifications, exactAlarms, camera, battery }
+enum PermissionKind { notifications, exactAlarms, camera, battery, fullScreen }
 
 class PermissionItem {
   const PermissionItem(this.kind, {required this.granted});
@@ -20,6 +22,7 @@ class PermissionItem {
         PermissionKind.exactAlarms => 'Exact alarms',
         PermissionKind.camera => 'Camera',
         PermissionKind.battery => 'Battery optimisation off',
+        PermissionKind.fullScreen => 'Open over the lock screen',
       };
 
   /// Required for the alarm itself; camera is needed for pushups but has a
@@ -76,6 +79,8 @@ class PermissionStatusService {
           granted: await _granted(Permission.camera)),
       PermissionItem(PermissionKind.battery,
           granted: await _granted(Permission.ignoreBatteryOptimizations)),
+      PermissionItem(PermissionKind.fullScreen,
+          granted: await HabitRunner.instance.canFullScreen()),
     ]);
     report.value = r;
     return r;

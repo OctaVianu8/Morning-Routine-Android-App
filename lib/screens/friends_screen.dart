@@ -129,11 +129,14 @@ class FriendsBody extends StatelessWidget {
       );
 }
 
-/// What an invitation says. The link is the app's public download page.
+const downloadPage =
+    'https://github.com/OctaVianu8/Morning-Routine-Android-App/releases/latest';
+
+/// What an invitation says.
 String inviteText(String code) =>
     'Join me on MorningGlory, an alarm that only stops after your pushups. '
     'My friend code is $code.\n'
-    'https://github.com/OctaVianu8/Morning-Routine-Android-App/releases/latest';
+    '$downloadPage';
 
 class _CodePlate extends StatelessWidget {
   const _CodePlate({required this.code});

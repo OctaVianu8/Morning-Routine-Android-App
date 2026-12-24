@@ -15,6 +15,7 @@ void main() {
         PermissionKind.exactAlarms => 'SCHEDULE_EXACT_ALARM',
         PermissionKind.camera => 'CAMERA',
         PermissionKind.battery => 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+        PermissionKind.fullScreen => 'USE_FULL_SCREEN_INTENT',
       };
       expect(manifest, contains('"android.permission.$name"'), reason: '$kind');
     }

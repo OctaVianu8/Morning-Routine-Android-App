@@ -5,7 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../../design/components.dart';
 import '../../services/app_state.dart';
+import '../../services/test_alarm.dart';
+import '../../services/time_format.dart';
 import '../ring_screen.dart';
+import 'test_alarm_screen.dart';
 
 /// Settings → Alarm & dismissal.
 class AlarmDismissalScreen extends StatelessWidget {
@@ -27,6 +30,19 @@ class AlarmDismissalScreen extends StatelessWidget {
                 min: 1,
                 max: 100,
                 onChanged: (v) => state.updateSettings(st.copyWith(pushupTarget: v)),
+              ),
+              ListenableBuilder(
+                listenable: TestAlarm.instance,
+                builder: (context, _) => NavRow(
+                  title: 'Test my alarm',
+                  subtitle: switch (TestAlarm.instance.result) {
+                    final r? => '${r.summary} on ${formatShortDate(r.at)}',
+                    null => 'Rings for real in one minute',
+                  },
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const TestAlarmScreen())),
+                ),
               ),
               NavRow(
                 title: 'Practice pushups',

@@ -109,6 +109,27 @@ class GymLog {
     return e;
   }
 
+  /// Added by the user: only these can be renamed or deleted.
+  bool isOwn(String id) => _custom.any((e) => e.id == id);
+
+  void renameExercise(String id, String name) => _custom = [
+        for (final e in _custom) e.id == id ? Exercise(id, name, e.part) : e,
+      ];
+
+  /// Deletes one of the user's own with its results; the answer is for
+  /// [restoreExercise]. Workouts keep its id, which nothing shows any more.
+  (Exercise, List<GymEntry>) deleteExercise(String id) {
+    final gone = (exercise(id)!, entriesOf(id));
+    _custom.removeWhere((e) => e.id == id);
+    _entries.removeWhere((e) => e.exerciseId == id);
+    return gone;
+  }
+
+  void restoreExercise((Exercise, List<GymEntry>) gone) {
+    _custom.add(gone.$1);
+    gone.$2.forEach(put);
+  }
+
   int get max => _max;
   set max(int n) => _max = n.clamp(minExercises, maxExercises);
 
