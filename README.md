@@ -173,6 +173,8 @@ Wear OS data layer only connects apps with the same package name **and** signatu
    upper body: on the floor, leaning against something, 1–1.5 m away, side-on
    works best.
 
+Friends who try the app get the checklist in `docs/testing.md`.
+
 ## Releasing
 
 Every push to `main` runs all tests, then publishes a GitHub release with the

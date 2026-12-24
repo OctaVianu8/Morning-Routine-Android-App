@@ -18,7 +18,7 @@ class _Native {
   Map<String, dynamic>? rules;
   List<int> attempts = [];
   int guardFrom = 0, pausedUntil = 0, sites = 317541;
-  bool autoTime = true;
+  bool autoTime = true, guardTested = true;
   Map<String, dynamic>? blockedEvent;
   final calls = <String>[];
 
@@ -31,6 +31,7 @@ class _Native {
           'attempts': attempts,
           'pausedUntil': pausedUntil,
           'guardFrom': guardFrom,
+          'guardTested': guardTested,
           'sites': sites,
           'updatedAt': 0,
           'loading': false,
@@ -66,9 +67,11 @@ void main() {
       {Map<String, dynamic>? rules,
       Size size = const Size(412, 2000),
       double textScale = 1,
+      bool guardTested = true,
       Duration? paused}) async {
     native = _Native()
       ..rules = rules
+      ..guardTested = guardTested
       ..pausedUntil = paused == null
           ? 0
           : DateTime.now().add(paused).millisecondsSinceEpoch;
@@ -162,6 +165,14 @@ void main() {
     final result = await applyDueChanges(app);
     expect(app.limits, isEmpty);
     expect(result.shield!.shield.rules.on, isFalse);
+  });
+
+  testWidgets('on a phone the guard was never tried on, it promises nothing',
+      (tester) async {
+    await show(tester, const ShieldScreen(), guardTested: false);
+    await tap(tester, find.text('Turn on'));
+    expect(find.textContaining('never tested on a phone like yours'), findsOneWidget);
+    expect(find.textContaining('are locked the same way'), findsNothing);
   });
 
   testWidgets('turning on explains the lock, then keywords add at once',

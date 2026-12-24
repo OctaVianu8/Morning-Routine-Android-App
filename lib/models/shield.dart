@@ -118,6 +118,7 @@ class ShieldState {
     this.attempts = const [],
     this.pausedUntil,
     this.guardFrom,
+    this.guardTested = true,
     this.sites = 0,
     this.updatedAt,
     this.loading = false,
@@ -132,6 +133,9 @@ class ShieldState {
 
   /// When the pages the guard covers open after a wait.
   final DateTime? guardFrom;
+
+  /// False when the guard was never tried on this make of phone.
+  final bool guardTested;
 
   /// How many websites are on the downloaded list; 0 = no list yet.
   final int sites;
@@ -159,6 +163,7 @@ class ShieldState {
         ],
         pausedUntil: time(j['pausedUntil']),
         guardFrom: time(j['guardFrom']),
+        guardTested: j['guardTested'] != false,
         sites: j['sites'] as int,
         updatedAt: time(j['updatedAt']),
         loading: j['loading'] == true,

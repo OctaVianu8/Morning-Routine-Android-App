@@ -102,9 +102,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
       builder: (context) => AlertDialog(
         scrollable: true,
         title: const Text('Turn on Shield?'),
-        content: const Text(
+        content: Text(
             'It is Locked from the start. Turning it off, removing a keyword or allowing a website takes $unlockPushups pushups, or $lockedWaitDays days.\n\n'
-            "The settings pages that can stop or uninstall PushBack are locked the same way, once you have allowed the camera, notifications and running in the background."),
+            '${_state!.guardTested ? 'The settings pages that can stop or uninstall PushBack are locked the same way, once you have allowed the camera, notifications and running in the background.' : 'On Samsung phones this also locks the settings pages that can stop or uninstall PushBack. It was never tested on a phone like yours, so there they may stay open.'}'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),

@@ -48,7 +48,7 @@ class HelpScreen extends StatelessWidget {
               'Blocking needs PushBack turned on in Android\'s accessibility settings, and some phones turn that off after an update. The Limits tab tells you when it is off.'),
           answer(
               'It says "Something is Locked"',
-              'A Locked limit or Shield also covers the settings pages that could turn it off. 50 pushups open them for 10 minutes, or you wait 3 days.'),
+              'A Locked limit or Shield also covers the settings pages that could turn it off. 50 pushups open them for 10 minutes, or you wait 3 days. This was only tested on Samsung phones; on others the pages may stay open.'),
           answer(
               'I missed a day',
               'A freeze is used by itself if you have one: 5 full days in a row earn one, 3 at most. Without one the streak starts again. When you are ill or away, take a break in Settings before you miss a day.'),

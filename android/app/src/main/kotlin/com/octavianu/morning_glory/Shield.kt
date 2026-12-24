@@ -169,6 +169,7 @@ class ShieldStore private constructor(private val context: Context) {
             .put("attempts", JSONArray(attempts()))
             .put("pausedUntil", prefs.getLong("pausedUntil", 0))
             .put("guardFrom", prefs.getLong("guardFrom", 0))
+            .put("guardTested", GuardPages.tested)
             .put("sites", list?.size ?: 0)
             .put("updatedAt", file.lastModified())
             .put("loading", loading)

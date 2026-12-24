@@ -1,5 +1,6 @@
 package com.octavianu.morning_glory
 
+import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 
 // The pages that can switch PushBack off. Read from a Samsung with One UI
@@ -10,6 +11,9 @@ object GuardPages {
     private val installers = setOf(
         "com.google.android.packageinstaller", "com.android.packageinstaller", "com.samsung.android.packageinstaller",
     )
+    // Whether the pages were read on this make of phone.
+    val tested = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
     val packages = installers + SETTINGS + DEVICE_CARE
 
     fun covers(root: AccessibilityNodeInfo, label: String): Boolean {
