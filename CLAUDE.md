@@ -153,7 +153,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Waits** end through `applyDueChanges`, only while the phone sets its own time.
 - **App icons** come from `AppIcon`; websites get a globe, because fetching a logo reveals the visit.
 - **Widget** (`TodayWidget.kt`): Dart writes a plan for 20 days (`widgetPlan`), Android picks the current moment and draws it, so midnight
-  needs no app. No habit names in it. New things on it go into the plan; Android has no rules of its own.
+  needs no app. `TodayWidgetClear` is the same without the card. No habit names in it. New things on it go into the plan; Android has no rules of its own.
 - **Weights** are saved in kg, always. `GymLog.pounds` only changes how they are shown and typed (`inUnit`, `toKg`).
 - **Notes** live in the native `notes` prefs file (not Flutter's), because only that can
   be kept out of Google backup.

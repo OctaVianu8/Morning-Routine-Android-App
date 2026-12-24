@@ -178,7 +178,7 @@ object HabitsChannel {
                         TodayWidget.save(activity, call.argument<String>("plan")!!)
                         result.success(null)
                     }
-                    "offerWidget" -> result.success(TodayWidget.offer(activity))
+                    "offerWidget" -> result.success(TodayWidget.offer(activity, call.argument<Boolean>("clear")!!))
                     // Opens the email app with a draft; nothing is sent from here.
                     "reportProblem" -> {
                         val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName

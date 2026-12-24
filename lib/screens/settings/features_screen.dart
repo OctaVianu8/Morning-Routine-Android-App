@@ -31,6 +31,15 @@ class FeaturesScreen extends StatelessWidget {
           nav.popUntil((r) => r.isFirst);
           HomeShell.openTab.value = i;
         };
+    VoidCallback addWidget({required bool clear}) => () async {
+          final messenger = ScaffoldMessenger.of(context);
+          if (await HabitRunner.instance.offerWidget(clear: clear)) return;
+          messenger
+            ..clearSnackBars()
+            ..showSnackBar(const SnackBar(
+                content: Text(
+                    'Hold an empty place on your home screen, then choose Widgets and PushBack.')));
+        };
     NavRow row(IconData icon, Color tint, String title, String text,
             VoidCallback onTap) =>
         NavRow(
@@ -80,15 +89,10 @@ class FeaturesScreen extends StatelessWidget {
           const SectionHeader('On your home screen'),
           RowGroup(children: [
             row(Icons.widgets_sharp, Topic.app, 'Widget',
-                'Next alarm, streak and habits left. Tap to add it', () async {
-              final messenger = ScaffoldMessenger.of(context);
-              if (await HabitRunner.instance.offerWidget()) return;
-              messenger
-                ..clearSnackBars()
-                ..showSnackBar(const SnackBar(
-                    content: Text(
-                        'Hold an empty place on your home screen, then choose Widgets and PushBack.')));
-            }),
+                'Next alarm, streak and habits left. Tap to add it',
+                addWidget(clear: false)),
+            row(Icons.wallpaper_sharp, Topic.app, 'Transparent widget',
+                'The same, straight on your wallpaper', addWidget(clear: true)),
           ]),
           const SectionHeader('Less phone time'),
           RowGroup(children: [

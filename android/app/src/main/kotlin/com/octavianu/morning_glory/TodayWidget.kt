@@ -60,7 +60,7 @@ data class WidgetState(
 }
 
 /** The home screen widget: next alarm, streak, habits left. */
-class TodayWidget : AppWidgetProvider() {
+open class TodayWidget : AppWidgetProvider() {
     // Also after a restart and an app update.
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = draw(context)
 
@@ -71,8 +71,11 @@ class TodayWidget : AppWidgetProvider() {
         }
     }
 
-    override fun onDisabled(context: Context) =
+    // The last one of a kind was removed.
+    override fun onDisabled(context: Context) {
         context.getSystemService(AlarmManager::class.java).cancel(tick(context))
+        draw(context)
+    }
 
     companion object {
         private const val TICK = "com.octavianu.morning_glory.WIDGET_TICK"
@@ -88,11 +91,14 @@ class TodayWidget : AppWidgetProvider() {
         }
 
         /** Asks the launcher to offer the widget; false when it can't. */
-        fun offer(context: Context): Boolean =
+        fun offer(context: Context, clear: Boolean): Boolean =
             android.os.Build.VERSION.SDK_INT >= 26 && AppWidgetManager.getInstance(context).run {
                 isRequestPinAppWidgetSupported &&
-                    requestPinAppWidget(ComponentName(context, TodayWidget::class.java), null, null)
+                    requestPinAppWidget(name(context, clear), null, null)
             }
+
+        private fun name(c: Context, clear: Boolean) =
+            ComponentName(c, if (clear) TodayWidgetClear::class.java else TodayWidget::class.java)
 
         private fun tick(c: Context) = PendingIntent.getBroadcast(
             c, 0, Intent(c, TodayWidget::class.java).setAction(TICK),
@@ -101,8 +107,8 @@ class TodayWidget : AppWidgetProvider() {
 
         private fun draw(context: Context) {
             val manager = AppWidgetManager.getInstance(context) ?: return
-            val me = ComponentName(context, TodayWidget::class.java)
-            if (manager.getAppWidgetIds(me).isEmpty()) return
+            val kinds = listOf(false, true).filter { manager.getAppWidgetIds(name(context, it)).isNotEmpty() }
+            if (kinds.isEmpty()) return
             val now = System.currentTimeMillis()
             val state = try {
                 prefs(context).getString("plan", null)?.let { WidgetState.at(JSONObject(it), now) }
@@ -110,7 +116,18 @@ class TodayWidget : AppWidgetProvider() {
                 Log.w("TodayWidget", "unreadable plan", e)
                 null
             }
-            val views = RemoteViews(context.packageName, R.layout.today_widget)
+            for (clear in kinds) manager.updateAppWidget(name(context, clear), views(context, state, now, clear))
+            state?.until?.let { wakeAt(context, it) }
+        }
+
+        private fun views(context: Context, state: WidgetState?, now: Long, clear: Boolean): RemoteViews {
+            val views = RemoteViews(
+                context.packageName, if (clear) R.layout.today_widget_clear else R.layout.today_widget
+            )
+            // Grey is hard to read on a wallpaper.
+            if (clear) for (id in listOf(R.id.alarm_day, R.id.streak_text, R.id.left_text, R.id.empty)) {
+                views.setTextColor(id, WHITE)
+            }
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 views.setOnClickPendingIntent(
                     R.id.widget, PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
@@ -119,13 +136,12 @@ class TodayWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.empty, if (state == null) View.VISIBLE else View.GONE)
             views.setViewVisibility(R.id.content, if (state == null) View.GONE else View.VISIBLE)
             if (state != null) fill(context, views, state, now)
-            manager.updateAppWidget(me, views)
-            state?.until?.let { wakeAt(context, it) }
+            return views
         }
 
         private fun fill(context: Context, v: RemoteViews, s: WidgetState, now: Long) {
             v.setTextViewText(R.id.alarm, s.ring?.let { DateFormat.getTimeFormat(context).format(Date(it)) } ?: "–")
-            v.setTextViewText(R.id.alarm_day, s.ring?.let { WidgetState.dayText(it, now) } ?: "no alarm set")
+            v.setTextViewText(R.id.alarm_day, s.ring?.let { WidgetState.dayText(it, now) } ?: "no alarm")
             v.setTextViewText(R.id.streak, "${s.streak}")
             v.setViewVisibility(R.id.habits, if (s.total == 0) View.GONE else View.VISIBLE)
             val done = s.left == 0
@@ -145,3 +161,6 @@ class TodayWidget : AppWidgetProvider() {
         }
     }
 }
+
+/** The same without the dark card, for on top of a wallpaper. */
+class TodayWidgetClear : TodayWidget()

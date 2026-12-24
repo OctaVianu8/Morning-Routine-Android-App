@@ -70,6 +70,17 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/today_widget" />
         </receiver>
+        <receiver
+            android:name=".TodayWidgetClear"
+            android:exported="false"
+            android:label="PushBack: today, transparent">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_widget_clear" />
+        </receiver>
         <!-- Wear OS companion: early-wake message from the watch, status updates -->
         <service
             android:name=".WearListenerService"

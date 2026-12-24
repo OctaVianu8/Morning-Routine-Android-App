@@ -178,7 +178,8 @@ class HabitRunner {
   Future<bool> setWidget(String plan) => _do('setWidget', {'plan': plan});
 
   /// Shows Android's "add widget" window; false when the launcher has none.
-  Future<bool> offerWidget() async => await _call<bool>('offerWidget') ?? false;
+  Future<bool> offerWidget({required bool clear}) async =>
+      await _call<bool>('offerWidget', {'clear': clear}) ?? false;
 
   /// Opens a draft in the email app; false when there is none.
   Future<bool> reportProblem(String to) async =>
