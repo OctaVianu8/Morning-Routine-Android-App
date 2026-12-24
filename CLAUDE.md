@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (297 phone,
+- Always finish with `flutter analyze` clean and all tests green (308 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -163,6 +163,9 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Backup** (`BackupService`, `backups/{uid}`): a backup is only replaced by the phone that last saved or
   restored it (`rev`); anything else becomes a `question`. A new saved value belongs in `AppState._backupKeys`.
   Never add Shield keywords, morning notes or usage. Firm and Locked limits on the phone survive a restore.
+- **Welcome** (`WelcomeScreen`, `AppState.welcoming`): the flag is set on the first start of a new install and is not in
+  the backup. While it is true `syncAlarms` asks for no permissions. Tests that pump `MorningGloryApp` call
+  `finishWelcome()` first. A new feature needs a row in `FeaturesScreen`.
 - **Signing:** both apps are signed with the committed development key
   `android/keystore/dev.keystore` (password `android`, alias
   `androiddebugkey`). The Wear data layer only links apps with the same package
@@ -290,7 +293,9 @@ wake signal's outcome.
   10 minutes, or wait 3 days. The owner left a timer lock without any way out for later.
 - **1.8 (2026-12-24):** bedtime reminder (8 h, 30 min before, first alarm between 3:00 and noon; within 30 min
   of the alarm check they are one notification) and a backup to the account. Easy days after bad sleep and camera
-  habits were turned down. Next: 1.9 gym checklist (sets and reps, ticks a weekly habit).
+  habits were turned down. Gym checklist (sets and reps, ticks a weekly habit) comes in 1.10.
+- **1.9 (2026-12-24):** a welcome for new installs only: goals, setup of what was picked (water and bed start ticked),
+  permissions with reasons, sign-in last. Everything else is in Settings → What this app can do. Next: 1.10 gym.
 - **Limit editor:** one line per rule, "Off" when unused, and a sentence above Save that says what it does.
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
@@ -314,7 +319,7 @@ wake signal's outcome.
   on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
   cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
   local).
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.8.0+9. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.9.0+10. Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and

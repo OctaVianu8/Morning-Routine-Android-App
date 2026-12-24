@@ -190,6 +190,20 @@ class BackupService extends ChangeNotifier {
     }
   }
 
+  /// Once the question a sign-in raises is answered or put off.
+  Future<void> settled() async {
+    await _queue;
+    if (question == null) return;
+    final done = Completer<void>();
+    void check() {
+      if (question == null && !done.isCompleted) done.complete();
+    }
+
+    addListener(check);
+    await done.future;
+    removeListener(check);
+  }
+
   void _changed() => _saveIn(const Duration(seconds: 5));
 
   void _saveIn(Duration d) {

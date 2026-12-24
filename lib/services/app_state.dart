@@ -40,6 +40,7 @@ class AppState extends ChangeNotifier {
   static const _kFreezesFrom = 'freezesFrom';
   static const _kHabitsVersion = 'habitsVersion';
   static const _kRestoring = 'restoring';
+  static const _kWelcome = 'welcome';
   static const _baseline = '0000-00-00';
 
   List<AlarmConfig> _alarms = [];
@@ -87,8 +88,21 @@ class AppState extends ChangeNotifier {
   static Future<AppState> load() async {
     final s = AppState(await SharedPreferences.getInstance());
     await s._finishRestore();
+    if (!s.hasOwnData &&
+        !const [_kRequired, _kFreezesFrom, _kWelcome].any(s._prefs.containsKey)) {
+      await s._prefs.setBool(_kWelcome, true);
+    }
     s._read();
     return s;
+  }
+
+  /// A new install whose welcome isn't over yet. Phones that had the app before
+  /// the welcome existed never saved this.
+  bool get welcoming => _prefs.getBool(_kWelcome) ?? false;
+
+  void finishWelcome() {
+    _prefs.setBool(_kWelcome, false);
+    notifyListeners();
   }
 
   // ---- backup ----
@@ -131,6 +145,8 @@ class AppState extends ChangeNotifier {
         debugPrint('AppState: "$k" is not backed up ($e)');
       }
     }
+    // Never changed, so never saved; another version may start with others.
+    if (!_prefs.containsKey(_kHabits)) out[_kHabits] = _habitsJson;
     return out;
   }
 
@@ -239,7 +255,12 @@ class AppState extends ChangeNotifier {
       final saved = _readList(_kPresets, LimitPreset.fromJson);
       if (saved != null && saved.isNotEmpty) _presets = saved;
     });
-    _habits = List.of(Habit.recommended);
+    _habits = [
+      for (final h in Habit.recommended)
+        _prefs.containsKey(_kWelcome)
+            ? h.copyWith(enabled: Habit.starters.contains(h.id))
+            : h,
+    ];
     _load(_kHabits, () {
       final saved = _readList(_kHabits, Habit.fromJson);
       if (saved != null) _habits = saved;
@@ -561,9 +582,20 @@ class AppState extends ChangeNotifier {
     return keys.isEmpty ? null : DateTime.tryParse(keys.first);
   }
 
+  /// Turns on exactly these.
+  void setEnabledHabits(Set<String> ids) {
+    _habits = [
+      for (final h in _habits) h.copyWith(enabled: ids.contains(h.id)),
+    ];
+    _saveHabits();
+  }
+
+  String get _habitsJson =>
+      jsonEncode(_habits.map((h) => h.toJson()).toList());
+
   void _saveHabits() {
     _recordRequired(dayKey(clock()));
-    _prefs.setString(_kHabits, jsonEncode(_habits.map((h) => h.toJson()).toList()));
+    _prefs.setString(_kHabits, _habitsJson);
     notifyListeners();
     onHabitsChanged?.call();
     onEveningInputsChanged?.call();

@@ -81,6 +81,7 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     app = await AppState.load();
+    if (screen is MorningGloryApp) app.finishWelcome();
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: app,
       child: screen is MorningGloryApp

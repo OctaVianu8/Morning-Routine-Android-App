@@ -10,6 +10,7 @@ import '../services/social/social_service.dart';
 import 'settings/account_screen.dart';
 import 'settings/alarm_dismissal_screen.dart';
 import 'settings/backup_screen.dart';
+import 'settings/features_screen.dart';
 import 'settings/permissions_screen.dart';
 import 'settings/reminders_screen.dart';
 import 'settings/smart_watch_screen.dart';
@@ -81,6 +82,11 @@ class SettingsScreen extends StatelessWidget {
                   : Tag(report.summary, danger: !report.allGranted, good: report.allGranted),
               onTap: () => _open(context, const PermissionsScreen()),
             ),
+          ),
+          NavRow(
+            icon: Icons.explore_sharp,
+            title: 'What this app can do',
+            onTap: () => _open(context, const FeaturesScreen()),
           ),
         ]),
       ),

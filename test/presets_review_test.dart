@@ -142,6 +142,7 @@ Future<AppState> _pump(
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues(saved);
   final state = await AppState.load();
+  if (app is MorningGloryApp) state.finishWelcome();
   setUp?.call(state);
   await tester.pumpWidget(
     ChangeNotifierProvider.value(

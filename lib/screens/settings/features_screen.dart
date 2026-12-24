@@ -1,0 +1,103 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../design/components.dart';
+import '../habit_history_screen.dart';
+import '../habits_edit_screen.dart';
+import '../home_shell.dart';
+import '../notes_screen.dart';
+import '../review_screen.dart';
+import '../shield_screen.dart';
+import '../usage_screen.dart';
+import '../welcome_screen.dart';
+import 'backup_screen.dart';
+import 'reminders_screen.dart';
+import 'smart_watch_screen.dart';
+import 'voice_briefing_screen.dart';
+
+/// Settings → What this app can do: every feature in a line, and the way to it.
+class FeaturesScreen extends StatelessWidget {
+  const FeaturesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = Navigator.of(context);
+    VoidCallback open(Widget screen) =>
+        () => nav.push(MaterialPageRoute<void>(builder: (_) => screen));
+    VoidCallback tab(int i) => () {
+          nav.popUntil((r) => r.isFirst);
+          HomeShell.openTab.value = i;
+        };
+    NavRow row(IconData icon, String title, String text, VoidCallback onTap) =>
+        NavRow(icon: icon, title: title, subtitle: text, onTap: onTap);
+
+    return Scaffold(
+      body: CollapsingPage(title: 'What this app can do', slivers: [
+        SliverList.list(children: [
+          const SectionHeader('Getting up'),
+          RowGroup(children: [
+            row(Icons.alarm_sharp, 'Pushup alarm',
+                'Stops after the camera has counted your pushups', tab(1)),
+            row(Icons.watch_sharp, 'Smart wake-up',
+                'A Wear OS watch wakes you when you sleep lightly',
+                open(const SmartWatchSettingsScreen())),
+            row(Icons.record_voice_over_sharp, 'Briefing',
+                'Reads you the weather, your calendar and your habits',
+                open(const VoiceBriefingScreen())),
+            row(Icons.sticky_note_2_sharp, 'Morning notes',
+                'Write tonight what you want to hear tomorrow',
+                open(const NotesScreen(forBlock: false))),
+            row(Icons.bedtime_sharp, 'Reminders',
+                'Bedtime, unfinished habits, and which alarms are set',
+                open(const RemindersScreen())),
+          ]),
+          const SectionHeader('Habits'),
+          RowGroup(children: [
+            row(Icons.checklist_sharp, 'Habits',
+                'Tick them, or let a timer, your steps or a focus block do it',
+                open(const HabitsEditScreen())),
+            row(Icons.do_not_disturb_on_sharp, '"Don\'t" habits',
+                'Such as no social media after waking up, with their own streak',
+                open(const HabitsEditScreen())),
+            row(Icons.local_fire_department_sharp, 'Streaks and freezes',
+                '5 full days in a row earn a freeze, which saves a missed day',
+                open(const HabitHistoryScreen())),
+          ]),
+          const SectionHeader('Less phone time'),
+          RowGroup(children: [
+            row(Icons.hourglass_bottom_sharp, 'Limits',
+                'A daily budget for apps and websites, with pushups for more',
+                tab(2)),
+            row(Icons.swipe_vertical_sharp, 'Doomscrolling check',
+                'Asks whether to stop after 5 minutes of scrolling', tab(2)),
+            row(Icons.shield_sharp, 'Shield', 'A ready-made website blocker',
+                open(const ShieldScreen())),
+            row(Icons.edit_note_sharp, 'Block notes',
+                'What you want to read when something is blocked',
+                open(const NotesScreen(forBlock: true))),
+            row(Icons.apps_sharp, 'Where your time goes',
+                'How long you used each app today',
+                open(const UsageScreen(sites: false))),
+            row(Icons.insights_sharp, 'Weekly review',
+                'Your week, and what changed since the last one',
+                open(const ReviewScreen())),
+          ]),
+          const SectionHeader('Your account'),
+          RowGroup(children: [
+            row(Icons.group_sharp, 'Friends',
+                "See each other's streaks and send a nudge", tab(3)),
+            row(Icons.backup_sharp, 'Backup',
+                'Brings everything back after a reinstall',
+                open(const BackupScreen())),
+          ]),
+          const SizedBox(height: Space.s24),
+          ActionRow(
+            icon: Icons.replay_sharp,
+            title: 'Show the welcome again',
+            subtitle: 'What you already set up stays',
+            onTap: open(const WelcomeScreen()),
+          ),
+        ]),
+      ]),
+    );
+  }
+}

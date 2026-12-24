@@ -10,6 +10,9 @@ import 'today_screen.dart';
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
+  /// Set to a tab's number to show it.
+  static final openTab = ValueNotifier<int?>(null);
+
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
@@ -25,6 +28,7 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _openToday.addListener(_consumeRequests);
     _openAlarms.addListener(_consumeRequests);
+    HomeShell.openTab.addListener(_consumeRequests);
     // Cold start: the tap may have been recorded before this widget existed.
     WidgetsBinding.instance.addPostFrameCallback((_) => _consumeRequests());
   }
@@ -33,6 +37,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _openToday.removeListener(_consumeRequests);
     _openAlarms.removeListener(_consumeRequests);
+    HomeShell.openTab.removeListener(_consumeRequests);
     super.dispose();
   }
 
@@ -43,6 +48,10 @@ class _HomeShellState extends State<HomeShell> {
       request.value = false;
       setState(() => _index = tab);
     }
+    final tab = HomeShell.openTab.value;
+    if (tab == null) return;
+    HomeShell.openTab.value = null;
+    setState(() => _index = tab);
   }
 
   @override

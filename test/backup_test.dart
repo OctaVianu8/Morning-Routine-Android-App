@@ -172,6 +172,25 @@ void main() {
     expect(b2.on, isTrue);
   });
 
+  test('signing in is settled only once the data is back', () async {
+    final server = _Server();
+    await backedUp(server);
+    _wipe();
+    final (app, b, profile) = await _phone(server, user: null);
+    profile.value = _me;
+    var settled = false;
+    final wait = b.settled().then((_) => settled = true);
+    await pumpEventQueue();
+    expect(settled, isFalse, reason: 'the question is still open');
+    expect(b.question!.hasOwnData, isFalse, reason: 'a clean restore');
+    await b.restore(b.question!);
+    await wait;
+    expect(app.hasOwnData, isTrue);
+
+    // Without a question there is nothing to wait for.
+    await b.settled();
+  });
+
   test('keywords and morning notes never leave the phone', () async {
     final server = _Server();
     await backedUp(server);

@@ -79,6 +79,9 @@ class Habit {
   /// The habit that is auto-completed when an alarm is dismissed with pushups.
   static const String pushupsId = 'pushups';
 
+  /// The ones a new install starts with.
+  static const starters = {'water', 'bed'};
+
   static final List<Habit> recommended = [
     const Habit(id: pushupsId, title: 'Do pushups', icon: 'fitness'),
     const Habit(id: 'water', title: 'Drink a glass of water', icon: 'water'),

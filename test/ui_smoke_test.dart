@@ -16,6 +16,7 @@ const _settingsPages = [
   'Reminders',
   'Smart watch',
   'Permissions & reliability',
+  'What this app can do',
 ];
 
 /// Opens every Settings sub-screen, scrolls through it, and comes back.

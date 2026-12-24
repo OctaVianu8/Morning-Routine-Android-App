@@ -15,9 +15,10 @@ void _snack(BuildContext context, String message) {
 }
 
 /// Runs the Google sign-in and reports problems. Cancelling is silent.
-Future<void> signInAndReport(BuildContext context) async {
+/// True when signed in.
+Future<bool> signInAndReport(BuildContext context) async {
   final result = await SocialService.instance.signInWithGoogle();
-  if (!context.mounted) return;
+  if (!context.mounted) return result == SignInResult.signedIn;
   switch (result) {
     case SignInResult.signedIn:
     case SignInResult.cancelled:
@@ -28,6 +29,7 @@ Future<void> signInAndReport(BuildContext context) async {
     case SignInResult.error:
       _snack(context, 'Sign-in failed. Please try again.');
   }
+  return result == SignInResult.signedIn;
 }
 
 /// The signed-out pitch, shared by the Friends tab and Settings → Account.

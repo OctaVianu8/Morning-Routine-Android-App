@@ -16,6 +16,7 @@ import 'screens/home_shell.dart';
 import 'screens/review_screen.dart';
 import 'screens/ring_screen.dart';
 import 'screens/settings/backup_screen.dart';
+import 'screens/welcome_screen.dart';
 import 'screens/why_screen.dart';
 import 'services/alarm_scheduler.dart';
 import 'services/app_state.dart';
@@ -53,7 +54,8 @@ Future<void> main() async {
     TtsService.instance.enabled = state.settings.voiceEnabled;
     unawaited(ReminderService.instance.syncNight(state));
     unawaited(TtsService.instance.apply(state.settings));
-    if (!askedPermissions && state.alarms.any((a) => a.enabled)) {
+    // The welcome explains them first and asks by itself.
+    if (!askedPermissions && !state.welcoming && state.alarms.any((a) => a.enabled)) {
       askedPermissions = true;
       await AlarmScheduler.instance.requestPermissions();
     }
@@ -262,7 +264,10 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
       theme: theme,
       darkTheme: theme,
       themeMode: ThemeMode.dark,
-      home: const HomeShell(),
+      home: Builder(
+          builder: (context) => context.select<AppState, bool>((s) => s.welcoming)
+              ? const WelcomeScreen()
+              : const HomeShell()),
     );
   }
 }
