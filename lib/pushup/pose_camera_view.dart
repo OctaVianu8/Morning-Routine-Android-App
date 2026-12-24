@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../design/components.dart';
+import 'light_check.dart';
 import 'pushup_counter.dart';
 
 /// Front-camera preview that detects pushups with ML Kit pose detection.
@@ -19,6 +20,7 @@ class PushupCameraView extends StatefulWidget {
     required this.onRep,
     this.onPhase,
     this.onProblem,
+    this.onDark,
     this.showSkeleton = true,
   });
 
@@ -30,6 +32,9 @@ class PushupCameraView extends StatefulWidget {
 
   /// True while the camera can't be used and this view shows the error.
   final ValueChanged<bool>? onProblem;
+
+  /// Called when the picture becomes too dark, or bright enough again.
+  final ValueChanged<bool>? onDark;
   final bool showSkeleton;
 
   @override
@@ -54,6 +59,7 @@ class _PushupCameraViewState extends State<PushupCameraView>
   CameraDescription? _camera;
   PoseDetector? _detector;
   final PushupCounter _counter = PushupCounter();
+  final _light = LightCheck();
   bool _busy = false;
   bool _starting = false;
   bool _disposed = false;
@@ -228,6 +234,17 @@ class _PushupCameraViewState extends State<PushupCameraView>
     );
   }
 
+  void _checkLight(CameraImage image) {
+    final plane = image.planes.first;
+    final was = _light.dark;
+    // NV21 starts with one brightness byte per pixel; in BGRA green is closest.
+    final dark = _light.update(averageBrightness(
+        plane.bytes, plane.bytesPerRow * image.height,
+        offset: Platform.isAndroid ? 0 : 1,
+        stride: Platform.isAndroid ? 101 : 404));
+    if (dark != was) widget.onDark?.call(dark);
+  }
+
   Future<void> _onImage(CameraImage image) async {
     if (_busy || _disposed) return;
     final controller = _controller;
@@ -235,6 +252,7 @@ class _PushupCameraViewState extends State<PushupCameraView>
     if (controller == null || detector == null) return;
     _busy = true;
     try {
+      _checkLight(image);
       final input = _toInputImage(image, controller);
       if (input == null) return;
       final poses = await detector.processImage(input);

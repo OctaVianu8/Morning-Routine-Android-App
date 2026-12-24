@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../design/components.dart';
 import '../models/limit.dart';
+import '../pushup/light_check.dart';
 import '../pushup/pose_camera_view.dart';
 import '../pushup/pushup_counter.dart';
 import '../services/app_state.dart';
@@ -37,6 +38,7 @@ class _EarnScreenState extends State<EarnScreen> {
   int _count = 0;
   PushupPhase _phase = PushupPhase.noBody;
   bool _cameraProblem = false;
+  bool _dark = false;
   bool _finished = false;
   bool? _earned;
 
@@ -81,13 +83,6 @@ class _EarnScreenState extends State<EarnScreen> {
     }
   }
 
-  String get _hint => switch (_phase) {
-        PushupPhase.noBody => 'Place the phone on the floor and get into frame',
-        PushupPhase.notInPosition => 'Get into pushup position',
-        PushupPhase.up => 'Go down',
-        PushupPhase.down => 'Push up!',
-      };
-
   Widget _result(bool ok) => ColoredBox(
         color: Palette.deepest,
         child: Center(
@@ -130,6 +125,9 @@ class _EarnScreenState extends State<EarnScreen> {
           onProblem: (v) {
             if (mounted) setState(() => _cameraProblem = v);
           },
+          onDark: (v) {
+            if (mounted) setState(() => _dark = v);
+          },
         ),
         if (_earned != null)
           _result(_earned!)
@@ -167,7 +165,7 @@ class _EarnScreenState extends State<EarnScreen> {
                               color: Palette.accent),
                         ),
                         const SizedBox(height: Space.s8),
-                        Text(_hint,
+                        Text(pushupHint(_phase, dark: _dark),
                             textAlign: TextAlign.center,
                             style: TypeScale.section
                                 .copyWith(fontSize: compact ? 18 : 22)),

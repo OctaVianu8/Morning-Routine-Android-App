@@ -10,6 +10,7 @@ import '../services/time_format.dart';
 import '../models/alarm_config.dart';
 import '../models/habit.dart';
 import '../models/note.dart';
+import '../pushup/light_check.dart';
 import '../pushup/pose_camera_view.dart';
 import '../pushup/pushup_counter.dart';
 import '../services/alarm_scheduler.dart';
@@ -44,6 +45,8 @@ class _RingScreenState extends State<RingScreen> {
   bool _finished = false;
   bool _success = false;
   bool _cameraProblem = false;
+  bool _dark = false;
+  bool _saidDark = false;
 
   @override
   void initState() {
@@ -59,7 +62,9 @@ class _RingScreenState extends State<RingScreen> {
     // UI rotate keeps the camera image upright, which the posture check needs.
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
+      if (!mounted) return;
+      setState(() => _now = DateTime.now());
+      _sayDark();
     });
     if (!widget.practice) {
       BriefingService.instance.prefetch(_app);
@@ -75,6 +80,17 @@ class _RingScreenState extends State<RingScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     super.dispose();
+  }
+
+  /// Once, and after the greeting: speaking cuts off what is being said.
+  void _sayDark() {
+    if (widget.practice || _saidDark || _finished || !tooDark(_phase, _dark)) {
+      return;
+    }
+    if (_now.difference(_opened) < const Duration(seconds: 8)) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return; // doing math
+    _saidDark = true;
+    TtsService.instance.speak(darkHint);
   }
 
   void _onRep(int count) {
@@ -139,13 +155,6 @@ class _RingScreenState extends State<RingScreen> {
     ));
     if (ok == true && mounted) _finish(pushupsDone: false);
   }
-
-  String get _hint => switch (_phase) {
-        PushupPhase.noBody => 'Place the phone on the floor and get into frame',
-        PushupPhase.notInPosition => 'Get into pushup position',
-        PushupPhase.up => 'Go down',
-        PushupPhase.down => 'Push up!',
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +273,7 @@ class _RingScreenState extends State<RingScreen> {
                       padding: EdgeInsets.symmetric(
                           horizontal: Space.s16,
                           vertical: compact ? Space.s4 : Space.s12),
-                      child: Text(_hint,
+                      child: Text(pushupHint(_phase, dark: _dark),
                           textAlign: TextAlign.center,
                           style: TypeScale.section
                               .copyWith(fontSize: compact ? 18 : 22)),
@@ -303,6 +312,9 @@ class _RingScreenState extends State<RingScreen> {
             },
             onProblem: (v) {
               if (mounted) setState(() => _cameraProblem = v);
+            },
+            onDark: (v) {
+              if (mounted) setState(() => _dark = v);
             },
           ),
           overlay,

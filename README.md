@@ -18,6 +18,8 @@ Built with Flutter: Android today, iOS from the same codebase.
   position, so bending your arms while standing doesn't work.
 - **Chime per rep**, spoken rep count and a spoken good-morning announcement
   (text-to-speech).
+- **Dark room** – when the camera can't see you because it's too dark, the app asks you
+  to turn on a light.
 - **Escape hatch** – if the camera can't see you (dark room, injury), a
   deliberately annoying math challenge unlocks after 60 s of ringing. Delay
   and problem count are configurable; it can be switched off for strict mode.

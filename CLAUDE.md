@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (308 phone,
+- Always finish with `flutter analyze` clean and all tests green (313 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -239,6 +239,8 @@ wake signal's outcome.
 - **Escape hatch:** math problems unlock after 60 s of ringing (configurable).
 - **No camera while ringing:** math is offered at once, even when it is turned off
   in Settings, so the alarm can always be stopped.
+- **Dark room (2026-12-24):** `LightCheck` measures the camera's picture; dark for 2 s while no pushup position is seen
+  shows a hint asking for light, and at an alarm also says it once. Its thresholds aren't measured on a phone yet.
 - **Leaving the phone-down timer:** hold to quit (2 s); the habit fails.
 - **Language:** English only.
 - **Briefing:** spoken after the alarm and from a Play button; energetic "drill
