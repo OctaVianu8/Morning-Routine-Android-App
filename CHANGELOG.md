@@ -1,0 +1,61 @@
+# What's new
+
+## 1.9.0 · 24 December 2026
+- **Welcome:** a new install asks what you want help with and sets up just that.
+- **What this app can do:** a list of every feature in Settings, each one tap away.
+- **Dark room:** the app asks you to turn on a light when it's too dark to see your pushups.
+- **What's new:** these notes, for every version so far, under Settings.
+
+## 1.8.0 · 24 December 2026
+- **Backup:** with an account, your data is saved after every change and comes back on a new install.
+- **Bedtime reminder:** counts back from your next morning alarm, so you get the sleep you want.
+
+## 1.7.0 · 24 December 2026
+- **"Don't" habits:** such as no social media for 30 minutes after waking up, with a violet streak of their own.
+- **Streak freezes:** 5 full days in a row earn one, and it saves a missed day by itself. You can hold 3.
+- **Weekly habits:** for things you do 1 to 6 times a week.
+- **Habit history** and a usage chart in the weekly review.
+- **In-app timer** for habits like going outside for 5 minutes.
+- **Removed:** ticking yesterday's habits. Freezes do that job now.
+
+## 1.6.0 · 24 December 2026
+- **Shield:** a ready-made website blocker, plus your own keywords.
+- **Guard:** while something is Locked, the app can't simply be switched off or uninstalled.
+- **Alarm check:** every night at 23:00 you see which alarms are set.
+- **Limits tab and editor** redesigned, with app icons and colours that mean something.
+- **Today** keeps the same order, with your next alarm first.
+- **Websites of blocked apps** are offered when you make a limit.
+
+## 1.5.0 · 23 December 2026
+- **Strictness:** limits can be Flexible, Firm (easier from midnight) or Locked (50 pushups, or 3 days).
+- Came out together with 1.6.
+
+## 1.4.0 · 23 December 2026
+- **Doomscrolling check:** asks whether to stop after 5 minutes of scrolling.
+
+## 1.3.0 · 23 December 2026
+- **Presets:** a new limit takes two taps.
+- **Why am I here?** The app can ask before it opens something you limited.
+- **Notes to yourself:** some for the next morning, some for when you get blocked.
+- **Weekly review** of your habits and your phone time.
+- **New app icon.**
+
+## 1.2.0 · 23 December 2026
+- **Limits:** one daily budget for a group of apps and websites, with blocked hours.
+- **Earn more time:** 20 pushups give 5 more minutes, twice a day.
+- **Usage:** how long you spent in each app and on each website.
+
+## 1.1.0 · 23 December 2026
+- **Safer alarm:** if the camera doesn't work, you can stop it with math right away.
+- **Safer streaks:** changing your habits no longer changes past days.
+- **Undo** after deleting, and hold to quit the phone-down timer.
+
+## 1.0.0 · 16 November to 1 December 2026
+- **Pushup alarm:** only stops after the camera has counted your pushups, or after math problems.
+- **Habits and streak:** a daily checklist with reminders.
+- **Briefing:** weather, calendar and habits, read to you after the alarm.
+- **Smart wake-up:** a Wear OS watch wakes you when you sleep lightly.
+- **Your own alarm sounds** and a choice of voices.
+- **Evening reminder** when something isn't ticked yet.
+- **Friends:** see each other's streaks and send a nudge.
+- **Habits that check themselves:** focus blocks, a phone-down timer and step walks.

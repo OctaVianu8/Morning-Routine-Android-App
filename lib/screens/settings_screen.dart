@@ -15,6 +15,7 @@ import 'settings/permissions_screen.dart';
 import 'settings/reminders_screen.dart';
 import 'settings/smart_watch_screen.dart';
 import 'settings/voice_briefing_screen.dart';
+import 'settings/whats_new_screen.dart';
 
 /// The Settings tab: a short list of sections, each opening its own screen.
 class SettingsScreen extends StatelessWidget {
@@ -87,6 +88,11 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.explore_sharp,
             title: 'What this app can do',
             onTap: () => _open(context, const FeaturesScreen()),
+          ),
+          NavRow(
+            icon: Icons.new_releases_sharp,
+            title: "What's new",
+            onTap: () => _open(context, const WhatsNewScreen()),
           ),
         ]),
       ),

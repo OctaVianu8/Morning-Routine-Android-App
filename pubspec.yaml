@@ -84,6 +84,7 @@ flutter:
 
   assets:
     - assets/sounds/
+    - CHANGELOG.md
 
   fonts:
     - family: BarlowCondensed
