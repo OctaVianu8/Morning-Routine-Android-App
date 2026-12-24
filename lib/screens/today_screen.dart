@@ -31,54 +31,16 @@ class TodayScreen extends StatefulWidget {
   State<TodayScreen> createState() => _TodayScreenState();
 }
 
-class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
-  bool _yesterday = false;
-  String _dayKey = AppState.dayKey(DateTime.now());
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _yesterday) {
-      setState(() => _yesterday = false);
-    }
-  }
-
-  void _toggle(AppState s, Habit h, bool done, DateTime day) {
-    if (!_yesterday) {
-      s.setDone(h.id, done);
-      return;
-    }
-    final before = s.isPerfectDay(day);
-    s.setDone(h.id, done, day);
-    if (!before && s.isPerfectDay(day)) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-            content: Text(
-                'Yesterday complete — streak restored: ${s.streak} ${s.streak == 1 ? 'day' : 'days'}')));
-    }
-  }
-
+class _TodayScreenState extends State<TodayScreen> {
   String _greeting(DateTime now) {
     if (now.hour < 12) return 'Good morning';
     if (now.hour < 18) return 'Good afternoon';
     return 'Good evening';
   }
 
-  Widget _checklist(AppState s, DateTime day) {
+  Widget _checklist(AppState s) {
     final tt = Theme.of(context).textTheme;
-    final habits = s.habitsOn(day);
+    final habits = s.enabledHabits;
     return Column(
       key: const ValueKey('checklist'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -93,28 +55,6 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const HabitsEditScreen())),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('Today')),
-              ButtonSegment(value: true, label: Text('Yesterday')),
-            ],
-            selected: {_yesterday},
-            onSelectionChanged: (v) => setState(() => _yesterday = v.first),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              Space.gutter, Space.s8, Space.gutter, Space.s8),
-          child: Text(
-              _yesterday
-                  ? "Missed a tick yesterday? Fix it until midnight.\n"
-                      "Ticking here repairs yesterday's streak"
-                  : 'Missed a tick yesterday? Fix it until midnight.',
-              style: tt.bodySmall?.copyWith(color: Palette.textSecondary)),
         ),
         if (habits.isEmpty)
           Padding(
@@ -132,9 +72,7 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
                 _HabitRow(
                   habit: h,
                   state: s,
-                  day: day,
-                  isToday: !_yesterday,
-                  onChanged: (v) => _toggle(s, h, v, day),
+                  onChanged: (v) => s.setDone(h.id, v),
                 ),
             ]),
           ],
@@ -148,16 +86,6 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
     final s = context.watch<AppState>();
     final tt = Theme.of(context).textTheme;
     final now = DateTime.now();
-    // The date rolled over while the app stayed open: back to Today.
-    final key = AppState.dayKey(now);
-    if (key != _dayKey) {
-      _dayKey = key;
-      _yesterday = false;
-    }
-    final day = _yesterday
-        ? DateTime(now.year, now.month, now.day - 1)
-        : DateTime(now.year, now.month, now.day);
-
     Widget card(Widget c, Key k) => Padding(
         key: k,
         padding: const EdgeInsets.fromLTRB(
@@ -186,7 +114,7 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
               card(_NextAlarmCard(alarms: s.alarms, now: now), const ValueKey('alarm')),
               if (s.settings.briefingEnabled)
                 card(const _BriefingCard(), const ValueKey('briefing')),
-              _checklist(s, day),
+              _checklist(s),
               card(const StreakCard(), const ValueKey('streak')),
             ],
           ),
@@ -266,23 +194,19 @@ class _HabitRow extends StatelessWidget {
   const _HabitRow({
     required this.habit,
     required this.state,
-    required this.day,
-    required this.isToday,
     required this.onChanged,
   });
   final Habit habit;
   final AppState state;
-  final DateTime day;
-  final bool isToday;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    final done = state.isDone(habit.id, day);
+    final done = state.isDone(habit.id);
     final isPushups = habit.id == Habit.pushupsId;
-    // Interactive habits are earned in their runner, not ticked by hand (today only).
-    final runner = habit.kind.isInteractive && isToday;
+    // Interactive habits are earned in their runner, not ticked by hand.
+    final runner = habit.kind.isInteractive;
     final running = state.activeAttempt?.habitId == habit.id;
     return InkWell(
       onTap: runner ? () => openHabitRunner(context, habit) : () => onChanged(!done),
@@ -332,7 +256,7 @@ class _HabitRow extends StatelessWidget {
                   onPressed: () => openHabitRunner(context, habit),
                   child: Text(running ? 'Running' : 'Start'),
                 ),
-              if (isPushups && !done && isToday)
+              if (isPushups && !done)
                 TextButton(
                   onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(

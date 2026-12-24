@@ -6,6 +6,8 @@ import 'package:morning_glory/models/habit.dart';
 import 'package:morning_glory/services/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'seed.dart';
+
 DateTime _ago(int days) {
   final n = DateTime.now();
   return DateTime(n.year, n.month, n.day - days);
@@ -14,7 +16,7 @@ DateTime _ago(int days) {
 void _complete(AppState s, Iterable<int> daysAgo) {
   for (final d in daysAgo) {
     for (final h in s.enabledHabits) {
-      s.setDone(h.id, true, _ago(d));
+      s.setDoneOn(h.id, true, _ago(d));
     }
   }
 }
@@ -29,7 +31,7 @@ void main() {
     _complete(s, [0, 1, 2, 3, 4]);
     s.upsertHabit(_new);
     expect(s.streak, 4); // today now also needs the new habit
-    expect(s.habitsOn(_ago(1)).map((h) => h.id), isNot(contains('new')));
+    expect(s.requiredIds(_ago(1)), isNot(contains('new')));
     s.setDone('new', true);
     expect(s.streak, 5);
     expect((await AppState.load()).streak, 5);
@@ -39,7 +41,7 @@ void main() {
     final s = await AppState.load();
     _complete(s, [1, 2]);
     final missed = s.enabledHabits.first;
-    s.setDone(missed.id, false, _ago(1));
+    s.setDoneOn(missed.id, false, _ago(1));
     s.upsertHabit(missed.copyWith(enabled: false));
     expect(s.isPerfectDay(_ago(1)), isFalse);
     s.deleteHabit(missed.id);

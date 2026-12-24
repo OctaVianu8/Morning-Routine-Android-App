@@ -164,57 +164,13 @@ void main() {
     expect(s.copyWith(eveningReminderMinutes: 60).eveningReminderMinutes, 60);
   });
 
-  test('editing yesterday restores the streak and best streak', () async {
-    SharedPreferences.setMockInitialValues({});
-    final app = await AppState.load();
-    final now = DateTime.now();
-    final y = DateTime(now.year, now.month, now.day - 1);
-    for (var i = 2; i <= 4; i++) {
-      for (final h in app.enabledHabits) {
-        app.setDone(h.id, true, DateTime(now.year, now.month, now.day - i));
-      }
-    }
-    expect(app.streak, 0);
-    for (final h in app.enabledHabits) {
-      app.setDone(h.id, true, y);
-    }
-    expect(app.streak, 4);
-    expect(app.bestStreak, 4);
-  });
-
-  testWidgets('Today/Yesterday control: tick yesterday, no celebration', (tester) async {
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets('Today has no way back to yesterday', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final state = await AppState.load();
-    final now = DateTime.now();
-    final y = DateTime(now.year, now.month, now.day - 1);
-    final hs = state.enabledHabits;
-    for (final h in hs.skip(1)) {
-      state.setDone(h.id, true, y);
-    }
     await tester.pumpWidget(ChangeNotifierProvider.value(
-        value: state, child: const MaterialApp(home: HomeShell())));
+        value: state, child: const MaterialApp(home: Scaffold(body: TodayScreen()))));
     await tester.pump();
-
-    // Today lays its sections out eagerly (a Column in a sliver), so the
-    // segment exists off-screen; bring it into view before tapping.
-    await tester.ensureVisible(find.text('Yesterday'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Yesterday'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('repairs yesterday'), findsOneWidget);
-
-    await tester.tap(find.text(hs.first.title));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(state.isPerfectDay(y), true);
-    expect(state.isDone(hs.first.id), false);
-    expect(find.textContaining('streak restored: 1 day'), findsOneWidget);
-    expect(find.text('Streak started!'), findsNothing);
-    expect(find.text('Keep it going'), findsNothing);
-    expect(tester.takeException(), isNull);
+    expect(find.textContaining('esterday', skipOffstage: false), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 }

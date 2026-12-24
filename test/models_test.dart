@@ -5,6 +5,8 @@ import 'package:morning_glory/models/habit.dart';
 import 'package:morning_glory/services/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'seed.dart';
+
 void main() {
   group('AlarmConfig.nextOccurrence', () {
     // 2026-11-16 is a Monday.
@@ -78,7 +80,7 @@ void main() {
       expect(s.streak, 0);
       for (final d in [1, 2]) {
         for (final h in s.enabledHabits) {
-          s.setDone(h.id, true, ago(d));
+          s.setDoneOn(h.id, true, ago(d));
         }
       }
       expect(s.streak, 2); // today unfinished doesn't break the streak

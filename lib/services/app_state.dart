@@ -19,6 +19,10 @@ class AppState extends ChangeNotifier {
 
   final SharedPreferences _prefs;
 
+  /// Tests move it to build up earlier days.
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
   static const _kAlarms = 'alarms';
   static const _kHabits = 'habits';
   static const _kSettings = 'settings';
@@ -339,14 +343,8 @@ class AppState extends ChangeNotifier {
     return keys.isEmpty ? null : DateTime.tryParse(keys.first);
   }
 
-  /// The habits that count on [day]; ones added or enabled later don't.
-  List<Habit> habitsOn(DateTime day) {
-    final ids = _requiredOn(day);
-    return _habits.where((h) => ids.contains(h.id)).toList();
-  }
-
   void _saveHabits() {
-    _recordRequired(dayKey(DateTime.now()));
+    _recordRequired(dayKey(clock()));
     _prefs.setString(_kHabits, jsonEncode(_habits.map((h) => h.toJson()).toList()));
     notifyListeners();
     onHabitsChanged?.call();
@@ -369,7 +367,8 @@ class AppState extends ChangeNotifier {
     if (a == null) return;
     _attempt = null;
     _prefs.remove(_kAttempt);
-    if (success) setDone(a.habitId, true);
+    // One that ended before midnight belongs to that day.
+    if (success) _setDone(a.habitId, true, a.endsAt ?? clock());
     notifyListeners();
   }
 
@@ -389,10 +388,13 @@ class AppState extends ChangeNotifier {
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   bool isDone(String habitId, [DateTime? day]) =>
-      _done[dayKey(day ?? DateTime.now())]?.contains(habitId) ?? false;
+      _done[dayKey(day ?? clock())]?.contains(habitId) ?? false;
 
-  void setDone(String habitId, bool done, [DateTime? day]) {
-    final set = _done.putIfAbsent(dayKey(day ?? DateTime.now()), () => <String>{});
+  /// Only today can be ticked.
+  void setDone(String habitId, bool done) => _setDone(habitId, done, clock());
+
+  void _setDone(String habitId, bool done, DateTime day) {
+    final set = _done.putIfAbsent(dayKey(day), () => <String>{});
     if (done ? !set.add(habitId) : !set.remove(habitId)) return;
     _saveDays(_kDone, _done);
     final current = streak;
@@ -416,7 +418,7 @@ class AppState extends ChangeNotifier {
 
   /// Consecutive perfect days ending today (today not yet perfect doesn't break it).
   int get streak {
-    final now = DateTime.now();
+    final now = clock();
     var day = DateTime(now.year, now.month, now.day);
     var n = 0;
     if (isPerfectDay(day)) n++;
@@ -432,7 +434,7 @@ class AppState extends ChangeNotifier {
 
   /// Whether each of the last [n] days (oldest first, today last) was perfect.
   List<bool> lastDaysPerfect(int n) {
-    final now = DateTime.now();
+    final now = clock();
     return [
       for (var i = n - 1; i >= 0; i--)
         isPerfectDay(DateTime(now.year, now.month, now.day - i)),

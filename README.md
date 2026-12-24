@@ -57,8 +57,7 @@ Built with Flutter: Android today, iOS from the same codebase.
 - **Day streak** – a day counts when every enabled habit is ticked. The Today
   tab shows an animated flame, the last seven days, your best streak and the
   next milestone (3, 7, 14, 30, …); completing the routine triggers a confetti
-  celebration with sound, haptics and voice. Forgot to tick yesterday? The
-  checklist has a Today | Yesterday switch that repairs yesterday's streak.
+  celebration with sound, haptics and voice.
 - **Morning briefing** – after the alarm stops (or on demand from the Today
   tab) the phone speaks a natural briefing composed from real data, no LLM:
   greeting with your name, date, weather, today's calendar events, remaining

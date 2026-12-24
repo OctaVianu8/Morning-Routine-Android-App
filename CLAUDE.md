@@ -241,15 +241,13 @@ wake signal's outcome.
 - **Streak and habit changes:** each day is judged by the habits enabled on that
   day (`requiredHabits` in `AppState`), so a new habit counts only from the day it
   is added.
-- **Fix yesterday:** only yesterday can be edited, and only until the end of
-  today.
 - **Smart wake window:** configurable per alarm (0–60 min). The watch monitors
   from 1 h before the alarm.
 - **Interactive habits (2026-12-01, spec in
   `docs/superpowers/specs/2026-12-01-interactive-habits-design.md`):** habits
   have a kind (checkbox, focus block, phone-down timer, step walk) and a part
   of day (Today groups by it). They start only when the user presses Start and
-  can't be ticked by hand on Today (Fix yesterday still can). Focus block blocks
+  can't be ticked by hand on Today. Focus block blocks
   chosen apps; giving up early costs the math problems. Phone-down timer pins
   the screen; unpinning early fails it (screen-off doesn't). Steps come from
   the phone's step counter. One attempt runs at a time. Kind/target never go to
