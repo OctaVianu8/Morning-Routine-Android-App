@@ -367,10 +367,12 @@ wake signal's outcome.
   local).
 - **Changelog:** every new version needs a part at the top of `CHANGELOG.md`, one line per feature in the user's words. Settings →
   What's new shows it and the GitHub release uses it; a test fails when it is missing.
-- **Versioning:** the phone app version (`pubspec.yaml`) is 2.0.0+11 (published 2026-12-24). Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 2.1.0+13 on
+  `feat/pushback`, not published yet; `main` has 2.0.1 (published 2026-12-24). Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and
   tested without a phone or watch. The early-ring fix, evening reminder tap
   routing, voice picker, custom sounds and calendar permission still need a
-  real-device check.
+  real-device check. New in 2.1 and not tried either: Google sign-in and the watch with the new
+  key, a break, the widget at midnight, a crash report, the alarm over the lock screen under the new ID.
