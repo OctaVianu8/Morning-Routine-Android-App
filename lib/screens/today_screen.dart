@@ -178,7 +178,12 @@ class _NextAlarmCard extends StatelessWidget {
       if (a.label.trim().isNotEmpty) a.label.trim(),
       if (a.smartWakeMinutes > 0) 'Smart wake ${a.smartWakeMinutes}${nbsp}min',
     ].join(' · ');
+    // The banner above already says why a break keeps it silent.
+    final skip = silent == null ||
+        (context.watch<AppState>().currentBreak?.ring ?? true);
     return Plate.accent(
+      padding: EdgeInsets.fromLTRB(
+          Space.s16, Space.s16, Space.s16, skip ? Space.s4 : Space.s16),
       onTap: () => AlarmsScreen.openEditor(context, existing: a),
       semanticLabel: 'Next alarm, edit',
       child: Column(children: [
@@ -207,10 +212,7 @@ class _NextAlarmCard extends StatelessWidget {
         ),
         const Icon(Icons.chevron_right_sharp, color: Palette.textMuted),
       ]),
-        // The banner above already says why a break keeps it silent.
-        if (silent == null ||
-            (context.watch<AppState>().currentBreak?.ring ?? true))
-          SkipRow(silent ?? a),
+        if (skip) SkipRow(silent ?? a),
       ]),
     );
   }

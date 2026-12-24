@@ -219,7 +219,9 @@ class _AlarmPlate extends StatelessWidget {
     final a = alarm;
     const secondary = TextStyle(
         fontSize: 14, height: 1.3, color: Palette.textSecondary);
-    final content = Row(children: [
+    final skip =
+        a.enabled && (isNext || a.skippedAfter(DateTime.now()) != null);
+    final row = Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (nextIn != null && a.enabled) ...[
@@ -236,8 +238,6 @@ class _AlarmPlate extends StatelessWidget {
           const SizedBox(height: Space.s8),
           if (a.label.isNotEmpty) Text(a.label, style: secondary),
           _DaysLine(a.weekdays),
-          if (a.enabled && (isNext || a.skippedAfter(DateTime.now()) != null))
-            SkipRow(a),
           if (a.smartWakeMinutes > 0 || a.math || a.pushupsOverride != null)
             Padding(
               padding: const EdgeInsets.only(top: Space.s4),
@@ -256,8 +256,9 @@ class _AlarmPlate extends StatelessWidget {
       ),
       Switch(value: a.enabled, onChanged: onToggle),
     ]);
-    const padding = EdgeInsets.fromLTRB(
-        Space.s16, Space.s16, Space.s12, Space.s16);
+    final content = skip ? Column(children: [row, SkipRow(a)]) : row;
+    final padding = EdgeInsets.fromLTRB(
+        Space.s16, Space.s16, Space.s12, skip ? Space.s4 : Space.s16);
     return isNext && a.enabled
         ? Plate.accent(padding: padding, onTap: onTap, child: content)
         : Plate(padding: padding, onTap: onTap, child: content);
