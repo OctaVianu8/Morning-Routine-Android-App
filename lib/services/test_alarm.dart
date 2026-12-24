@@ -11,8 +11,8 @@ import 'app_state.dart';
 /// real ones ([AppState.newAlarmId]) come from the clock.
 const testAlarmId = 49999;
 
-/// How long a test may ring. The plugin drops an alarm that goes off while
-/// another one rings, so a test must be over before any real alarm.
+/// How long a test may ring. A real alarm would wait until it stops, so a test
+/// must be over before any real alarm.
 const testRingsAtMost = Duration(minutes: 5);
 const _delay = Duration(minutes: 1);
 const _clear = Duration(minutes: 9);

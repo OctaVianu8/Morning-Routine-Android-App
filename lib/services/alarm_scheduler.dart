@@ -139,6 +139,13 @@ class AlarmScheduler {
         // dead. Re-setting it to the regular time would silence that early
         // ring as the app opens, so leave it alone; see keepPulledForwardAlarm.
         final stored = existing.where((e) => e.id == a.id).firstOrNull;
+        // Went off while another one rings, so it waits for its turn. Setting
+        // it to its next day would drop it.
+        if (stored != null &&
+            ringing.isNotEmpty &&
+            !stored.dateTime.isAfter(now)) {
+          continue;
+        }
         if (stored != null && stored.dateTime.isBefore(next.dateTime)) {
           if (keepPulledForwardAlarm(
             alarmId: a.id,
@@ -155,6 +162,7 @@ class AlarmScheduler {
             e.dateTime.isAtSameMomentAs(next.dateTime) &&
             e.assetAudioPath == next.assetAudioPath &&
             e.vibrate == next.vibrate &&
+            e.allowSameSecondScheduling == next.allowSameSecondScheduling &&
             e.volumeSettings == next.volumeSettings &&
             e.notificationSettings == next.notificationSettings);
         if (same) continue;
@@ -181,6 +189,9 @@ class AlarmScheduler {
       dateTime: at,
       assetAudioPath: resolveAlarmAudioPath(a, customExists: customExists),
       loopAudio: true,
+      // One that goes off while another rings waits for its turn; without this
+      // the plugin drops it.
+      allowSameSecondScheduling: true,
       vibrate: settings.vibrate,
       volumeSettings: VolumeSettings.fixed(
         volume: settings.alarmVolume,

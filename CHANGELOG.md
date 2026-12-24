@@ -13,6 +13,7 @@
 - **Colors:** in Limits and Settings, each icon's color says what it is about: time, blocking, alarms, words or you.
 - **Friends:** says what adding a friend is good for, and "Invite a friend" sends your code and the download link.
 - **Test my alarm:** rings a real alarm in one minute and shows what worked: the sound, the lock screen, the camera and your pushups. In Settings, under Alarm & dismissal.
+- **Two alarms close together:** one that goes off while another still rings now waits and rings after it. Before, it was lost.
 - **Lock screen check:** Permissions says whether the alarm may open over the lock screen, and how to keep Samsung from putting the app to sleep.
 - **Your own exercises** can be renamed and deleted.
 - **Pushups** have their own icon, and the watch app has install steps you can follow.

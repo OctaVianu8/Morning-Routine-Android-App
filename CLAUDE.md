@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (361 phone,
+- Always finish with `flutter analyze` clean and all tests green (365 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -170,8 +170,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Gym** (`GymLog` in `gym_log.dart`, pure; `models/gym.dart`): the habit is `Habit.gymId`, ticked by the first entry of a day.
   Change it only through `AppState.changeGym` / `logExercise`. Exercise ids and `MusclePart` names are saved: never rename one.
 - **Test alarm** (`TestAlarm`, id `testAlarmId`): rings through the real path but is not in `AppState.alarms`, so nothing about
-  habits, streaks, notes or the watch may learn of it. The plugin silently DROPS an alarm that goes off while another one rings
-  (`allowAlarmOverlap` false), so a test refuses to start within 10 minutes of a real alarm and ends itself after 5.
+  habits, streaks, notes or the watch may learn of it. A test refuses to start within 10 minutes of a real
+  alarm and ends itself after 5, so it never delays one.
 - **Signing:** both apps are signed with the committed development key
   `android/keystore/dev.keystore` (password `android`, alias
   `androiddebugkey`). The Wear data layer only links apps with the same package
@@ -195,6 +195,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   skipped only after the early alarm was actually dismissed
   (`nextOccurrenceAfterEarlyWake` + recorded dismissal). An alarm must never end
   up silent.
+- An alarm that goes off while another rings waits for its turn (`allowSameSecondScheduling`; without it the plugin
+  silently DROPS the second one). While one rings, `_sync` leaves every overdue alarm alone: it is waiting.
 - Notification dismissal must not stop the alarm
   (`androidStopAlarmOnDismiss: false`).
 
