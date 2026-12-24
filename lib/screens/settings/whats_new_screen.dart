@@ -30,8 +30,8 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
                 ),
               ),
             SliverList.list(children: [
-              for (final r in snapshot.data ?? const <Release>[]) ...[
-                SectionHeader(r.version),
+              for (final (i, r) in (snapshot.data ?? const <Release>[]).indexed) ...[
+                SectionHeader(r.version, first: i == 0),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
                   child: Column(

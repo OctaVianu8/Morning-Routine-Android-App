@@ -20,7 +20,7 @@ bool _reduceMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
 /// The streak scoreboard on the Today tab: flame, count-up number, the last
-/// seven days as a tally, progress to the next milestone, and a celebration
+/// seven days as a tally, freezes, and a celebration
 /// the moment today's routine is completed.
 class StreakCard extends StatefulWidget {
   const StreakCard({super.key});
@@ -65,11 +65,8 @@ class _StreakCardState extends State<StreakCard> {
     final reduce = _reduceMotion(context);
     final streak = app.streak;
     final todayDone = app.isPerfectDay(DateTime.now());
-    final habits = app.dailyHabits.length;
-    final done = app.doneCount();
     final alive = streak > 0;
 
-    final next = _nextMilestone(streak);
     final now = DateTime.now();
     final frozen = app.isFrozen(DateTime(now.year, now.month, now.day - 1));
     final freezes = app.freezes;
@@ -87,7 +84,7 @@ class _StreakCardState extends State<StreakCard> {
     final content = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Icon(Icons.local_fire_department_sharp,
-            size: 48, color: alive ? Palette.accent : Palette.textMuted),
+            size: 40, color: alive ? Palette.accent : Palette.textMuted),
         const SizedBox(width: Space.s8),
         Expanded(
           child: Row(
@@ -102,7 +99,7 @@ class _StreakCardState extends State<StreakCard> {
                 builder: (_, v, _) => Text('${v.round()}',
                     // Digits of their own width: a tabular "1" floats in a gap.
                     style: TypeScale.scoreboard.copyWith(
-                        fontSize: 72,
+                        fontSize: 56,
                         fontFeatures: const [],
                         color: alive ? Palette.text : Palette.textMuted)),
               ),
@@ -116,7 +113,6 @@ class _StreakCardState extends State<StreakCard> {
           ),
         ),
       ]),
-      const SizedBox(height: Space.s8),
       Text(message, style: tt.bodyMedium?.copyWith(color: Palette.textSecondary)),
       const SizedBox(height: Space.s16),
       _WeekRow(app),
@@ -133,15 +129,19 @@ class _StreakCardState extends State<StreakCard> {
               style: tt.bodyMedium),
         ),
       ]),
-      const SizedBox(height: Space.s16),
-      // Progress sits right under its own label; the tally says the numbers,
-      // the bar only shows the fraction.
+      if (donts > 0 || app.enabledHabits.any((h) => h.isDont)) ...[
+        const SizedBox(height: Space.s8),
+        Row(children: [
+          Icon(Icons.local_fire_department_sharp,
+              size: 20, color: donts > 0 ? Palette.violet : Palette.textMuted),
+          const SizedBox(width: Space.s8),
+          Expanded(
+              child: Text("$donts day streak of don'ts", style: tt.bodyMedium)),
+        ]),
+      ],
+      const SizedBox(height: Space.s12),
       Row(children: [
-        Expanded(
-          child: Text('$done of $habits done today',
-              style: tt.labelLarge?.copyWith(
-                  color: Palette.text, fontFeatures: TypeScale.tabular)),
-        ),
+        Expanded(child: Text('Habit history', style: tt.labelLarge)),
         const Icon(Icons.emoji_events_sharp, size: 16, color: Palette.textSecondary),
         const SizedBox(width: Space.s4),
         Text(streak > 0 && streak >= app.bestStreak
@@ -149,43 +149,6 @@ class _StreakCardState extends State<StreakCard> {
                 : 'Best ${app.bestStreak}',
             style: tt.labelLarge?.copyWith(
                 color: Palette.text, fontFeatures: TypeScale.tabular)),
-      ]),
-      const SizedBox(height: Space.s8),
-      TweenAnimationBuilder<double>(
-        tween: Tween(end: habits == 0 ? 0 : done / habits),
-        duration: reduce ? Duration.zero : Motion.slow,
-        curve: Motion.curve,
-        builder: (_, v, _) => LinearProgressIndicator(
-          value: v,
-          minHeight: 6,
-          borderRadius: BorderRadius.zero,
-          color: Palette.positive,
-          backgroundColor: Palette.raised,
-        ),
-      ),
-      if (streak > 0) ...[
-        const SizedBox(height: Space.s12),
-        Text(
-          '${next - streak} ${next - streak == 1 ? 'day' : 'days'} to the $next-day milestone',
-          style: tt.bodyMedium?.copyWith(color: Palette.textSecondary),
-        ),
-      ],
-      if (donts > 0 || app.enabledHabits.any((h) => h.isDont)) ...[
-        const SizedBox(height: Space.s16),
-        Row(children: [
-          Icon(Icons.local_fire_department_sharp,
-              size: 32, color: donts > 0 ? Palette.violet : Palette.textMuted),
-          const SizedBox(width: Space.s8),
-          Text('$donts', style: TypeScale.number),
-          const SizedBox(width: Space.s8),
-          Expanded(
-              child: Text("day streak of don'ts",
-                  style: tt.bodyLarge?.copyWith(color: Palette.textSecondary))),
-        ]),
-      ],
-      const SizedBox(height: Space.s16),
-      Row(children: [
-        Expanded(child: Text('Habit history', style: tt.labelLarge)),
         const Icon(Icons.chevron_right_sharp, color: Palette.textMuted),
       ]),
     ]);

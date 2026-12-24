@@ -34,7 +34,7 @@ class HabitsEditScreen extends StatelessWidget {
         slivers: [
           SliverList.list(children: [
             if (builtIn.isNotEmpty) ...[
-              const SectionHeader('Built in'),
+              const SectionHeader('Built in', first: true),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
                 child: Plate(
@@ -49,7 +49,7 @@ class HabitsEditScreen extends StatelessWidget {
                 ),
               ),
             ],
-            const SectionHeader('Your habits'),
+            SectionHeader('Your habits', first: builtIn.isEmpty),
           ]),
           SliverReorderableList(
             itemCount: own.length,
@@ -300,13 +300,14 @@ class _HabitSheetState extends State<_HabitSheet> {
 
   /// A dropdown that says what each choice does.
   Widget _explained(String label,
-          Map<HabitKind, ({String name, String help})> choices, HabitKind value) =>
+          Map<HabitKind, ({String name, String help})> choices, HabitKind value,
+          {bool help = true}) =>
       DropdownButtonFormField<HabitKind>(
         key: ValueKey(label),
         initialValue: value,
         decoration: InputDecoration(
             labelText: label,
-            helperText: choices[value]!.help,
+            helperText: help ? choices[value]!.help : null,
             helperMaxLines: 8),
         isExpanded: true,
         // As tall as each explanation needs.
@@ -338,6 +339,25 @@ class _HabitSheetState extends State<_HabitSheet> {
           // Picking Timer again must not undo the choice below it.
           if (k != null && k != value) _setKind(k);
         },
+      );
+
+  Widget _targetField() => TextField(
+        controller: _target,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+            labelText: 'Target', suffixText: _unit, errorText: _targetError),
+      );
+
+  Widget _partField() => DropdownButtonFormField<PartOfDay>(
+        initialValue: _part,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Part of day'),
+        items: [
+          for (final p in PartOfDay.values)
+            DropdownMenuItem(value: p, child: Text(p.label)),
+        ],
+        onChanged: (p) => setState(() => _part = p ?? _part),
       );
 
   @override
@@ -432,20 +452,27 @@ class _HabitSheetState extends State<_HabitSheet> {
             if (!(existing?.isBuiltIn ?? false)) ...[
               const SizedBox(height: Space.s16),
               _explained('Type', habitTypes, habitTypeOf(_kind)),
-              if (timerPhone.containsKey(_kind)) ...[
-                const SizedBox(height: Space.s16),
-                _explained('While it runs, your phone is', timerPhone, _kind),
-              ],
             ],
             if (_kind.isInteractive) ...[
-              const SizedBox(height: Space.s12),
-              TextField(
-                controller: _target,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                    labelText: 'Target', suffixText: _unit, errorText: _targetError),
-              ),
+              const SizedBox(height: Space.s16),
+              if (timerPhone.containsKey(_kind)) ...[
+                SideBySide(
+                    _explained('Your phone is', timerPhone, _kind, help: false),
+                    _targetField()),
+                // Across both, or the narrow field would wrap it into a column.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      Space.s16, Space.s8, Space.s16, 0),
+                  child: Text(timerPhone[_kind]!.help,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: Palette.textSecondary)),
+                ),
+              ] else if (_kind == HabitKind.dont)
+                SideBySide(_targetField(), _partField())
+              else
+                _targetField(),
             ],
             if (_kind == HabitKind.focus)
               ActionRow(
@@ -489,8 +516,9 @@ class _HabitSheetState extends State<_HabitSheet> {
                 _appsError != null)
               Text(_appsError!, style: const TextStyle(color: Palette.negative)),
             if (_kind != HabitKind.dont) ...[
-              const SizedBox(height: Space.s12),
-              DropdownButtonFormField<int>(
+              const SizedBox(height: Space.s16),
+              SideBySide(
+                  DropdownButtonFormField<int>(
                 initialValue: _perWeek ?? 0,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'How often'),
@@ -500,19 +528,8 @@ class _HabitSheetState extends State<_HabitSheet> {
                     DropdownMenuItem(value: i, child: Text(perWeekText(i)!)),
                 ],
                 onChanged: (n) => setState(() => _perWeek = n == 0 ? null : n),
-              ),
+              ), _partField()),
             ],
-            const SizedBox(height: Space.s12),
-            DropdownButtonFormField<PartOfDay>(
-              initialValue: _part,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Part of day'),
-              items: [
-                for (final p in PartOfDay.values)
-                  DropdownMenuItem(value: p, child: Text(p.label)),
-              ],
-              onChanged: (p) => setState(() => _part = p ?? _part),
-            ),
             if (_kind != HabitKind.dont) ...[
             const SizedBox(height: Space.s16),
             Row(

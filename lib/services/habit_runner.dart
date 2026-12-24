@@ -149,6 +149,9 @@ class HabitRunner {
   Future<bool> setScrollCheck(bool enabled) =>
       _do('setScrollCheck', {'enabled': enabled});
   Future<bool> deleteUsage() => _do('deleteUsage');
+  /// Opens Android's share sheet; false when it couldn't.
+  Future<bool> share(String text) async =>
+      await _call<bool>('share', {'text': text}) ?? false;
   Future<bool> openApp(String package) async =>
       await _call<bool>('openApp', {'package': package}) ?? false;
 

@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (341 phone,
+- Always finish with `flutter analyze` clean and all tests green (343 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -305,8 +305,11 @@ wake signal's outcome.
   most (3 to 12, configurable). It learns: last logged is suggested, left undone twice is replaced, "Don't suggest again" is final;
   the order follows the user after 3 workouts. The rest timer only buzzes. Weights never go to friends.
 - **Habit types (2026-12-24):** the editor shows four (`habitTypes`): Checkbox, Timer, Steps, "Block apps after alarm" (kind `dont`; the
-  owner's name for it). Focus block and phone-down are Timer plus "While it runs, your phone is" (`timerPhone`); the saved kinds
+  owner's name for it). Focus block and phone-down are Timer plus "Your phone is" (`timerPhone`); the saved kinds
   stay as they were. Built-in habits (`isBuiltIn`: pushups, gym) are on top, with a fixed type and no delete or drag.
+- **Less scrolling (2026-12-24):** + for a new limit beside the day's total, Websites and Apps side by side, history settings on
+  their own page (`HistorySettingsScreen`); Today's first part of the day carries the list's title ("Morning checklist") and the pencil;
+  the streak card no longer repeats the checklist. Rows about different things get coloured tiles (`Topic`, DESIGN.md).
 - **Limit editor:** one line per rule, "Off" when unused, and a sentence above Save that says what it does.
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend

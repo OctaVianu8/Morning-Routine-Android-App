@@ -44,12 +44,8 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget _checklist(AppState s) {
     final tt = Theme.of(context).textTheme;
     final habits = s.enabledHabits;
-    return Column(
-      key: const ValueKey('checklist'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          'Checklist',
+    Widget title(String text) => SectionHeader(
+          text,
           padding: const EdgeInsets.fromLTRB(
               Space.gutter, 0, Space.s4, Space.s4),
           trailing: IconButton(
@@ -58,7 +54,12 @@ class _TodayScreenState extends State<TodayScreen> {
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const HabitsEditScreen())),
           ),
-        ),
+        );
+    return Column(
+      key: const ValueKey('checklist'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (habits.isEmpty) title('Checklist'),
         if (habits.isEmpty)
           Padding(
             padding: const EdgeInsets.all(Space.gutter),
@@ -66,10 +67,14 @@ class _TodayScreenState extends State<TodayScreen> {
                 style: tt.bodyMedium?.copyWith(color: Palette.textSecondary)),
           )
         else
-          for (final (part, group) in groupByPartOfDay(habits)) ...[
-            SectionHeader(part.label,
-                padding: const EdgeInsets.fromLTRB(
-                    Space.gutter, Space.s8, Space.gutter, Space.s4)),
+          for (final (i, (part, group)) in groupByPartOfDay(habits).indexed) ...[
+            // The first part of the day is also the title of the whole list.
+            if (i == 0)
+              title('${part.label} checklist')
+            else
+              SectionHeader(part.label,
+                  padding: const EdgeInsets.fromLTRB(
+                      Space.gutter, Space.s8, Space.gutter, Space.s4)),
             RowGroup(children: [
               for (final h in group)
                 _HabitRow(
@@ -484,7 +489,9 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeader('Daily briefing', padding: EdgeInsets.zero),
+          const SectionHeader('Daily briefing',
+              padding: EdgeInsets.zero,
+              trailing: BriefingPlayButton(label: 'Play')),
           if (weatherLine.isNotEmpty) ...[
             const SizedBox(height: Space.s8),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -540,8 +547,6 @@ class _BriefingCardState extends State<_BriefingCard> with WidgetsBindingObserve
                   ]),
                 ),
           ],
-          const SizedBox(height: Space.s12),
-          const BriefingPlayButton(expand: true),
         ],
       ),
     );

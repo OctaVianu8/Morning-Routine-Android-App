@@ -9,12 +9,9 @@ import '../services/tts_service.dart';
 /// look and behave the same (review: a separate, always-visible grey Stop
 /// circle looked disabled and had a small target).
 class BriefingPlayButton extends StatefulWidget {
-  const BriefingPlayButton({super.key, this.label = 'Play briefing', this.expand = false});
+  const BriefingPlayButton({super.key, this.label = 'Play briefing'});
 
   final String label;
-
-  /// Fill the available width (Today) or size to content (Settings).
-  final bool expand;
 
   @override
   State<BriefingPlayButton> createState() => _BriefingPlayButtonState();
@@ -39,11 +36,10 @@ class _BriefingPlayButtonState extends State<BriefingPlayButton> {
 
   @override
   Widget build(BuildContext context) {
-    final button = FilledButton.icon(
+    return FilledButton.icon(
       onPressed: _toggle,
       icon: Icon(_playing ? Icons.stop_sharp : Icons.play_arrow_sharp),
       label: Text(_playing ? 'Stop' : widget.label),
     );
-    return widget.expand ? SizedBox(width: double.infinity, child: button) : button;
   }
 }

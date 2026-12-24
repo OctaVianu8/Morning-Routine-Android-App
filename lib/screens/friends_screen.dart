@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/components.dart';
 import '../design/habit_icons.dart';
+import '../services/habit_runner.dart';
 import '../services/social/social_service.dart';
 import '../services/time_format.dart';
 
@@ -101,11 +102,7 @@ class FriendsScreen extends StatelessWidget {
           slivers = const [SliverToBoxAdapter(child: SignInPitch())];
         } else {
           slivers = [
-            SliverToBoxAdapter(child: _CodePlate(code: profile.friendCode)),
-            const SliverToBoxAdapter(child: _AddFriend()),
-            SliverToBoxAdapter(child: _Requests(social: social)),
-            SliverToBoxAdapter(
-                child: _FriendsList(social: social, code: profile.friendCode)),
+            SliverToBoxAdapter(child: FriendsBody(code: profile.friendCode)),
           ];
         }
         return CollapsingPage(title: 'Friends', slivers: slivers);
@@ -113,6 +110,30 @@ class FriendsScreen extends StatelessWidget {
     );
   }
 }
+
+/// Signed in: the people first, then how to get more of them.
+class FriendsBody extends StatelessWidget {
+  const FriendsBody({super.key, required this.code});
+  final String code;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Requests(social: SocialService.instance),
+          _FriendsList(social: SocialService.instance),
+          const SizedBox(height: Space.s16),
+          _CodePlate(code: code),
+          const _AddFriend(),
+        ],
+      );
+}
+
+/// What an invitation says. The link is the app's public download page.
+String inviteText(String code) =>
+    'Join me on MorningGlory, an alarm that only stops after your pushups. '
+    'My friend code is $code.\n'
+    'https://github.com/OctaVianu8/Morning-Routine-Android-App/releases/latest';
 
 class _CodePlate extends StatelessWidget {
   const _CodePlate({required this.code});
@@ -123,34 +144,51 @@ class _CodePlate extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
       child: Plate(
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Your code',
-                      style: TextStyle(
-                          fontSize: 13, color: Palette.textSecondary)),
-                  const SizedBox(height: Space.s4),
-                  Text(code,
-                      style: TypeScale.number.copyWith(fontSize: 36),
-                      semanticsLabel: 'Your friend code $code'),
-                ],
+            Row(children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Your code',
+                        style: TextStyle(
+                            fontSize: 13, color: Palette.textSecondary)),
+                    Text(code,
+                        style: TypeScale.number.copyWith(fontSize: 32),
+                        semanticsLabel: 'Your friend code $code'),
+                  ],
+                ),
               ),
-            ),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.copy_sharp),
-              label: const Text('Copy'),
+              IconButton(
+                tooltip: 'Copy your code',
+                icon: const Icon(Icons.copy_sharp),
+                onPressed: () => _copy(context, code, 'Code copied'),
+              ),
+            ]),
+            const SizedBox(height: Space.s12),
+            FilledButton.icon(
+              icon: const Icon(Icons.share_sharp),
+              label: const Text('Invite a friend'),
               onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: code));
-                if (context.mounted) _snack(context, 'Code copied');
+                final text = inviteText(code);
+                if (await HabitRunner.instance.share(text)) return;
+                if (context.mounted) {
+                  await _copy(context, text, 'Invitation copied');
+                }
               },
             ),
           ],
         ),
       ),
     );
+  }
+
+  static Future<void> _copy(
+      BuildContext context, String text, String done) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) _snack(context, done);
   }
 }
 
@@ -242,7 +280,7 @@ class _Requests extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SectionHeader('Requests'),
+            const SectionHeader('Requests', first: true),
             RowGroup(children: [
               for (final r in list) _RequestRow(request: r, social: social),
             ]),
@@ -285,9 +323,8 @@ class _RequestRow extends StatelessWidget {
 }
 
 class _FriendsList extends StatelessWidget {
-  const _FriendsList({required this.social, required this.code});
+  const _FriendsList({required this.social});
   final SocialService social;
-  final String code;
 
   @override
   Widget build(BuildContext context) {
@@ -308,24 +345,7 @@ class _FriendsList extends StatelessWidget {
           final list = [...(snap.data ?? const <FriendStatus>[])]
             ..sort((a, b) => b.streak.compareTo(a.streak));
           body = list.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(Space.gutter),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('No friends yet.',
-                          style: TextStyle(
-                              fontFamily: TypeScale.display,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 28,
-                              color: Palette.text)),
-                      const SizedBox(height: Space.s4),
-                      Text('Share your code: $code',
-                          style: const TextStyle(
-                              fontSize: 16, color: Palette.textSecondary)),
-                    ],
-                  ),
-                )
+              ? const _WhyFriends()
               : RowGroup(children: [
                   for (var i = 0; i < list.length; i++)
                     _FriendRow(
@@ -337,11 +357,40 @@ class _FriendsList extends StatelessWidget {
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [const SectionHeader('Friends'), body],
+          children: [body],
         );
       },
     );
   }
+}
+
+/// No friends yet: what adding one is good for.
+class _WhyFriends extends StatelessWidget {
+  const _WhyFriends();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader('Keep each other going', first: true),
+          ListTile(
+            leading: IconTile(Icons.local_fire_department_sharp, Topic.you),
+            title: Text("See each other's streaks"),
+            subtitle: Text('And who has finished today'),
+          ),
+          ListTile(
+            leading: IconTile(Icons.notifications_active_sharp, Topic.wake),
+            title: Text('Nudge a friend who is behind'),
+            subtitle: Text('They can nudge you too'),
+          ),
+          ListTile(
+            leading: IconTile(Icons.lock_sharp, Topic.guard),
+            title: Text('You choose what they see'),
+            subtitle: Text(
+                'Your name, streak, whether today is done, and habits you make public'),
+          ),
+        ],
+      );
 }
 
 class _FriendsSkeleton extends StatelessWidget {

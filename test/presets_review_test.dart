@@ -423,7 +423,7 @@ void main() {
       expect(l.packages, [_insta, _reddit]);
       expect(l.sites, ['instagram.com', 'reddit.com']);
 
-      await _tap(tester, find.text('Add limit'));
+      await _tap(tester, find.byTooltip('Add limit'));
       expect(find.text('Social media'), findsOneWidget, reason: 'plate only');
       expect(find.text('Choose apps'), findsOneWidget);
     });
@@ -1126,10 +1126,14 @@ void main() {
         if (open == 'Limit') {
           await _scrollTo(tester, find.text('Websites'));
           await _tap(tester, find.text('Websites'));
-        } else {
+        } else if (open == 'Scroll') {
           await _scrollTo(tester, find.text(open));
         }
-        await _tap(tester, find.text(open).first);
+        await _tap(
+            tester,
+            open == 'Add limit'
+                ? find.byTooltip(open)
+                : find.text(open).first);
         expect(find.byType(BottomSheet), findsOneWidget);
         await scrollThrough(tester);
       });

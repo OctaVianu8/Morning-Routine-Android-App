@@ -12,6 +12,7 @@ import '../services/habit_runner.dart';
 import '../services/time_format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/limit_sheets.dart';
+import 'history_settings_screen.dart';
 import 'notes_screen.dart';
 import 'review_screen.dart';
 import 'shield_screen.dart';
@@ -120,43 +121,9 @@ class _LimitsScreenState extends State<LimitsScreen>
     });
   }
 
-  Future<void> _setHistory(bool on) async {
-    await HabitRunner.instance.setHistoryEnabled(on);
-    await _refresh();
-  }
-
   Future<void> _setScrollCheck(bool on) async {
     await HabitRunner.instance.setScrollCheck(on);
     await _refresh();
-  }
-
-  Future<void> _deleteHistory() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete history?'),
-        content: const Text(
-            "Removes app and website history. Today's limit counts stay."),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          TextButton(
-              style: TextButton.styleFrom(foregroundColor: Palette.negative),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final deleted = await HabitRunner.instance.deleteUsage();
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-          content: Text(
-              deleted ? 'History deleted' : "Couldn't delete history")));
-    if (mounted) await _refresh();
   }
 
   @override
@@ -164,18 +131,26 @@ class _LimitsScreenState extends State<LimitsScreen>
     final app = context.watch<AppState>();
     final on = _serviceOn;
     final usage = _usage;
-    void addLimit() => addLimitSheet(context);
     void open(Widget screen) => Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => screen));
-    final add = on == true
-        ? FilledButton.icon(
-            onPressed: addLimit,
-            icon: const Icon(Icons.add_sharp),
-            label: const Text('Add limit'))
-        : OutlinedButton.icon(
-            onPressed: addLimit,
-            icon: const Icon(Icons.add_sharp),
-            label: const Text('Add limit'));
+    void addLimit() => addLimitSheet(context);
+    // Beside the day's total once there are limits; a labelled button before.
+    final plus = app.limits.isEmpty
+        ? null
+        : Tooltip(
+            message: 'Add limit',
+            child: on == true
+                ? FilledButton(
+                    style: _plusStyle,
+                    onPressed: addLimit,
+                    child: const Icon(Icons.add_sharp,
+                        size: 24, semanticLabel: 'Add limit'))
+                : OutlinedButton(
+                    style: _plusStyle,
+                    onPressed: addLimit,
+                    child: const Icon(Icons.add_sharp,
+                        size: 24, semanticLabel: 'Add limit')),
+          );
     const gutter = EdgeInsets.symmetric(horizontal: Space.gutter);
 
     Widget note(String text) => Padding(
@@ -211,19 +186,30 @@ class _LimitsScreenState extends State<LimitsScreen>
                     ]),
               ),
             ),
-          if (on == true && usage != null)
+          if (on != null)
             Padding(
-              padding: gutter,
-              child: StatBlock(
-                value: durationText(Duration(
-                    seconds: usage.apps.values.fold(0, (a, b) => a + b))),
-                label: _history == false
-                    ? 'in your limits today'
-                    : 'on your phone today',
-              ),
-            )
-          else if (on == true && !_usageFailed)
-            const Padding(padding: gutter, child: Skeleton(height: 64)),
+              padding: EdgeInsets.fromLTRB(
+                  Space.gutter, on ? 0 : Space.s16, Space.gutter, 0),
+              child: Row(children: [
+                Expanded(
+                  child: !on
+                      ? const SizedBox.shrink()
+                      : usage != null
+                          ? StatBlock(
+                              value: durationText(Duration(
+                                  seconds: usage.apps.values
+                                      .fold(0, (a, b) => a + b))),
+                              label: _history == false
+                                  ? 'in your limits today'
+                                  : 'on your phone today',
+                            )
+                          : _usageFailed
+                              ? const SizedBox.shrink()
+                              : const Skeleton(height: 64),
+                ),
+                if (plus != null) ...[const SizedBox(width: Space.s16), plus],
+              ]),
+            ),
           if (_usageFailed)
             note("Couldn't read your usage. Trying again shortly."),
           if (app.limitsDamaged)
@@ -255,84 +241,106 @@ class _LimitsScreenState extends State<LimitsScreen>
                 onTap: () => limitSheet(context, l),
               ),
             ),
-          Padding(
+          if (app.limits.isEmpty)
+            Padding(
               padding: const EdgeInsets.fromLTRB(
                   Space.gutter, Space.s16, Space.gutter, 0),
-              child: add),
+              child: on == true
+                  ? FilledButton.icon(
+                      onPressed: addLimit,
+                      icon: const Icon(Icons.add_sharp),
+                      label: const Text('Add limit'))
+                  : OutlinedButton.icon(
+                      onPressed: addLimit,
+                      icon: const Icon(Icons.add_sharp),
+                      label: const Text('Add limit')),
+            ),
           const SectionHeader('Usage'),
+          if (on == true)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  Space.gutter, 0, Space.gutter, Space.s8),
+              child: SideBySide(
+                _UsageTile(
+                  title: 'Websites',
+                  icon: Icons.language_sharp,
+                  top: _top(app.limits, sites: true),
+                  onTap: () => open(const UsageScreen(sites: true)),
+                ),
+                _UsageTile(
+                  title: 'Apps',
+                  icon: Icons.apps_sharp,
+                  top: _top(app.limits, sites: false),
+                  onTap: () => open(const UsageScreen(sites: false)),
+                ),
+              ),
+            ),
           RowGroup(children: [
-            if (on == true) ...[
-              NavRow(
-                title: 'Websites',
-                subtitle: _top(app.limits, sites: true),
-                icon: Icons.language_sharp,
-                onTap: () => open(const UsageScreen(sites: true)),
-              ),
-              NavRow(
-                title: 'Apps',
-                subtitle: _top(app.limits, sites: false),
-                icon: Icons.apps_sharp,
-                onTap: () => open(const UsageScreen(sites: false)),
-              ),
-            ],
             NavRow(
               title: 'Weekly review',
               icon: Icons.insights_sharp,
+              tint: Topic.time,
               onTap: () => open(const ReviewScreen()),
+            ),
+            NavRow(
+              title: 'History',
+              value: switch (_history) {
+                null => null,
+                true => '30 days',
+                false => 'Off',
+              },
+              icon: Icons.history_sharp,
+              tint: Topic.time,
+              onTap: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const HistorySettingsScreen()));
+                if (mounted) await _refresh();
+              },
             ),
           ]),
           const SectionHeader('When you get stuck'),
-          NavRow(
-            title: 'Shield',
-            subtitle: 'Ready-made website blocker',
-            value: switch (_shield?.shield.rules.on) {
-              null => null,
-              true => 'On',
-              false => 'Off',
-            },
-            icon: Icons.shield_sharp,
-            onTap: () async {
-              await Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const ShieldScreen()));
-              if (mounted) await _refresh();
-            },
-          ),
-          if (on == true)
-            SwitchRow(
-              title: 'Notice doomscrolling',
-              subtitle:
-                  'Asks if you want to stop after 5 minutes of scrolling in social apps or YouTube.',
-              value: _scrollCheck ?? true,
-              enabled: _scrollCheck != null,
-              onChanged: _setScrollCheck,
+          RowGroup(children: [
+            NavRow(
+              title: 'Shield',
+              subtitle: 'Ready-made website blocker',
+              badge: switch (_shield?.shield.rules.on) {
+                null => null,
+                true => const Tag('On', good: true),
+                false => const Tag('Off'),
+              },
+              icon: Icons.shield_sharp,
+              tint: Topic.guard,
+              onTap: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const ShieldScreen()));
+                if (mounted) await _refresh();
+              },
             ),
-          NavRow(
-            title: 'Notes when blocked',
-            icon: Icons.edit_note_sharp,
-            onTap: () => open(const NotesScreen(forBlock: true)),
-          ),
-          const SectionHeader('History'),
-          SwitchRow(
-            title: 'Keep history',
-            subtitle:
-                'Only site names and times are kept, for 30 days, only on this phone. Private tabs may be counted too.',
-            value: _history ?? true,
-            enabled: _history != null,
-            onChanged: _setHistory,
-          ),
-          ActionRow(
-            title: 'Delete history',
-            icon: Icons.delete_sharp,
-            destructive: true,
-            onTap: _deleteHistory,
-          ),
+            if (on == true)
+              SwitchRow(
+                leading:
+                    const IconTile(Icons.swipe_vertical_sharp, Topic.guard),
+                title: 'Notice doomscrolling',
+                subtitle: 'After 5 minutes of scrolling in social apps or YouTube',
+                value: _scrollCheck ?? true,
+                enabled: _scrollCheck != null,
+                onChanged: _setScrollCheck,
+              ),
+            NavRow(
+              title: 'Notes when blocked',
+              icon: Icons.edit_note_sharp,
+              tint: Topic.words,
+              onTap: () => open(const NotesScreen(forBlock: true)),
+            ),
+          ]),
         ]),
       ],
     );
   }
 
-  /// "Most: YouTube, 59 min"
-  String? _top(List<AppLimit> limits, {required bool sites}) {
+  /// What was used most today, or null.
+  ({String? package, String name, int seconds})? _top(List<AppLimit> limits,
+      {required bool sites}) {
     final all = sites ? _usage?.sites : _usage?.apps;
     final top = all?.entries
         .where((e) =>
@@ -340,8 +348,69 @@ class _LimitsScreenState extends State<LimitsScreen>
         .fold<MapEntry<String, int>?>(
             null, (a, b) => a == null || b.value > a.value ? b : a);
     if (top == null) return null;
-    return 'Most: ${_labels[top.key] ?? top.key}, '
-        '${durationText(Duration(seconds: top.value))}';
+    return (
+      package: sites ? null : top.key,
+      name: _labels[top.key] ?? top.key,
+      seconds: top.value
+    );
+  }
+}
+
+const _plusStyle = ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(Size(56, 56)),
+    padding: WidgetStatePropertyAll(EdgeInsets.zero));
+
+/// Half a row: what was used most today, and the way to the whole list.
+class _UsageTile extends StatelessWidget {
+  const _UsageTile(
+      {required this.title,
+      required this.icon,
+      required this.top,
+      required this.onTap});
+
+  final String title;
+  final IconData icon;
+  final ({String? package, String name, int seconds})? top;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    final top = this.top;
+    return Plate(
+      onTap: onTap,
+      padding: const EdgeInsets.all(Space.s12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          IconTile(icon, Topic.time),
+          const SizedBox(width: Space.s8),
+          Expanded(
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyLarge)),
+          const Icon(Icons.chevron_right_sharp, color: Palette.textMuted),
+        ]),
+        const SizedBox(height: Space.s8),
+        if (top == null)
+          Text('Nothing yet today', style: small)
+        else ...[
+          Row(children: [
+            if (top.package != null) ...[
+              AppIcon(top.package!, size: 16),
+              const SizedBox(width: Space.s4),
+            ],
+            Expanded(
+                child: Text(top.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: small?.copyWith(color: Palette.text))),
+          ]),
+          Text('Most used · ${durationText(Duration(seconds: top.seconds))}',
+              style: small),
+        ],
+      ]),
+    );
   }
 }
 
@@ -407,6 +476,12 @@ class _LimitPlate extends StatelessWidget {
             : s.runningLow(limit)
                 ? (Palette.caution, Icons.hourglass_bottom_sharp)
                 : (Palette.positive, Icons.check_sharp);
+    // Short enough to stand beside the bar.
+    final beside = !isLargeText(context) &&
+        s != null &&
+        minutes > 0 &&
+        opens == null &&
+        s.minutesToday(minutes) == minutes;
     final used = [
       if (s != null && minutes > 0)
         [
@@ -461,8 +536,7 @@ class _LimitPlate extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: small),
-                    Text(rules, style: small),
+                    Text('$label · $rules', style: small),
                     // A limit named after its only target says it already.
                     if (targets != limit.name)
                       Text(targets,
@@ -476,15 +550,23 @@ class _LimitPlate extends StatelessWidget {
             ]),
             if (s != null && minutes > 0) ...[
               const SizedBox(height: Space.s8),
-              ExcludeSemantics(
-                child: LinearProgressIndicator(
-                    value: (s.usedSeconds / (s.minutesToday(minutes) * 60))
-                        .clamp(0.0, 1.0),
-                    minHeight: Space.s8,
-                    color: color),
-              ),
+              Row(children: [
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: LinearProgressIndicator(
+                        value: (s.usedSeconds / (s.minutesToday(minutes) * 60))
+                            .clamp(0.0, 1.0),
+                        minHeight: Space.s8,
+                        color: color),
+                  ),
+                ),
+                if (beside) ...[
+                  const SizedBox(width: Space.s12),
+                  Text(used, style: small),
+                ],
+              ]),
             ],
-            if (used.isNotEmpty) ...[
+            if (used.isNotEmpty && !beside) ...[
               const SizedBox(height: Space.s4),
               Text(used, style: small),
             ],

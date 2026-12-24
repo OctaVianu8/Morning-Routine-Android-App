@@ -155,7 +155,7 @@ void main() {
     ) async {
       await show(tester, const LimitsScreen(),
           limit(strictness: Strictness.firm));
-      expect(find.text('Custom · Firm'), findsOneWidget);
+      expect(find.textContaining('Custom · Firm · '), findsOneWidget);
       await tap(tester, find.text('Scroll'));
       await tap(tester, find.textContaining('Light'));
       expect(find.text('From tomorrow: 60 min a day'), findsOneWidget);

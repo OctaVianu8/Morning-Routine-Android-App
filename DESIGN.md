@@ -26,8 +26,16 @@ Code lives in `lib/design/` (`tokens.dart`, `motion.dart`, `theme.dart`,
 - Status colours have one meaning each, everywhere: `positive` green = done or
   fine, `caution` yellow = running low, `negative` red = blocked, failed or
   delete, `info` blue = waiting, scheduled or a frozen day. `violet` belongs to
-  the "don't" streak only. Never colour alone: always with a
+  the "don't" streak only (as a status). Never colour alone: always with a
   word or an icon. Plain data and switches stay neutral.
+- Topic colours (`Topic`) say what a row is about, the same on every screen: yellow
+  alarms and reminders, blue where time goes, green what blocks or protects,
+  violet voice and notes, teal you (habits, account, friends), grey the app
+  itself. Only inside an `IconTile`, so they can't be taken for a status.
+- Space: the title sits in the top bar next to Back, never on a row of its own.
+  Short fields and paired links go in one row (`SideBySide`, which stacks them for
+  large text). Say each number once. Settings that are rarely touched get their
+  own page instead of a place in a tab.
 - Type: Barlow Condensed (bundled) for screen titles, section headings,
   numbers and button labels; the platform face (Roboto) for rows and body.
   Numbers use tabular figures. Strings are never upper-cased in code.

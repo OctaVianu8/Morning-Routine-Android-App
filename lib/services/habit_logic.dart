@@ -19,11 +19,11 @@ const habitTypes = {
   ),
 };
 
-/// "While it runs, your phone is": what tells the three timers apart.
+/// "Your phone is", while a timer runs: what tells the three timers apart.
 const timerPhone = {
   HabitKind.timer: (name: 'Free to use', help: 'Only a countdown.'),
   HabitKind.focus: (
-    name: 'Without some apps',
+    name: 'Partly blocked',
     help: 'The apps you choose are blocked. Giving up early costs math problems.'
   ),
   HabitKind.phoneDown: (

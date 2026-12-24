@@ -102,7 +102,7 @@ void main() {
     await tester.ensureVisible(find.text('Free to use'));
     await tester.tap(find.text('Free to use'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Without some apps').last);
+    await tester.tap(find.text('Partly blocked').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));

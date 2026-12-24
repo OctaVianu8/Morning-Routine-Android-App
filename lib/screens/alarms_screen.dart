@@ -189,6 +189,7 @@ class _MorningNotesRowState extends State<_MorningNotesRow> {
         title: 'Morning notes',
         subtitle: _subtitle,
         icon: Icons.edit_note_sharp,
+        tint: Topic.words,
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => const NotesScreen(forBlock: false))),
       );

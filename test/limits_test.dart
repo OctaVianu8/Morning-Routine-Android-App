@@ -297,7 +297,8 @@ void main() {
 
     // Sorted by time, labelled, and no second limit for a limited target.
     await _scrollTo(tester, find.text('Websites'));
-    expect(find.text('Most: youtube.com, 22\u00a0min'), findsOneWidget);
+    expect(find.text('youtube.com'), findsOneWidget);
+    expect(find.text('Most used · 22\u00a0min'), findsOneWidget);
     await _tapVisible(tester, find.text('Websites'));
     expect(tester.getTopLeft(find.text('youtube.com')).dy,
         lessThan(tester.getTopLeft(find.text('reddit.com')).dy));
@@ -432,7 +433,8 @@ void main() {
     final native = _mock(tester);
     await _pump(tester, const HomeShell());
     await _openLimits(tester);
-    await _scrollTo(tester, find.text('Delete history'));
+    await _scrollTo(tester, find.text('History'));
+    await _tapVisible(tester, find.text('History'));
     await _tapVisible(tester, find.text('Delete history'));
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -442,6 +444,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(native.count('deleteUsage'), 1);
     expect(find.text('History deleted'), findsOneWidget);
+  });
+
+  testWidgets('with limits, + stands beside the day and adds one',
+      (tester) async {
+    _mock(tester);
+    await _pump(tester, const HomeShell(), setUp: (s) => s.upsertLimit(_news));
+    await _openLimits(tester);
+    expect(find.text('Add limit'), findsNothing);
+    await tester.tap(find.byTooltip('Add limit'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
   });
 
   testWidgets('Limit offers a new limit or an existing one', (tester) async {

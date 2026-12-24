@@ -11,6 +11,10 @@ import 'tokens.dart';
 ///   SliderRow → continuous values, with min/max labels
 /// Rows are plain (no plates); group them with [RowGroup].
 
+/// Text so large that two things no longer fit in one row.
+bool isLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 13;
+
 class RowGroup extends StatelessWidget {
   const RowGroup({super.key, required this.children});
 
@@ -30,6 +34,22 @@ class RowGroup extends StatelessWidget {
   }
 }
 
+/// A row's icon on a square in the colour of its [Topic].
+class IconTile extends StatelessWidget {
+  const IconTile(this.icon, this.tint, {super.key});
+
+  final IconData icon;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: Space.s32,
+        height: Space.s32,
+        color: tint.withValues(alpha: 0.16),
+        child: Icon(icon, size: 20, color: tint),
+      );
+}
+
 class NavRow extends StatelessWidget {
   const NavRow({
     super.key,
@@ -37,6 +57,7 @@ class NavRow extends StatelessWidget {
     this.subtitle,
     this.value,
     this.icon,
+    this.tint,
     this.badge,
     required this.onTap,
   });
@@ -46,19 +67,29 @@ class NavRow extends StatelessWidget {
   final String? value;
   final IconData? icon;
 
+  /// A [Topic]: puts the icon on a tile.
+  final Color? tint;
+
   /// Optional status widget before the chevron (e.g. a Tag "1 missing").
   final Widget? badge;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    // Beside large text the value would squeeze the title to a few letters.
+    final below = value != null && isLargeText(context);
+    final lines = [?subtitle, if (below) value!].join('\n');
     return ListTile(
-      leading: icon == null ? null : Icon(icon, size: 24),
+      leading: icon == null
+          ? null
+          : tint == null
+              ? Icon(icon, size: 24)
+              : IconTile(icon!, tint!),
       title: Text(title),
-      subtitle: subtitle == null ? null : Text(subtitle!),
+      subtitle: lines.isEmpty ? null : Text(lines),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         ?badge,
-        if (value != null)
+        if (value != null && !below)
           Padding(
             padding: const EdgeInsets.only(left: Space.s8),
             child: _TrailingValue(value!),
@@ -77,6 +108,7 @@ class ActionRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.icon = Icons.play_arrow_sharp,
+    this.tint,
     this.trailing,
     this.destructive = false,
     required this.onTap,
@@ -85,6 +117,9 @@ class ActionRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData icon;
+
+  /// A [Topic]: puts the icon on a tile.
+  final Color? tint;
   final Widget? trailing;
   final bool destructive;
   final VoidCallback? onTap;
@@ -93,7 +128,9 @@ class ActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = destructive ? Palette.negative : Palette.text;
     return ListTile(
-      leading: Icon(icon, color: color, size: 24),
+      leading: tint == null
+          ? Icon(icon, color: color, size: 24)
+          : IconTile(icon, tint!),
       title: Text(title, style: TextStyle(color: color)),
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: trailing,
@@ -157,6 +194,7 @@ class SwitchRow extends StatelessWidget {
     required this.onChanged,
     this.enabled = true,
     this.indent = 0,
+    this.leading,
   });
 
   final String title;
@@ -169,11 +207,13 @@ class SwitchRow extends StatelessWidget {
 
   /// Extra left indent for a dependent setting nested under its parent.
   final double indent;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
     return SwitchListTile(
       contentPadding: EdgeInsets.only(left: Space.gutter + indent, right: Space.s12),
+      secondary: leading,
       title: Text(title,
           style: TextStyle(color: enabled ? Palette.text : Palette.textMuted)),
       subtitle: subtitle == null ? null : Text(subtitle!),

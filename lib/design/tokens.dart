@@ -57,6 +57,28 @@ abstract final class Palette {
   static const onOn = Color(0xFF141312);
 }
 
+/// What a row is about, shown as the colour of its [IconTile], the same on every
+/// screen. Only ever inside a tile: a bare colour next to a word is a status.
+abstract final class Topic {
+  /// Alarms, sleep, reminders.
+  static const wake = Palette.caution;
+
+  /// Where your time goes.
+  static const time = Palette.info;
+
+  /// What blocks or protects.
+  static const guard = Palette.positive;
+
+  /// Voice and notes.
+  static const words = Palette.violet;
+
+  /// Your habits, account and friends.
+  static const you = Color(0xFF5CC8C2);
+
+  /// About the app itself.
+  static const app = Palette.textSecondary;
+}
+
 /// 4-pt spacing scale.
 abstract final class Space {
   static const s4 = 4.0;

@@ -122,6 +122,10 @@ object HabitsChannel {
                     "waitForGuard" -> result.success(shield(activity).waitForGuard())
                     "autoTime" -> result.success(shield(activity).autoTime)
                     "appIcon" -> result.success(appIcon(activity, call.argument<String>("package")!!))
+                    "share" -> result.success(startSafely(activity, Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text")!!), null
+                    )))
                     "openApp" -> {
                         val launch = activity.packageManager
                             .getLaunchIntentForPackage(call.argument<String>("package")!!)

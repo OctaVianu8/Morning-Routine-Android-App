@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:morning_glory/models/alarm_config.dart';
 import 'package:morning_glory/models/habit.dart';
 import 'package:morning_glory/screens/focus_screen.dart';
+import 'package:morning_glory/screens/friends_screen.dart';
 import 'package:morning_glory/screens/home_shell.dart';
 import 'package:morning_glory/screens/math_challenge_screen.dart';
 import 'package:morning_glory/services/app_state.dart';
@@ -77,7 +79,8 @@ void main() {
         id: 'w', title: 'Walk', kind: HabitKind.steps, target: 1000,
         partOfDay: PartOfDay.afternoon));
     await tester.pump();
-    expect(find.text('Morning'), findsWidgets);
+    expect(find.text('Morning checklist'), findsOneWidget);
+    expect(find.text('Checklist'), findsNothing);
     expect(find.text('Afternoon'), findsOneWidget);
   });
 
@@ -109,6 +112,28 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('no friends yet: says why, and invites through the share sheet',
+      (tester) async {
+    const ch = MethodChannel('morning_glory/habits');
+    final m = tester.binding.defaultBinaryMessenger;
+    Object? shared;
+    m.setMockMethodCallHandler(ch, (c) async {
+      if (c.method == 'share') shared = (c.arguments as Map)['text'];
+      return true;
+    });
+    addTearDown(() => m.setMockMethodCallHandler(ch, null));
+    await _pump(tester, const Size(320, 640), textScale: 2,
+        home: const Scaffold(
+            body: SingleChildScrollView(child: FriendsBody(code: 'MG-7K2P'))));
+    await tester.pumpAndSettle();
+    expect(find.text("See each other's streaks"), findsOneWidget);
+    await tester.ensureVisible(find.text('Invite a friend'));
+    await tester.tap(find.text('Invite a friend'));
+    await tester.pumpAndSettle();
+    expect(shared, contains('MG-7K2P'));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('every tab and settings page reflows at 200% text size',
       (tester) async {

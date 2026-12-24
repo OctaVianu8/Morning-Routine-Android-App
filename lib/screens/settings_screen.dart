@@ -34,6 +34,7 @@ class SettingsScreen extends StatelessWidget {
             valueListenable: SocialService.instance.profile,
             builder: (context, p, _) => NavRow(
               icon: Icons.person_sharp,
+              tint: Topic.you,
               title: 'Account',
               value: p?.displayName ?? 'Not signed in',
               onTap: () => _open(context, const AccountScreen()),
@@ -43,6 +44,7 @@ class SettingsScreen extends StatelessWidget {
             listenable: BackupService.instance,
             builder: (context, _) => NavRow(
               icon: Icons.backup_sharp,
+              tint: Topic.you,
               title: 'Backup',
               value: backupSummary(context, BackupService.instance),
               onTap: () => _open(context, const BackupScreen()),
@@ -50,6 +52,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           NavRow(
             icon: Icons.alarm_sharp,
+            tint: Topic.wake,
             title: 'Alarm & dismissal',
             value:
                 '${st.pushupTarget} ${st.pushupTarget == 1 ? 'pushup' : 'pushups'}',
@@ -57,11 +60,13 @@ class SettingsScreen extends StatelessWidget {
           ),
           NavRow(
             icon: Icons.record_voice_over_sharp,
+            tint: Topic.words,
             title: 'Voice & briefing',
             onTap: () => _open(context, const VoiceBriefingScreen()),
           ),
           NavRow(
             icon: Icons.notifications_sharp,
+            tint: Topic.wake,
             title: 'Reminders',
             value: st.eveningReminderEnabled
                 ? formatMinutesOfDay(context, st.eveningReminderMinutes)
@@ -70,6 +75,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           NavRow(
             icon: Icons.watch_sharp,
+            tint: Topic.wake,
             title: 'Smart watch',
             onTap: () => _open(context, const SmartWatchSettingsScreen()),
           ),
@@ -77,6 +83,7 @@ class SettingsScreen extends StatelessWidget {
             valueListenable: PermissionStatusService.instance.report,
             builder: (context, report, _) => NavRow(
               icon: Icons.verified_user_sharp,
+              tint: Topic.guard,
               title: 'Permissions & reliability',
               badge: report == null
                   ? null
@@ -86,11 +93,13 @@ class SettingsScreen extends StatelessWidget {
           ),
           NavRow(
             icon: Icons.explore_sharp,
+            tint: Topic.app,
             title: 'What this app can do',
             onTap: () => _open(context, const FeaturesScreen()),
           ),
           NavRow(
             icon: Icons.new_releases_sharp,
+            tint: Topic.app,
             title: "What's new",
             onTap: () => _open(context, const WhatsNewScreen()),
           ),

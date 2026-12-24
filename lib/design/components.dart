@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'motion.dart';
+import 'rows.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -12,9 +13,8 @@ export 'rows.dart';
 export 'theme.dart' show plateShape;
 export 'tokens.dart';
 
-/// A screen with a large title that collapses into a small top bar on
-/// scroll and turns tonal once content is underneath (review: the fixed
-/// header wasted ~10% of the screen and clipped content).
+/// A screen with its title in one top bar, next to Back when there is one, that
+/// turns tonal once content is underneath.
 ///
 /// Every tab and settings sub-screen uses this instead of `AppBar` +
 /// `ListView`. Put content in [slivers] (e.g. `SliverList.list`,
@@ -37,17 +37,11 @@ class CollapsingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomScrollView(
       slivers: [
-        // The tall bar has a row for Back and actions above the title. A tab
-        // has neither, so there it would only be an empty band.
-        if (actions == null && !(ModalRoute.of(context)?.canPop ?? false))
-          SliverAppBar(
-              pinned: true, titleSpacing: Space.gutter, title: Text(title))
-        else
-          SliverAppBar.large(
+        SliverAppBar(
+            pinned: true,
+            titleSpacing: Space.gutter,
             title: Text(title),
-            actions: actions,
-            expandedHeight: 112,
-          ),
+            actions: actions),
         ...slivers,
         SliverPadding(padding: EdgeInsets.only(bottom: bottomPadding)),
       ],
@@ -181,7 +175,11 @@ class _PressableState extends State<Pressable> {
 
 /// Section heading in the display face, with an optional trailing action.
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.title, {super.key, this.trailing, this.padding});
+  const SectionHeader(this.title,
+      {super.key, this.trailing, this.padding, this.first = false});
+
+  /// Right under the page's title, where the usual gap would be an empty band.
+  final bool first;
 
   final String title;
   final Widget? trailing;
@@ -191,8 +189,8 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: padding ??
-          const EdgeInsets.fromLTRB(
-              Space.gutter, Space.s24, Space.gutter, Space.s8),
+          EdgeInsets.fromLTRB(Space.gutter, first ? Space.s8 : Space.s24,
+              Space.gutter, Space.s8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -205,6 +203,30 @@ class SectionHeader extends StatelessWidget {
           ?trailing,
         ],
       ),
+    );
+  }
+}
+
+/// Two things in one row, or under each other when large text needs the width.
+class SideBySide extends StatelessWidget {
+  const SideBySide(this.left, this.right, {super.key});
+
+  final Widget left;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLargeText(context)) {
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [left, const SizedBox(height: Space.s12), right]);
+    }
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: left),
+        const SizedBox(width: Space.s12),
+        Expanded(child: right),
+      ]),
     );
   }
 }
