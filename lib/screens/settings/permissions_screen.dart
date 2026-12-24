@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../design/components.dart';
 import '../../services/alarm_scheduler.dart';
@@ -47,12 +46,8 @@ class _PermissionsScreenState extends State<PermissionsScreen>
     await _service.refresh();
   }
 
-  Future<void> _openBattery() async {
-    try {
-      await openAppSettings();
-    } catch (e) {
-      debugPrint('openAppSettings failed: $e');
-    }
+  Future<void> _ask(PermissionKind kind) async {
+    await _service.ask(kind);
     await _service.refresh();
   }
 
@@ -72,14 +67,10 @@ class _PermissionsScreenState extends State<PermissionsScreen>
                     for (final i in items)
                       ListTile(
                         title: Text(i.title),
-                        subtitle: i.kind == PermissionKind.fullScreen &&
-                                i.granted == false
+                        subtitle: i.granted == false
                             ? const Text('Tap to allow it')
                             : null,
-                        onTap: i.kind == PermissionKind.fullScreen &&
-                                i.granted == false
-                            ? HabitRunner.instance.openFullScreenSettings
-                            : null,
+                        onTap: i.granted == false ? () => _ask(i.kind) : null,
                         trailing: Text(
                           _status(i),
                           style: TypeScale.value.copyWith(
@@ -98,15 +89,7 @@ class _PermissionsScreenState extends State<PermissionsScreen>
                       onTap: _check,
                     ),
                   ]),
-                  const SectionHeader('Battery'),
-                  NavRow(
-                    icon: Icons.battery_alert_sharp,
-                    title: 'Battery optimisation',
-                    subtitle:
-                        'On some phones (Xiaomi, Huawei, Samsung, OnePlus...) disable battery '
-                        'optimisation for this app so alarms ring reliably.',
-                    onTap: _openBattery,
-                  ),
+                  const SectionHeader('More'),
                   NavRow(
                     icon: Icons.bedtime_off_sharp,
                     title: 'Samsung: never let it sleep',

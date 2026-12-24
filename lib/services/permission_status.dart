@@ -69,6 +69,26 @@ class PermissionStatusService {
     }
   }
 
+  /// Shows Android's own window, or App info once Android no longer shows one.
+  Future<void> ask(PermissionKind kind) async {
+    final p = switch (kind) {
+      PermissionKind.notifications => Permission.notification,
+      PermissionKind.exactAlarms => Permission.scheduleExactAlarm,
+      PermissionKind.camera => Permission.camera,
+      PermissionKind.battery => Permission.ignoreBatteryOptimizations,
+      PermissionKind.fullScreen => null,
+    };
+    try {
+      if (p == null) {
+        await HabitRunner.instance.openFullScreenSettings();
+      } else if ((await p.request()).isPermanentlyDenied) {
+        await openAppSettings();
+      }
+    } catch (e) {
+      debugPrint('PermissionStatusService: asking for $kind failed: $e');
+    }
+  }
+
   Future<PermissionReport> refresh() async {
     final r = PermissionReport([
       PermissionItem(PermissionKind.notifications,

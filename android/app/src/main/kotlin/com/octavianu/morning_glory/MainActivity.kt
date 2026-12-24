@@ -37,6 +37,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // Also after each of Android's permission windows.
+    override fun onResume() {
+        super.onResume()
+        ShieldStore.get(this).checkSetup()
+    }
+
     // Opens the system text-to-speech settings (install voices, change engine).
     private fun openTtsSettings(): Boolean {
         return try {

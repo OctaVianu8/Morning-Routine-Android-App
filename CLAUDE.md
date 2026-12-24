@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (374 phone,
+- Always finish with `flutter analyze` clean and all tests green (375 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -149,6 +149,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Guard** (`GuardPages`): while a limit or Shield is Locked, covers PushBack's App info, accessibility
   switch and uninstall window. It matches view ids read from One UI and must let anything else through,
   updates included.
+  It starts only after camera, notifications and battery were all allowed once (`checkSetup`, 2026-12-24), then for good.
 - **Waits** end through `applyDueChanges`, only while the phone sets its own time.
 - **App icons** come from `AppIcon`; websites get a globe, because fetching a logo reveals the visit.
 - **Notes** live in the native `notes` prefs file (not Flutter's), because only that can

@@ -1,8 +1,12 @@
 package com.octavianu.morning_glory
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -125,7 +129,19 @@ class ShieldStore private constructor(private val context: Context) {
 
     val autoTime get() = Settings.Global.getInt(context.contentResolver, Settings.Global.AUTO_TIME, 1) == 1
 
+    // The guard waits until everything the alarm needs was allowed once: Android may only offer
+    // that on the very page it covers. For good, or taking a permission away would open it.
+    fun checkSetup() {
+        if (prefs.getBoolean("setUp", false)) return
+        fun has(p: String) = context.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+        val all = has(Manifest.permission.CAMERA) &&
+            (Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)) &&
+            context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+        if (all) prefs.edit().putBoolean("setUp", true).apply()
+    }
+
     fun guards(limits: List<Limit>): Boolean {
+        if (!prefs.getBoolean("setUp", false)) return false
         if (!rules.on && limits.none { it.locked }) return false
         if (SystemClock.elapsedRealtime() < passUntil) return false
         val from = prefs.getLong("guardFrom", 0)

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 import '../design/components.dart';
@@ -566,15 +565,6 @@ class _PermissionsState extends State<_Permissions>
     if (mounted) setState(() => _blocker = on);
   }
 
-  Future<void> _ask(Permission p) async {
-    try {
-      // Android shows its window only so many times; then Settings is the way.
-      if ((await p.request()).isPermanentlyDenied) await openAppSettings();
-    } catch (e) {
-      debugPrint('Welcome: asking for $p failed: $e');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -622,7 +612,7 @@ class _PermissionsState extends State<_Permissions>
               : 'For your reminders.',
           alarm ? 'your alarm may not show up.' : 'you get no reminders.',
           has(PermissionKind.notifications),
-          () => _ask(Permission.notification)),
+          () => PermissionStatusService.instance.ask(PermissionKind.notifications)),
       if (alarm) ...[
         row(
             Icons.videocam_sharp,
@@ -630,14 +620,14 @@ class _PermissionsState extends State<_Permissions>
             'Counts your pushups. Nothing is recorded.',
             'only math problems stop your alarm.',
             has(PermissionKind.camera),
-            () => _ask(Permission.camera)),
+            () => PermissionStatusService.instance.ask(PermissionKind.camera)),
         row(
             Icons.battery_alert_sharp,
             'Run in the background',
             'Keeps battery saving from stopping your alarm.',
             'your alarm may ring late.',
             has(PermissionKind.battery),
-            () => _ask(Permission.ignoreBatteryOptimizations)),
+            () => PermissionStatusService.instance.ask(PermissionKind.battery)),
       ],
       if (blocks)
         row(
