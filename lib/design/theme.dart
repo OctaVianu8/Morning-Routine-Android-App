@@ -211,11 +211,14 @@ ThemeData buildAppTheme() {
         minimumSize: minSize,
       ),
     ),
-    iconButtonTheme: const IconButtonThemeData(
+    iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
-        foregroundColor: WidgetStatePropertyAll(Palette.textSecondary),
-        shape: WidgetStatePropertyAll(_controlShape),
-        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+        foregroundColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.disabled)
+                ? Palette.textMuted.withValues(alpha: 0.35)
+                : Palette.textSecondary),
+        shape: const WidgetStatePropertyAll(_controlShape),
+        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(

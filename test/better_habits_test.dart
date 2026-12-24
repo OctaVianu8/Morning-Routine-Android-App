@@ -3,17 +3,18 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:morning_glory/design/theme.dart';
 import 'package:morning_glory/models/alarm_config.dart';
 import 'package:morning_glory/models/habit.dart';
 import 'package:morning_glory/screens/dont_screen.dart';
 import 'package:morning_glory/screens/habit_history_screen.dart';
 import 'package:morning_glory/screens/habits_edit_screen.dart';
+import 'package:morning_glory/screens/review_screen.dart';
 import 'package:morning_glory/screens/today_screen.dart';
 import 'package:morning_glory/services/app_state.dart';
 import 'package:morning_glory/services/habit_logic.dart';
 import 'package:morning_glory/services/habit_runner.dart';
 import 'package:morning_glory/services/weekly_review.dart';
-import 'package:morning_glory/widgets/usage_chart.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -300,28 +301,55 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('chart: a week back, a picked day, a day without data',
+  testWidgets('review: the arrows move the chart and what is below it',
       (tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     _android({
       'weekly': (Object? a) => switch ((a as Map)['weeksAgo']) {
-            0 => '{"days":6,"perDay":[null,3600,3600,3600,3600,3600,60]}',
-            1 => '{"days":7,"perDay":[7200,7200,7200,7200,7200,7200,7200]}',
+            0 => '{"days":6,"apps":{"now":18060},'
+                '"perDay":[null,3600,3600,3600,3600,3600,60]}',
+            1 => '{"days":7,"apps":{"then":50400},'
+                '"perDay":[7200,7200,7200,7200,7200,7200,7200]}',
             _ => '{"days":0,"perDay":[null,null,null,null,null,null,null]}',
           },
     });
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: UsageChart())));
+    final s = await _state([_daily]);
+    await tester.pumpWidget(_app(s, const ReviewScreen()));
     await tester.pumpAndSettle();
+    IconButton arrow(String tip) => tester.widget(find.ancestor(
+        of: find.byTooltip(tip), matching: find.byType(IconButton)));
+    expect(arrow('Later week').onPressed, isNull);
     expect(find.textContaining('less than the week before'), findsOneWidget);
-    expect(find.text('–'), findsOneWidget);
+    expect(find.text('now'), findsOneWidget);
+    expect(find.text('Suggestion'), findsOneWidget);
     await tester.tap(find.text('–'));
     await tester.pump();
     expect(find.textContaining('no data'), findsOneWidget);
     await tester.tap(find.byTooltip('Earlier week'));
     await tester.pump();
     expect(find.text('–'), findsNothing);
+    expect(find.text('then'), findsOneWidget);
+    expect(find.text('now'), findsNothing);
+    expect(find.text('Suggestion'), findsNothing);
     await tester.tap(find.byTooltip('Earlier week'));
     await tester.pump();
     expect(find.text('No usage recorded this week.'), findsOneWidget);
+    expect(find.text('then'), findsNothing);
+    await tester.tap(find.byTooltip('Earlier week'));
+    await tester.pump();
+    expect(arrow('Earlier week').onPressed, isNull);
+    await tester.tap(find.byTooltip('Later week'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Later week'));
+    await tester.pump();
+    expect(find.text('then'), findsOneWidget);
+  });
+
+  test('a disabled icon button looks different', () {
+    final c = buildAppTheme().iconButtonTheme.style!.foregroundColor!;
+    expect(c.resolve({WidgetState.disabled}), isNot(c.resolve({})));
   });
 
   testWidgets('editor: a weekly goal is saved', (tester) async {
@@ -346,7 +374,7 @@ void main() {
     ('today', const Scaffold(body: TodayScreen())),
     ('history', const HabitHistoryScreen()),
     ("don't", const DontScreen(habitId: 'd', package: 'insta')),
-    ('chart', const Scaffold(body: SingleChildScrollView(child: UsageChart()))),
+    ('review', const ReviewScreen()),
   ]) {
     testWidgets('320 dp and 200% text $name', (tester) async {
       tester.view.physicalSize = const Size(320, 640);

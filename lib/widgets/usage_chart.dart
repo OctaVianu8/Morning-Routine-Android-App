@@ -3,40 +3,33 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/components.dart';
-import '../services/habit_runner.dart';
 import '../services/time_format.dart';
 import '../services/weekly_review.dart';
 
-/// Time in apps, one bar per day, a week at a time.
+/// Time in apps, one bar per day. The arrows ask for another week.
 class UsageChart extends StatefulWidget {
-  const UsageChart({super.key});
+  const UsageChart(
+      {super.key, required this.weeks, required this.ago, required this.onWeek});
 
-  /// Full weeks Android keeps.
-  static const weeks = 4;
+  /// What Android counted, this week first; null = couldn't be read.
+  final List<WeekStats?> weeks;
+
+  /// The week shown: 0 ends today.
+  final int ago;
+  final ValueChanged<int> onWeek;
 
   @override
   State<UsageChart> createState() => _UsageChartState();
 }
 
 class _UsageChartState extends State<UsageChart> {
-  final _weeks = <int, WeekStats?>{};
-  int _ago = 0;
+  int get _ago => widget.ago;
   int? _picked;
 
-  @override
-  void initState() {
-    super.initState();
-    for (var i = 0; i < UsageChart.weeks; i++) {
-      HabitRunner.instance.weekly(i).then((w) {
-        if (mounted) setState(() => _weeks[i] = w);
-      });
-    }
+  void _move(int weeks) {
+    _picked = null;
+    widget.onWeek(_ago + weeks);
   }
-
-  void _move(int weeks) => setState(() {
-        _ago += weeks;
-        _picked = null;
-      });
 
   static String _time(int seconds) => durationText(Duration(seconds: seconds));
 
@@ -46,8 +39,8 @@ class _UsageChartState extends State<UsageChart> {
     final now = DateTime.now();
     DateTime day(int i) =>
         DateTime(now.year, now.month, now.day - 7 * _ago - 6 + i);
-    final week = _weeks[_ago];
-    final before = _weeks[_ago + 1];
+    final week = widget.weeks[_ago];
+    final before = widget.weeks.elementAtOrNull(_ago + 1);
     final perDay = week != null && week.perDay.length == 7
         ? week.perDay
         : List<int?>.filled(7, null);
@@ -70,7 +63,7 @@ class _UsageChartState extends State<UsageChart> {
       Row(children: [
         IconButton(
           tooltip: 'Earlier week',
-          onPressed: _ago < UsageChart.weeks - 1 ? () => _move(1) : null,
+          onPressed: _ago < widget.weeks.length - 1 ? () => _move(1) : null,
           icon: const Icon(Icons.chevron_left_sharp),
         ),
         Expanded(

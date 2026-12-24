@@ -67,6 +67,9 @@ class WeekStats {
   }
 }
 
+/// Full weeks Android keeps.
+const keptWeeks = 4;
+
 /// Fewer days than this in either week and they are not compared.
 const comparableDays = 4;
 

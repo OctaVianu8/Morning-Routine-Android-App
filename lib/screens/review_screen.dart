@@ -10,7 +10,7 @@ import '../services/weekly_review.dart';
 import '../widgets/limit_sheets.dart';
 import '../widgets/usage_chart.dart';
 
-/// The last seven days, and one thing worth changing.
+/// A week, the last seven days at first, and one thing worth changing.
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key});
 
@@ -22,7 +22,9 @@ class ReviewScreen extends StatefulWidget {
 }
 
 class _ReviewScreenState extends State<ReviewScreen> {
-  WeekStats? _week, _before;
+  /// This week first.
+  List<WeekStats?> _weeks = const [];
+  int _ago = 0;
   Map<String, String> _labels = {};
   bool _history = true;
   bool _loading = true;
@@ -43,14 +45,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Future<void> _load() async {
     final runner = HabitRunner.instance;
-    final week = await runner.weekly(0);
-    final before = await runner.weekly(1);
+    final weeks = await Future.wait(
+        [for (var i = 0; i < keptWeeks; i++) runner.weekly(i)]);
     final apps = await runner.launchableApps();
     final history = await runner.historyEnabled();
     if (!mounted) return;
     setState(() {
-      _week = week;
-      _before = before;
+      _weeks = weeks;
       _labels = {for (final a in apps) a.package: a.label};
       _history = history ?? true;
       _loading = false;
@@ -168,8 +169,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final week = _week;
-    final before = _before;
+    final week = _weeks.elementAtOrNull(_ago);
+    final before = _weeks.elementAtOrNull(_ago + 1);
     final compare = week != null && comparable(week, before);
     const header = EdgeInsets.only(top: Space.s24, bottom: Space.s8);
     return Scaffold(
@@ -184,17 +185,20 @@ class _ReviewScreenState extends State<ReviewScreen> {
             const Padding(
                 padding: EdgeInsets.only(top: Space.s24),
                 child: Skeleton(height: 96))
-          else if (week == null) ...[
+          else if (_weeks.first == null) ...[
             const SizedBox(height: Space.s24),
             const Text("Couldn't read your usage."),
           ] else ...[
             const SectionHeader('Time', padding: header),
-            const UsageChart(),
+            UsageChart(
+                weeks: _weeks,
+                ago: _ago,
+                onWeek: (ago) => setState(() => _ago = ago)),
           ],
           if (week != null && week.days > 0) ...[
             const SizedBox(height: Space.s16),
             if (week.days < 7)
-              Text('Only ${week.days} ${week.days == 1 ? 'day' : 'days'} of usage data so far.'),
+              Text('Only ${week.days} ${week.days == 1 ? 'day' : 'days'} of usage data${_ago == 0 ? ' so far' : ''}.'),
             if (!compare) const Text('No comparable week before yet.'),
             if (!_history)
               const Text('History is off: only limited apps and sites count.'),
@@ -213,8 +217,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
               null => 'No reasons recorded yet.',
               final r => 'Most often: ${whyReasons[r]}',
             }),
-            const SectionHeader('Suggestion', padding: header),
-            _suggestion(app, week),
+            // Advice is about now, not about an old week.
+            if (_ago == 0) ...[
+              const SectionHeader('Suggestion', padding: header),
+              _suggestion(app, week),
+            ],
           ],
         ],
       ),
