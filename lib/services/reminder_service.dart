@@ -341,7 +341,7 @@ class ReminderService {
   /// Notifies when a focus block or timer ends, even if the app is closed.
   /// Never throws.
   Future<void> scheduleFocusDone(DateTime at, String habitTitle,
-      {String title = 'Focus block done'}) async {
+      {String title = 'Timer done'}) async {
     try {
       if (!_inited) await init();
       if (!_inited) return;
@@ -354,8 +354,8 @@ class ReminderService {
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'focus_done',
-            'Focus block done',
-            channelDescription: 'Tells you when a focus block or timer has finished',
+            'Timer done',
+            channelDescription: 'Tells you when a timer has finished',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
           ),

@@ -69,7 +69,7 @@ Built with Flutter: Android today, iOS from the same codebase.
   celebration with sound, haptics and voice.
 - **Streak freezes** – 5 full days in a row earn one, 3 at most. A missed day uses one
   by itself, so the streak stays.
-- **"Don't" habits** – "no social media for 30 minutes" starts when you turn the alarm
+- **Block apps after alarm** – "no social media for 30 minutes" starts when you turn the alarm
   off. Opening a listed app or site warns you first, and they have their own violet
   streak.
 - **Weekly habits and timers** – habits for 1 to 6 days a week, and a countdown that

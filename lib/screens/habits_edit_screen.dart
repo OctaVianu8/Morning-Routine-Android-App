@@ -20,7 +20,8 @@ class HabitsEditScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final habits = s.habits;
+    final builtIn = s.habits.where((h) => h.isBuiltIn).toList();
+    final own = s.habits.where((h) => !h.isBuiltIn).toList();
     return Scaffold(
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add habit',
@@ -31,65 +32,87 @@ class HabitsEditScreen extends StatelessWidget {
         title: 'Edit habits',
         bottomPadding: Space.s64 + Space.s32,
         slivers: [
+          SliverList.list(children: [
+            if (builtIn.isNotEmpty) ...[
+              const SectionHeader('Built in'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+                child: Plate(
+                  padding: EdgeInsets.zero,
+                  child: RowGroup(children: [
+                    for (final h in builtIn)
+                      _tile(context, s, h,
+                          note: h.id == Habit.gymId
+                              ? 'Your first exercise of the day ticks it'
+                              : 'The pushups of your alarm tick it'),
+                  ]),
+                ),
+              ),
+            ],
+            const SectionHeader('Your habits'),
+          ]),
           SliverReorderableList(
-        itemCount: habits.length,
-        proxyDecorator: (child, index, animation) =>
-            Material(color: Palette.raised, child: child),
-        onReorderItem: (o, n) => s.reorderHabits(o, n > o ? n + 1 : n),
-        itemBuilder: (context, i) {
-          final h = habits[i];
-          return DecoratedBox(
-            key: ValueKey(h.id),
-            decoration: BoxDecoration(
-              border: i == habits.length - 1
-                  ? null
-                  : const Border(bottom: BorderSide(color: Palette.hairline)),
+            itemCount: own.length,
+            proxyDecorator: (child, index, animation) =>
+                Material(color: Palette.raised, child: child),
+            onReorderItem: s.reorderHabits,
+            itemBuilder: (context, i) => DecoratedBox(
+              key: ValueKey(own[i].id),
+              decoration: BoxDecoration(
+                border: i == own.length - 1
+                    ? null
+                    : const Border(bottom: BorderSide(color: Palette.hairline)),
+              ),
+              child: _tile(context, s, own[i], index: i),
             ),
-            child: ListTile(
-              leading: HabitGlyph(h),
-              title: h.isPublic
-                  ? Row(children: [
-                      Flexible(child: Text(h.title)),
-                      const SizedBox(width: Space.s8),
-                      const Tag('Public'),
-                    ])
-                  : Text(h.title),
-              subtitle: h.reminderMinutes == null &&
-                      !h.kind.isInteractive &&
-                      h.perWeek == null
-                  ? null
-                  : Text(
-                      [
-                        ?habitKindSummary(h),
-                        if (!h.isDont) ?perWeekText(h.perWeek),
-                        if (h.reminderMinutes != null && !h.isDont)
-                          'Reminder ${formatMinutesOfDay(context, h.reminderMinutes!)}',
-                      ].join(' · '),
-                      style: const TextStyle(
-                          fontFeatures: TypeScale.tabular)),
-              onTap: () => _edit(context, h),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Switch(
-                    value: h.enabled,
-                    onChanged: (v) => s.upsertHabit(h.copyWith(enabled: v)),
-                  ),
-                  const SizedBox(width: Space.s8),
-                  ReorderableDragStartListener(
-                    index: i,
-                    child: const SizedBox(
-                      width: Space.s48,
-                      height: Space.s48,
-                      child: Icon(Icons.drag_handle_sharp),
-                    ),
-                  ),
-                ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// [index] is the place among the user's own habits, for dragging.
+  Widget _tile(BuildContext context, AppState s, Habit h,
+      {int? index, String? note}) {
+    final details = [
+      ?habitKindSummary(h),
+      if (!h.isDont) ?perWeekText(h.perWeek),
+      if (h.reminderMinutes != null && !h.isDont)
+        'Reminder ${formatMinutesOfDay(context, h.reminderMinutes!)}',
+      ?note,
+    ];
+    return ListTile(
+      leading: HabitGlyph(h),
+      title: h.isPublic
+          ? Row(children: [
+              Flexible(child: Text(h.title)),
+              const SizedBox(width: Space.s8),
+              const Tag('Public'),
+            ])
+          : Text(h.title),
+      subtitle: details.isEmpty
+          ? null
+          : Text(details.join(' · '),
+              style: const TextStyle(fontFeatures: TypeScale.tabular)),
+      onTap: () => _edit(context, h),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Switch(
+            value: h.enabled,
+            onChanged: (v) => s.upsertHabit(h.copyWith(enabled: v)),
+          ),
+          if (index != null) ...[
+            const SizedBox(width: Space.s8),
+            ReorderableDragStartListener(
+              index: index,
+              child: const SizedBox(
+                width: Space.s48,
+                height: Space.s48,
+                child: Icon(Icons.drag_handle_sharp),
               ),
             ),
-          );
-        },
-          ),
+          ],
         ],
       ),
     );
@@ -258,6 +281,65 @@ class _HabitSheetState extends State<_HabitSheet> {
     });
   }
 
+  void _setKind(HabitKind k) {
+    // Another timer keeps the minutes.
+    final sameTarget =
+        timerPhone.containsKey(k) && timerPhone.containsKey(_kind);
+    setState(() {
+      if (k.isInteractive && !sameTarget) {
+        _target.text = defaultTarget(k).toString();
+      }
+      _kind = k;
+      _targetError = null;
+      if (k == HabitKind.dont && _blocked.isEmpty && _sites.isEmpty) {
+        _blocked = [...socialPackages];
+        _sites.addAll(socialSites);
+      }
+    });
+  }
+
+  /// A dropdown that says what each choice does.
+  Widget _explained(String label,
+          Map<HabitKind, ({String name, String help})> choices, HabitKind value) =>
+      DropdownButtonFormField<HabitKind>(
+        key: ValueKey(label),
+        initialValue: value,
+        decoration: InputDecoration(
+            labelText: label,
+            helperText: choices[value]!.help,
+            helperMaxLines: 8),
+        isExpanded: true,
+        // As tall as each explanation needs.
+        itemHeight: null,
+        selectedItemBuilder: (_) => [
+          for (final c in choices.values)
+            Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ],
+        items: [
+          for (final e in choices.entries)
+            DropdownMenuItem(
+              value: e.key,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.s8),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(e.value.name),
+                      Text(e.value.help,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: Palette.textSecondary)),
+                    ]),
+              ),
+            ),
+        ],
+        onChanged: (k) {
+          // Picking Timer again must not undo the choice below it.
+          if (k != null && k != value) _setKind(k);
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
     final existing = widget.habit;
@@ -347,53 +429,13 @@ class _HabitSheetState extends State<_HabitSheet> {
               ],
             ),
             ],
-            // Gym is ticked by its own screen, so it has no other type.
-            if (existing?.id != Habit.gymId) ...[
-            const SizedBox(height: Space.s16),
-            DropdownButtonFormField<HabitKind>(
-              initialValue: _kind,
-              decoration: InputDecoration(
-                  labelText: 'Type',
-                  helperText: habitKindHelp[_kind],
-                  helperMaxLines: 5),
-              isExpanded: true,
-              // As tall as each explanation needs.
-              itemHeight: null,
-              selectedItemBuilder: (_) => [
-                for (final name in habitKindNames.values) Text(name),
+            if (!(existing?.isBuiltIn ?? false)) ...[
+              const SizedBox(height: Space.s16),
+              _explained('Type', habitTypes, habitTypeOf(_kind)),
+              if (timerPhone.containsKey(_kind)) ...[
+                const SizedBox(height: Space.s16),
+                _explained('While it runs, your phone is', timerPhone, _kind),
               ],
-              items: [
-                for (final e in habitKindNames.entries)
-                  DropdownMenuItem(
-                    value: e.key,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: Space.s8),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(e.value),
-                            Text(habitKindHelp[e.key]!,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: Palette.textSecondary)),
-                          ]),
-                    ),
-                  ),
-              ],
-              onChanged: (k) {
-                if (k == null) return;
-                setState(() {
-                  _kind = k;
-                  _targetError = null;
-                  if (k.isInteractive) _target.text = defaultTarget(k).toString();
-                  if (k == HabitKind.dont && _blocked.isEmpty && _sites.isEmpty) {
-                    _blocked = [...socialPackages];
-                    _sites.addAll(socialSites);
-                  }
-                });
-              },
-            ),
             ],
             if (_kind.isInteractive) ...[
               const SizedBox(height: Space.s12),
@@ -505,9 +547,7 @@ class _HabitSheetState extends State<_HabitSheet> {
               alignment: MainAxisAlignment.spaceBetween,
               overflowAlignment: OverflowBarAlignment.end,
               children: [
-                if (existing != null &&
-                    existing.id != Habit.pushupsId &&
-                    existing.id != Habit.gymId)
+                if (existing != null && !existing.isBuiltIn)
                   TextButton.icon(
                     icon: const Icon(Icons.delete_sharp),
                     label: const Text('Delete'),

@@ -1,12 +1,13 @@
 # What's new
 
-## 1.10.0 · 24 December 2026
+## 2.0.0 · 24 December 2026
 - **Gym:** a new habit, 3 times a week. Turn it on in Edit habits, then tap it on Today.
 - **Start workout:** say what you want to train and get a short list, one exercise for each part of a muscle. It learns what you do and in which order.
 - **Progress:** write down your best set of each exercise and see at once whether you went up, stayed the same or went down, with a chart for each exercise.
 - **Rest timer** that only buzzes.
 - **Choosing apps:** the ones you already chose are at the top of the list.
-- **Habit types** now say what they do.
+- **Habit types** are simpler and say what they do: the three timers are one, and "Don't" is now "Block apps after alarm".
+- **Edit habits:** the built-in habits, pushups and gym, are on top.
 
 ## 1.9.0 · 24 December 2026
 - **Welcome:** a new install asks what you want help with and sets up just that.

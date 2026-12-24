@@ -380,19 +380,66 @@ void main() {
     await tester.pumpWidget(_app(s, const HabitsEditScreen()));
     await tester.tap(find.text('Make the bed'));
     await tester.pumpAndSettle();
-    expect(find.text(habitKindHelp[HabitKind.check]!), findsOneWidget);
+    expect(find.text(habitTypes[HabitKind.check]!.help), findsOneWidget);
     // Tall enough for the whole menu.
     tester.view.physicalSize = const Size(320, 3000);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Checkbox'));
     await tester.pumpAndSettle();
-    for (final k in HabitKind.values) {
-      expect(find.text(habitKindHelp[k]!), findsWidgets, reason: k.name);
+    for (final t in habitTypes.values) {
+      expect(find.text(t.help), findsWidgets, reason: t.name);
     }
     await tester.tap(find.text('Timer').last);
     await tester.pumpAndSettle();
-    expect(find.text(habitKindHelp[HabitKind.timer]!), findsOneWidget);
+    await tester.tap(find.text('Free to use'));
+    await tester.pumpAndSettle();
+    for (final t in timerPhone.values) {
+      expect(find.text(t.help), findsWidgets, reason: t.name);
+    }
+    await tester.tap(find.text('Off limits').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Target'), '12');
+    // Another timer keeps the minutes, and picking Timer again changes nothing.
+    await tester.tap(find.text('Off limits'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Free to use').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Free to use'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Off limits').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Timer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Timer').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final saved = s.habits.firstWhere((h) => h.id == 'a');
+    expect((saved.kind, saved.target), (HabitKind.phoneDown, 12));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('built-in habits: on top, fixed type, no delete', (tester) async {
+    final s = await _state([
+      _daily,
+      const Habit(id: 'b', title: 'Read'),
+      Habit.gym,
+      const Habit(id: Habit.pushupsId, title: 'Do pushups'),
+    ]);
+    await tester.pumpWidget(_app(s, const HabitsEditScreen()));
+    double top(String t) => tester.getTopLeft(find.text(t)).dy;
+    expect(top('Gym'), lessThan(top('Your habits')));
+    expect(top('Do pushups'), lessThan(top('Your habits')));
+    expect(top('Make the bed'), greaterThan(top('Your habits')));
+    expect(find.byIcon(Icons.drag_handle_sharp), findsNWidgets(2));
+    await tester.tap(find.text('Do pushups'));
+    await tester.pumpAndSettle();
+    expect(find.text('Type'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
+
+    s.reorderHabits(0, 1);
+    expect(s.habits.map((h) => h.id), ['gym', 'pushups', 'b', 'a']);
+    expect(groupByPartOfDay([_daily, s.habits[1]]).single.$2.first.id, 'pushups');
   });
 
   testWidgets('app picker: chosen apps come first', (tester) async {

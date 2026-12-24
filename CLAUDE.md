@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (340 phone,
+- Always finish with `flutter analyze` clean and all tests green (341 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -300,10 +300,13 @@ wake signal's outcome.
   habits were turned down.
 - **1.9 (2026-12-24):** a welcome for new installs only: goals, setup of what was picked (water and bed start ticked),
   permissions with reasons, sign-in last. Everything else is in Settings → What this app can do.
-- **1.10 gym (2026-12-24):** a habit, not a part of the app: off by default, one row on Today, no tab, never the headline. One entry
+- **2.0 gym (2026-12-24):** a habit, not a part of the app: off by default, one row on Today, no tab, never the headline. One entry
   per exercise and day (best set: kg and reps), no sets to tick, no advice on what to lift. One exercise per part of a muscle, 7 at
   most (3 to 12, configurable). It learns: last logged is suggested, left undone twice is replaced, "Don't suggest again" is final;
   the order follows the user after 3 workouts. The rest timer only buzzes. Weights never go to friends.
+- **Habit types (2026-12-24):** the editor shows four (`habitTypes`): Checkbox, Timer, Steps, "Block apps after alarm" (kind `dont`; the
+  owner's name for it). Focus block and phone-down are Timer plus "While it runs, your phone is" (`timerPhone`); the saved kinds
+  stay as they were. Built-in habits (`isBuiltIn`: pushups, gym) are on top, with a fixed type and no delete or drag.
 - **Limit editor:** one line per rule, "Off" when unused, and a sentence above Save that says what it does.
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
@@ -329,7 +332,7 @@ wake signal's outcome.
   local).
 - **Changelog:** every new version needs a part at the top of `CHANGELOG.md`, one line per feature in the user's words. Settings →
   What's new shows it and the GitHub release uses it; a test fails when it is missing.
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.10.0+11. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 2.0.0+11 (2.0 stays open, on `feat/gym`, until the owner says it is done). Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and

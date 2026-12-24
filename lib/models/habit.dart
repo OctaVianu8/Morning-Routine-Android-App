@@ -82,6 +82,10 @@ class Habit {
   /// Opens the Gym screen, and is completed by the day's first exercise.
   static const String gymId = 'gym';
 
+  /// Belongs to a part of the app, which ticks it: its type is fixed and it can
+  /// be turned off, but not deleted.
+  bool get isBuiltIn => id == pushupsId || id == gymId;
+
   static const gym = Habit(id: gymId, title: 'Gym', icon: 'fitness',
       enabled: false, perWeek: 3, partOfDay: PartOfDay.afternoon);
 

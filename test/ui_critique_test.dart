@@ -48,11 +48,11 @@ HabitAttempt _attempt(Habit h, int minutes) => HabitAttempt(
 
 void main() {
   test('kind summaries', () {
-    expect(habitKindSummary(_focus), 'Focus block · 90 min');
+    expect(habitKindSummary(_focus), 'Timer · 90 min · some apps blocked');
     expect(
         habitKindSummary(const Habit(
             id: 's', title: 's', kind: HabitKind.steps, target: 12000)),
-        'Step walk · 12,000 steps');
+        '12,000 steps');
     expect(habitKindSummary(const Habit(id: 'c', title: 'c')), isNull);
     expect([formatCount(999), formatCount(1000), formatCount(1234567)],
         ['999', '1,000', '1,234,567']);
@@ -97,7 +97,12 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Deep work');
     await tester.tap(find.text('Checkbox'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Focus block').last);
+    await tester.tap(find.text('Timer').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Free to use'));
+    await tester.tap(find.text('Free to use'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Without some apps').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
@@ -192,7 +197,7 @@ void main() {
       }
       s.upsertHabit(_timer);
     });
-    expect(find.text('Phone-down timer · 5 min'), findsOneWidget);
+    expect(find.text('Timer · 5 min · phone off limits'), findsOneWidget);
     expect(find.byType(Checkbox), findsNothing);
     state.setDone('t', true);
     await tester.pump();

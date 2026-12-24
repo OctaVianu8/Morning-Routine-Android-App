@@ -1,27 +1,39 @@
 import '../models/habit.dart';
 
-const habitKindNames = {
-  HabitKind.check: 'Checkbox',
-  HabitKind.focus: 'Focus block',
-  HabitKind.phoneDown: 'Phone-down timer',
-  HabitKind.steps: 'Step walk',
-  HabitKind.timer: 'Timer',
-  HabitKind.dont: "Don't",
+/// The types to choose from. [HabitKind.focus] and [HabitKind.phoneDown] are
+/// timers too, see [timerPhone].
+const habitTypes = {
+  HabitKind.check: (name: 'Checkbox', help: 'You tick it yourself.'),
+  HabitKind.timer: (
+    name: 'Timer',
+    help: 'Press Start. The habit is ticked when the time is up.'
+  ),
+  HabitKind.steps: (
+    name: 'Steps',
+    help: 'Press Start and walk. The habit is ticked when you reach your steps.'
+  ),
+  HabitKind.dont: (
+    name: 'Block apps after alarm',
+    help: 'Starts by itself when you turn your alarm off. Opening one of the apps '
+        'or websites you choose warns you first; going on breaks the violet streak.'
+  ),
 };
 
-/// What each type does, for someone who has never used it.
-const habitKindHelp = {
-  HabitKind.check: 'You tick it yourself.',
-  HabitKind.focus:
-      'Blocks the apps you choose for some minutes. Giving up early costs math problems.',
-  HabitKind.phoneDown:
-      'Leave the phone alone for some minutes. Using it before the time is up fails.',
-  HabitKind.steps: 'Press Start and walk. It is done when you reach your steps.',
-  HabitKind.timer:
-      'A countdown that ticks the habit at the end. You can use your phone meanwhile.',
-  HabitKind.dont:
-      'Stay off the apps and websites you choose after your alarm. Starts by itself.',
+/// "While it runs, your phone is": what tells the three timers apart.
+const timerPhone = {
+  HabitKind.timer: (name: 'Free to use', help: 'Only a countdown.'),
+  HabitKind.focus: (
+    name: 'Without some apps',
+    help: 'The apps you choose are blocked. Giving up early costs math problems.'
+  ),
+  HabitKind.phoneDown: (
+    name: 'Off limits',
+    help: 'Using the phone before the time is up fails the habit.'
+  ),
 };
+
+HabitKind habitTypeOf(HabitKind k) =>
+    timerPhone.containsKey(k) ? HabitKind.timer : k;
 
 int defaultTarget(HabitKind k) =>
     switch (k) { HabitKind.focus => 30, HabitKind.phoneDown || HabitKind.timer => 5,
@@ -32,14 +44,19 @@ String formatCount(int n) => n
     .toString()
     .replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
 
-/// "Focus block · 30 min"; null for plain checkboxes.
+/// "Timer · 30 min · some apps blocked"; null for plain checkboxes.
 String? habitKindSummary(Habit h) {
   if (!h.kind.isInteractive) return null;
   final target = h.target ?? defaultTarget(h.kind);
   final amount =
       h.kind == HabitKind.steps ? '${formatCount(target)} steps' : '$target min';
   if (h.isDont) return '$amount after your alarm';
-  return '${habitKindNames[h.kind]} · $amount';
+  return switch (h.kind) {
+    HabitKind.focus => 'Timer · $amount · some apps blocked',
+    HabitKind.phoneDown => 'Timer · $amount · phone off limits',
+    HabitKind.timer => 'Timer · $amount',
+    _ => amount,
+  };
 }
 
 /// "3 times a week"; null for every day.
@@ -72,7 +89,14 @@ int stepsSince(int baseline, int current) =>
 List<(PartOfDay, List<Habit>)> groupByPartOfDay(List<Habit> habits) => [
       for (final p in PartOfDay.values)
         if (habits.any((h) => h.partOfDay == p))
-          (p, habits.where((h) => h.partOfDay == p).toList()),
+          (
+            p,
+            [
+              // Built-in ones first, as in Edit habits.
+              ...habits.where((h) => h.partOfDay == p && h.isBuiltIn),
+              ...habits.where((h) => h.partOfDay == p && !h.isBuiltIn),
+            ]
+          ),
     ];
 
 /// The one running interactive-habit attempt, persisted in AppState.

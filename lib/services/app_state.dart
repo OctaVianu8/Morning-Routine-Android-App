@@ -309,7 +309,7 @@ class AppState extends ChangeNotifier {
     _upgradeHabits();
   }
 
-  /// 1.7 turned two ready-made habits into kinds of their own; 1.10 added Gym.
+  /// 1.7 turned two ready-made habits into kinds of their own; 2.0 added Gym.
   void _upgradeHabits() {
     final version = _prefs.getInt(_kHabitsVersion) ?? 1;
     if (version >= 3) return;
@@ -547,9 +547,11 @@ class AppState extends ChangeNotifier {
     _saveHabits();
   }
 
-  void reorderHabits(int oldIndex, int newIndex) {
-    if (newIndex > oldIndex) newIndex--;
-    _habits.insert(newIndex, _habits.removeAt(oldIndex));
+  /// Moves one of the user's own habits; the built-in ones stay on top.
+  void reorderHabits(int from, int to) {
+    final own = _habits.where((h) => !h.isBuiltIn).toList();
+    own.insert(to, own.removeAt(from));
+    _habits = [..._habits.where((h) => h.isBuiltIn), ...own];
     _saveHabits();
   }
 

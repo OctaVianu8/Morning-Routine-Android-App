@@ -54,10 +54,10 @@ class FeaturesScreen extends StatelessWidget {
           const SectionHeader('Habits'),
           RowGroup(children: [
             row(Icons.checklist_sharp, 'Habits',
-                'Tick them, or let a timer, your steps or a focus block do it',
+                'Tick them, or let a timer or your steps do it',
                 open(const HabitsEditScreen())),
-            row(Icons.do_not_disturb_on_sharp, '"Don\'t" habits',
-                'Such as no social media after waking up, with their own streak',
+            row(Icons.do_not_disturb_on_sharp, 'Block apps after alarm',
+                'A habit for no social media after waking up, with its own streak',
                 open(const HabitsEditScreen())),
             row(Icons.local_fire_department_sharp, 'Streaks and freezes',
                 '5 full days in a row earn a freeze, which saves a missed day',
