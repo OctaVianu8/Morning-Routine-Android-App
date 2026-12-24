@@ -115,7 +115,7 @@ class _TestAlarmScreenState extends State<TestAlarmScreen> {
 
   List<Widget> _intro() => [
         const Text(
-            'Rings a real alarm in one minute, with the sound and pushups of your next alarm. '
+            'Rings a real alarm in one minute, just like your next alarm. '
             'It is loud. Nothing gets ticked, and your real alarms stay as they are.'),
         const SizedBox(height: Space.s16),
         FilledButton(

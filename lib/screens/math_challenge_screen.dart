@@ -84,10 +84,12 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
           leading: BackButton(onPressed: () => Navigator.of(context).pop(false)),
         ),
         body: SafeArea(
-          child: Padding(
+          // Scrolls: with the keyboard open or large text it is taller than the screen.
+          child: Center(
+            child: SingleChildScrollView(
             padding: const EdgeInsets.all(Space.s24),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Problem ${_index + 1} of $total',
@@ -110,9 +112,11 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
                   ],
                 ]),
                 const SizedBox(height: Space.s40),
-                Text(_problems[_index].text,
-                    textAlign: TextAlign.center,
-                    style: TypeScale.scoreboard.copyWith(fontSize: 72)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(_problems[_index].text,
+                      style: TypeScale.scoreboard.copyWith(fontSize: 72)),
+                ),
                 const SizedBox(height: Space.s24),
                 Plate(
                   padding: const EdgeInsets.symmetric(
@@ -136,8 +140,8 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
                   ),
                 ),
                 const SizedBox(height: Space.s12),
-                SizedBox(
-                  height: Space.s24,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: Space.s24),
                   child: Text(_error ?? '',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Palette.negative)),
@@ -146,6 +150,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
                 FilledButton(onPressed: _submit, child: const Text('Submit')),
               ],
             ),
+          ),
           ),
         ),
       ),

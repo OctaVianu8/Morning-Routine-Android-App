@@ -40,7 +40,7 @@ class FeaturesScreen extends StatelessWidget {
           const SectionHeader('Getting up', first: true),
           RowGroup(children: [
             row(Icons.alarm_sharp, Topic.wake, 'Pushup alarm',
-                'Stops after the camera has counted your pushups', tab(1)),
+                'Stops after your pushups, or after math problems if you choose that', tab(1)),
             row(Icons.alarm_on_sharp, Topic.wake, 'Test my alarm',
                 'Rings for real in one minute and shows what worked',
                 open(const TestAlarmScreen())),

@@ -41,7 +41,11 @@ void main() {
 
   test('models survive a JSON round trip', () {
     final a = AlarmConfig(
-        id: 7, hour: 6, minute: 5, weekdays: {1, 3}, label: 'Gym', pushupsOverride: 30, sound: 'siren');
+        id: 7, hour: 6, minute: 5, weekdays: {1, 3}, label: 'Gym', pushupsOverride: 30, math: true, sound: 'siren');
+    expect(AlarmConfig.fromJson(a.toJson()).math, isTrue);
+    expect(AlarmConfig.fromJson(a.toJson()..remove('math')).math, isFalse,
+        reason: 'saved before math existed');
+    expect([for (final n in [1, 6, 7, 20, 90]) suggestedPushups(n)], [3, 3, 4, 10, 20]);
     final a2 = AlarmConfig.fromJson(a.toJson());
     expect([a2.id, a2.hour, a2.minute, a2.weekdays, a2.label, a2.pushupsOverride, a2.sound],
         [7, 6, 5, {1, 3}, 'Gym', 30, 'siren']);

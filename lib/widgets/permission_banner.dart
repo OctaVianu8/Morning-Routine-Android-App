@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:provider/provider.dart';
+
 import '../design/components.dart';
 import '../screens/settings/permissions_screen.dart';
+import '../services/app_state.dart';
 import '../services/permission_status.dart';
 
 /// Compact warning at the top of Today when a permission the alarm relies on
@@ -11,13 +14,20 @@ class PermissionBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final alarms = context.watch<AppState>().alarms;
+    final onlyMath = alarms.isNotEmpty && alarms.every((a) => a.math);
     return ValueListenableBuilder<PermissionReport?>(
       valueListenable: PermissionStatusService.instance.report,
       builder: (context, report, _) {
-        if (report == null || report.allGranted) return const SizedBox.shrink();
-        final text = report.anyCriticalMissing
-            ? 'Alarm may not ring: ${report.summary}'
-            : '${report.summary} — check permissions';
+        final missing = [
+          for (final i in report?.missing ?? const <PermissionItem>[])
+            if (!onlyMath || i.kind != PermissionKind.camera) i,
+        ];
+        if (missing.isEmpty) return const SizedBox.shrink();
+        final names = 'Not allowed yet: ${missing.map((i) => i.short).join(', ')}';
+        final text = report!.anyCriticalMissing
+            ? 'Your alarm may not ring. $names'
+            : names;
         return Padding(
           padding: const EdgeInsets.only(bottom: Space.s12),
           child: Plate(

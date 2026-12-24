@@ -25,7 +25,7 @@ class AlarmDismissalScreen extends StatelessWidget {
             RowGroup(children: [
               StepperRow(
                 title: 'Default pushups',
-                subtitle: 'Alarms can override this',
+                subtitle: 'Alarms can override this. Knee pushups count too.',
                 value: st.pushupTarget,
                 min: 1,
                 max: 100,
@@ -92,19 +92,14 @@ class AlarmDismissalScreen extends StatelessWidget {
                 onCommit: (v) =>
                     state.updateSettings(st.copyWith(fallbackDelaySec: v.round())),
               ),
-              Opacity(
-                opacity: st.fallbackEnabled ? 1 : 0.4,
-                child: IgnorePointer(
-                  ignoring: !st.fallbackEnabled,
-                  child: StepperRow(
-                    title: 'Math problems',
-                    value: st.mathProblems.clamp(1, 10),
-                    min: 1,
-                    max: 10,
-                    onChanged: (v) =>
-                        state.updateSettings(st.copyWith(mathProblems: v)),
-                  ),
-                ),
+              StepperRow(
+                title: 'Math problems',
+                subtitle: 'Also for alarms you stop with math',
+                value: st.mathProblems.clamp(1, 10),
+                min: 1,
+                max: 10,
+                onChanged: (v) =>
+                    state.updateSettings(st.copyWith(mathProblems: v)),
               ),
             ]),
           ]),

@@ -28,10 +28,15 @@ enum TestStep {
   rang('Rang on time'),
   opened('Opened by itself on the lock screen'),
   camera('Camera saw you'),
-  pushups('Pushups stopped it');
+  pushups('Pushups stopped it'),
+  math('Math stopped it');
 
   const TestStep(this.label);
   final String label;
+
+  /// The steps of an alarm that is stopped with [math], or with pushups.
+  static List<TestStep> of({required bool math}) =>
+      math ? const [rang, opened, TestStep.math] : const [rang, opened, camera, pushups];
 }
 
 /// [ok] is null when the test didn't get that far.
@@ -79,8 +84,9 @@ class TestResult {
 const _notTested = (ok: null, note: '');
 
 /// It never made a sound.
-TestResult missedTest(DateTime planned) => TestResult(planned, {
-      for (final s in TestStep.values) s: _notTested,
+TestResult missedTest(DateTime planned, {bool math = false}) =>
+    TestResult(planned, {
+      for (final s in TestStep.of(math: math)) s: _notTested,
       TestStep.rang: (ok: false, note: 'It never rang'),
     });
 
@@ -96,6 +102,8 @@ TestResult judgeTest({
   required bool cameraProblem,
   required bool sawBody,
   required bool pushupsDone,
+  bool math = false,
+  bool mathDone = false,
 }) {
   final rang = rangAt ?? openedAt;
   final late = rang.difference(planned);
@@ -113,10 +121,14 @@ TestResult judgeTest({
             : wait <= _onTime
                 ? (ok: true, note: '')
                 : (ok: false, note: 'Only after ${wait.inSeconds} s'),
-    TestStep.camera: cameraProblem
-        ? (ok: false, note: 'The camera did not start')
-        : (ok: sawBody ? true : null, note: ''),
-    TestStep.pushups: (ok: pushupsDone ? true : null, note: ''),
+    if (math)
+      TestStep.math: (ok: mathDone ? true : null, note: '')
+    else ...{
+      TestStep.camera: cameraProblem
+          ? (ok: false, note: 'The camera did not start')
+          : (ok: sawBody ? true : null, note: ''),
+      TestStep.pushups: (ok: pushupsDone ? true : null, note: ''),
+    },
   });
 }
 
@@ -143,6 +155,7 @@ AlarmConfig testAlarmLike(List<AlarmConfig> alarms, DateTime now) {
     minute: 0,
     label: 'Test alarm',
     pushupsOverride: next?.pushupsOverride,
+    math: next?.math ?? false,
     sound: next?.sound ?? 'classic',
     customSoundPath: next?.customSoundPath,
     customSoundName: next?.customSoundName,
@@ -164,6 +177,9 @@ class TestAlarm extends ChangeNotifier {
   int? get pushups => _pushups;
   int? _pushups;
 
+  bool get math => _math;
+  bool _math = false;
+
   TestResult? get result => _result;
   TestResult? _result;
 
@@ -173,6 +189,7 @@ class TestAlarm extends ChangeNotifier {
       final waiting = p.getStringList(_kPending);
       _pending = waiting == null ? null : DateTime.parse(waiting[0]);
       _pushups = waiting == null ? null : int.parse(waiting[1]);
+      _math = waiting?.elementAtOrNull(2) == 'math';
       final raw = p.getString(_kResult);
       _result = raw == null
           ? null
@@ -191,7 +208,7 @@ class TestAlarm extends ChangeNotifier {
     final alarm = testAlarmLike(app.alarms, now);
     final at = now.add(_delay);
     // First, or a sync in between would take it for a leftover.
-    await _setPending(at, alarm.pushupsOverride ?? app.settings.pushupTarget);
+    await _setPending(at, alarm.pushupsOverride ?? app.settings.pushupTarget, alarm.math);
     if (await AlarmScheduler.instance.setTest(alarm, at, app.settings)) {
       return null;
     }
@@ -235,21 +252,23 @@ class TestAlarm extends ChangeNotifier {
         DateTime.now().difference(at) < _missedAfter) {
       return false;
     }
-    await finish(missedTest(at));
+    await finish(missedTest(at, math: _math));
     await AlarmScheduler.instance.stop(testAlarmId);
     return true;
   }
 
-  Future<void> _setPending(DateTime? at, [int? pushups]) async {
+  Future<void> _setPending(DateTime? at,
+      [int? pushups, bool math = false]) async {
     _pending = at;
     _pushups = pushups;
+    _math = math;
     notifyListeners();
     try {
       final p = await SharedPreferences.getInstance();
       at == null
           ? await p.remove(_kPending)
           : await p.setStringList(
-              _kPending, [at.toIso8601String(), '$pushups']);
+              _kPending, [at.toIso8601String(), '$pushups', if (math) 'math']);
     } catch (e) {
       debugPrint('TestAlarm: saving failed: $e');
     }

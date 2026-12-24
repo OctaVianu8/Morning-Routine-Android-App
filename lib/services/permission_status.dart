@@ -25,6 +25,15 @@ class PermissionItem {
         PermissionKind.fullScreen => 'Open over the lock screen',
       };
 
+  /// Inside a sentence: "Not allowed yet: camera".
+  String get short => switch (kind) {
+        PermissionKind.notifications => 'notifications',
+        PermissionKind.exactAlarms => 'exact alarms',
+        PermissionKind.camera => 'camera',
+        PermissionKind.battery => 'running in the background',
+        PermissionKind.fullScreen => 'opening over the lock screen',
+      };
+
   /// Required for the alarm itself; camera is needed for pushups but has a
   /// fallback (math problems), battery is strongly recommended.
   bool get critical =>

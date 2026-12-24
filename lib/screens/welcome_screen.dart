@@ -15,12 +15,13 @@ import '../services/saved_file.dart';
 import '../services/social/social_service.dart';
 import '../services/time_format.dart';
 import '../widgets/limit_sheets.dart';
-import 'alarm_edit_screen.dart' show DayToggle, dayNames;
+import 'alarm_edit_screen.dart' show DayToggle, StopWithPicker, dayNames, stopWithText;
 import 'blocked_screen.dart' show limitRoute;
 import 'earn_screen.dart';
 import 'friends_screen.dart' show signInAndReport;
 import 'settings/backup_screen.dart' show loadSavedFile;
 import 'settings/features_screen.dart';
+import 'settings/test_alarm_screen.dart';
 
 enum _Step { hello, goals, wake, habits, phone, permissions, account }
 
@@ -86,7 +87,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   late final int _alarmId = context.read<AppState>().newAlarmId();
   TimeOfDay _time = const TimeOfDay(hour: 7, minute: 0);
   final _days = {1, 2, 3, 4, 5};
-  late int _pushups = context.read<AppState>().settings.pushupTarget;
+  bool _math = false;
+  // A new install starts at half of 20; a replay at what is set now.
+  late int _inARow = context.read<AppState>().welcoming
+      ? 20
+      : context.read<AppState>().settings.pushupTarget * 2;
+  late int _pushups = context.read<AppState>().welcoming
+      ? suggestedPushups(_inARow)
+      : context.read<AppState>().settings.pushupTarget;
   late final Set<String> _habits = {
     for (final h in context.read<AppState>().enabledHabits) h.id,
   };
@@ -139,6 +147,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   void _saveAlarm() {
     final app = context.read<AppState>();
+    // The first answer is also the default for alarms added later.
+    if (app.welcoming && !_math) {
+      app.updateSettings(app.settings.copyWith(pushupTarget: _pushups));
+    }
     app.upsertAlarm(AlarmConfig(
       id: _alarmId,
       hour: _time.hour,
@@ -147,6 +159,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       enabled: true,
       label: '',
       pushupsOverride: _pushups == app.settings.pushupTarget ? null : _pushups,
+      math: _math,
     ));
     _next();
   }
@@ -347,7 +360,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   List<Widget> _wake(BuildContext context) => [
         ..._head('When do you get up?',
-            'The phone stands on the floor and the camera counts. If you can\'t do pushups, math problems stop the alarm too.'),
+            'Your alarm rings until you do your part.'),
         Center(
           child: Pressable(
             semanticLabel: 'Alarm time, ${_time.format(context)}',
@@ -387,24 +400,46 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: Text('Rings once',
                 style: TextStyle(color: Palette.textSecondary)),
           ),
-        const SizedBox(height: Space.s8),
-        StepperRow(
-          title: 'Pushups',
-          value: _pushups,
-          min: 1,
-          max: 100,
-          onChanged: (v) => setState(() => _pushups = v),
+        const SectionHeader('Stop it with'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            StopWithPicker(
+                math: _math, onChanged: (v) => setState(() => _math = v)),
+            const SizedBox(height: Space.s8),
+            Text(stopWithText(math: _math),
+                style: const TextStyle(color: Palette.textSecondary)),
+          ]),
         ),
-        ActionRow(
-          icon: Icons.videocam_sharp,
-          title: 'Try 3 pushups',
-          subtitle:
-              'See how the camera counts. Nothing is recorded.',
-          // A limit route, so a ringing alarm can take the camera from it.
-          onTap: () => Navigator.of(context).push(limitRoute<bool>((_) =>
-              const EarnScreen(
-                  pushups: 3, doneText: "That's how your alarm stops"))),
-        ),
+        if (!_math) ...[
+          StepperRow(
+            title: 'How many can you do in a row?',
+            value: _inARow,
+            min: 1,
+            max: 200,
+            onChanged: (v) => setState(() {
+              _inARow = v;
+              _pushups = suggestedPushups(v);
+            }),
+          ),
+          StepperRow(
+            title: 'Pushups to stop it',
+            subtitle: 'About half is a good start',
+            value: _pushups,
+            min: 1,
+            max: 100,
+            onChanged: (v) => setState(() => _pushups = v),
+          ),
+          ActionRow(
+            icon: Icons.videocam_sharp,
+            title: 'Try 3 pushups',
+            subtitle: 'See how the camera counts. Nothing is recorded.',
+            // A limit route, so a ringing alarm can take the camera from it.
+            onTap: () => Navigator.of(context).push(limitRoute<bool>((_) =>
+                const EarnScreen(
+                    pushups: 3, doneText: "That's how your alarm stops"))),
+          ),
+        ],
       ];
 
   List<Widget> _habitList(AppState app) => [
@@ -416,7 +451,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               secondary: Icon(habitIcons[h.icon] ?? Icons.check_sharp),
               title: Text(h.title),
               subtitle: h.id == Habit.pushupsId
-                  ? const Text('Ticked by your alarm')
+                  ? (_math ? null : const Text('Ticked by your alarm'))
                   : h.isDont
                       ? const Text('Starts when you turn your alarm off')
                       : null,
@@ -467,6 +502,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         if (limits > 0) ready('$limits ${limits == 1 ? 'limit' : 'limits'}'),
       ]),
       const SizedBox(height: Space.s16),
+      if (next.isNotEmpty)
+        NavRow(
+          icon: Icons.alarm_on_sharp,
+          title: 'Test my alarm',
+          subtitle: 'Rings for real in one minute, so tomorrow is no surprise',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const TestAlarmScreen())),
+        ),
       NavRow(
         icon: Icons.explore_sharp,
         title: "There's more to explore",
@@ -569,6 +612,7 @@ class _PermissionsState extends State<_Permissions>
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final alarm = app.alarms.any((a) => a.enabled);
+    final pushups = app.alarms.any((a) => a.enabled && !a.math);
     final blocks = app.limits.isNotEmpty ||
         app.enabledHabits
             .any((h) => h.isDont || h.kind == HabitKind.focus);
@@ -615,6 +659,13 @@ class _PermissionsState extends State<_Permissions>
           () => PermissionStatusService.instance.ask(PermissionKind.notifications)),
       if (alarm) ...[
         row(
+            Icons.screen_lock_portrait_sharp,
+            'Open over the lock screen',
+            'Shows the alarm at once, without unlocking your phone.',
+            'you hear the alarm, but have to unlock the phone to stop it.',
+            has(PermissionKind.fullScreen),
+            () => PermissionStatusService.instance.ask(PermissionKind.fullScreen)),
+        if (pushups) row(
             Icons.videocam_sharp,
             'Camera',
             'Counts your pushups. Nothing is recorded.',

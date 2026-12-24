@@ -3,7 +3,9 @@
 ## 2.1.0 · 24 December 2026
 - **New name:** MorningGlory is now PushBack. It installs next to the old app and is signed with a private key, so nobody else can make an update for it.
 - **Moving over:** save everything to a file in MorningGlory 2.0.1, then tap "Load a saved file" on PushBack's first screen. Today reminds you while the old app is still installed.
-- **Permissions:** tap a missing one to allow it. The locked settings pages stay open until you have allowed the camera, notifications and battery once.
+- **Pushups or math:** each alarm has "Stop it with". With math the camera never opens.
+- **An easier start:** the welcome asks how many pushups you can do in a row and suggests half. It also asks for the lock screen permission and ends with Test my alarm.
+- **Permissions:** Today names what is missing. Tap a missing one to allow it. The locked settings pages stay open until you have allowed the camera, notifications and battery once.
 - **Guard:** it now also covers PushBack's battery page on Samsung, which has Force stop and Uninstall.
 - **Watch app 1.4.0:** has the new name too and needs to be installed again.
 

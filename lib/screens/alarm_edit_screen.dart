@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../design/components.dart';
 import '../models/alarm_config.dart';
+import '../models/habit.dart';
 import '../services/alarm_sound_store.dart';
 import '../services/app_state.dart';
 import '../services/time_format.dart';
@@ -25,6 +26,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   late String _sound;
   late bool _useDefault;
   late int _pushups;
+  late bool _math;
   late int _smart;
   bool _watchReachable = true;
 
@@ -56,6 +58,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     _customName = e?.customSoundName;
     _useDefault = e?.pushupsOverride == null;
     _pushups = e?.pushupsOverride ?? app.settings.pushupTarget;
+    _math = e?.math ?? false;
     _smart = (e?.smartWakeMinutes ?? 0).clamp(0, 60);
     _checkWatch();
   }
@@ -177,7 +180,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     });
   }
 
-  void _save() {
+  Future<void> _save() async {
     _stopPreview();
     final app = context.read<AppState>();
     final e = widget.existing;
@@ -190,6 +193,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
       enabled: true,
       label: _label.text.trim(),
       pushupsOverride: _useDefault ? null : _pushups,
+      math: _math,
       sound: useCustom ? 'classic' : _sound,
       smartWakeMinutes: _smart,
       customSoundPath: useCustom ? _customPath : null,
@@ -208,7 +212,36 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text('Alarm set for $rel from now')));
-    Navigator.of(context).pop();
+    if (_math && !(e?.math ?? false)) await _offerPushupsOff(app);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  /// A pushup habit that no alarm ticks any more would break the streak.
+  Future<void> _offerPushupsOff(AppState app) async {
+    final on = {for (final h in app.enabledHabits) h.id};
+    if (!on.contains(Habit.pushupsId) ||
+        app.alarms.any((a) => a.enabled && !a.math)) {
+      return;
+    }
+    final off = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Turn off the pushups habit?'),
+        content: const Text(
+            'No alarm uses pushups now, so nothing ticks this habit for you. '
+            'If you keep it, tick it yourself, or a missed day counts against your streak.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep it')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Turn off')),
+        ],
+      ),
+    );
+    if (off == true) app.setEnabledHabits(on..remove(Habit.pushupsId));
   }
 
   void _delete() {
@@ -344,9 +377,15 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                 ]),
               ]),
             ),
-          const SectionHeader('Pushups',
+          const SectionHeader('Stop it with',
               padding: EdgeInsets.only(top: Space.s24, bottom: Space.s8)),
-          Plate(
+          StopWithPicker(
+              math: _math, onChanged: (v) => setState(() => _math = v)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.s8),
+            child: Text(stopWithText(math: _math), style: secondary),
+          ),
+          if (!_math) Plate(
             padding: EdgeInsets.zero,
             child: RowGroup(children: [
               SwitchRow(
@@ -404,6 +443,32 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
       ),
     );
   }
+}
+
+String stopWithText({required bool math}) => math
+    ? 'Math problems stop it. The camera stays off.'
+    : 'The phone stands on the floor and the camera counts. Knee pushups count too.';
+
+/// Pushups or math, for one alarm.
+class StopWithPicker extends StatelessWidget {
+  const StopWithPicker({super.key, required this.math, required this.onChanged});
+
+  final bool math;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: false, label: Text('Pushups')),
+            ButtonSegment(value: true, label: Text('Math')),
+          ],
+          selected: {math},
+          onSelectionChanged: (s) => onChanged(s.single),
+        ),
+      );
 }
 
 const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:morning_glory/main.dart';
 import 'package:morning_glory/models/alarm_config.dart';
+import 'package:morning_glory/screens/alarm_edit_screen.dart';
 import 'package:morning_glory/screens/home_shell.dart';
 import 'package:morning_glory/screens/settings/features_screen.dart';
 import 'package:morning_glory/screens/welcome_screen.dart';
@@ -178,6 +179,72 @@ void main() {
     await _tap(tester, 'Sun');
     await _tap(tester, 'Set alarm');
     expect(state.alarms.single.weekdays, contains(7));
+  });
+
+  testWidgets('the suggested pushups become the default', (tester) async {
+    final state = await _load();
+    await _show(tester, state, _app, size: const Size(412, 1400));
+    await _tap(tester, 'Get started');
+    await _tap(tester, 'Getting up');
+    await _tap(tester, 'Continue');
+    await _tap(tester, 'Set alarm');
+    expect(state.settings.pushupTarget, 10);
+    expect(state.pushupTargetFor(state.alarms.single.id), 10);
+    await _tap(tester, 'Continue'); // permissions
+    await _tap(tester, 'Test my alarm');
+    expect(find.text('Ring in one minute'), findsOneWidget);
+  });
+
+  testWidgets('with math there is nothing about pushups or the camera',
+      (tester) async {
+    final state = await _load();
+    await _show(tester, state, _app, size: const Size(412, 1400));
+    await _tap(tester, 'Get started');
+    await _tap(tester, 'Getting up');
+    await _tap(tester, 'Continue');
+    await _tap(tester, 'Math');
+    expect(find.text('Try 3 pushups'), findsNothing);
+    await _tap(tester, 'Set alarm');
+    expect(state.alarms.single.math, isTrue);
+    expect(state.settings.pushupTarget, 20);
+    expect(find.text('Open over the lock screen'), findsOneWidget);
+    expect(find.text('Camera'), findsNothing);
+  });
+
+  testWidgets('the last pushup alarm offers to turn the habit off',
+      (tester) async {
+    for (final (answer, on) in [('Keep it', true), ('Turn off', false)]) {
+      final state = await _load();
+      state
+        ..finishWelcome()
+        ..setEnabledHabits({'bed', 'pushups'})
+        ..upsertAlarm(AlarmConfig(id: 1, hour: 7, minute: 0))
+        ..upsertAlarm(AlarmConfig(id: 2, hour: 8, minute: 0));
+      Future<void> toMath(int id) async {
+        await tester.pumpWidget(const SizedBox());
+        await _show(
+            tester,
+            state,
+            Builder(
+                builder: (context) => TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => AlarmEditScreen(
+                                existing: state.alarmById(id)))),
+                    child: const Text('Edit'))),
+            size: const Size(412, 1600));
+        await _tap(tester, 'Edit');
+        await _tap(tester, 'Math');
+        await _tap(tester, 'Save');
+      }
+
+      await toMath(1);
+      expect(find.text(answer), findsNothing, reason: 'the other has pushups');
+      await toMath(2);
+      await _tap(tester, answer);
+      expect(state.enabledHabits.any((h) => h.id == 'pushups'), on);
+      expect(state.enabledHabits.any((h) => h.id == 'bed'), isTrue);
+    }
   });
 
   testWidgets('a restored backup skips the setup, not the permissions',

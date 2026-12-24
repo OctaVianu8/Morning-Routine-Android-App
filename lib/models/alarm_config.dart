@@ -1,5 +1,8 @@
 import 'dart:io' show Platform;
 
+/// Half of what someone can do in a row: enough to wake up, and possible at 7:00.
+int suggestedPushups(int inARow) => (inARow / 2).round().clamp(3, 20);
+
 /// A user-configured alarm. Stored as JSON; scheduling is done by AlarmScheduler.
 class AlarmConfig {
   AlarmConfig({
@@ -10,6 +13,7 @@ class AlarmConfig {
     this.enabled = true,
     this.label = '',
     this.pushupsOverride,
+    this.math = false,
     this.sound = 'classic',
     this.smartWakeMinutes = 0,
     this.customSoundPath,
@@ -28,6 +32,9 @@ class AlarmConfig {
 
   /// Pushups required for this alarm; null = use AppSettings.pushupTarget.
   final int? pushupsOverride;
+
+  /// Stopped with math problems instead of pushups; the camera stays off.
+  final bool math;
 
   /// Key into [alarmSounds].
   final String sound;
@@ -90,6 +97,7 @@ class AlarmConfig {
     String? label,
     int? pushupsOverride,
     bool clearPushupsOverride = false,
+    bool? math,
     String? sound,
     int? smartWakeMinutes,
     String? customSoundPath,
@@ -105,6 +113,7 @@ class AlarmConfig {
         label: label ?? this.label,
         pushupsOverride:
             clearPushupsOverride ? null : (pushupsOverride ?? this.pushupsOverride),
+        math: math ?? this.math,
         sound: sound ?? this.sound,
         smartWakeMinutes: smartWakeMinutes ?? this.smartWakeMinutes,
         customSoundPath:
@@ -121,6 +130,7 @@ class AlarmConfig {
         'enabled': enabled,
         'label': label,
         'pushupsOverride': pushupsOverride,
+        'math': math,
         'sound': sound,
         'smartWakeMinutes': smartWakeMinutes,
         'customSoundPath': customSoundPath,
@@ -135,6 +145,7 @@ class AlarmConfig {
         enabled: j['enabled'] as bool? ?? true,
         label: j['label'] as String? ?? '',
         pushupsOverride: j['pushupsOverride'] as int?,
+        math: j['math'] as bool? ?? false,
         sound: j['sound'] as String? ?? 'classic',
         smartWakeMinutes: (j['smartWakeMinutes'] as num?)?.toInt() ?? 0,
         customSoundPath: j['customSoundPath'] as String?,

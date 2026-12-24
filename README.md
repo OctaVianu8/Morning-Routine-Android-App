@@ -25,6 +25,8 @@ Built with Flutter: Android today, iOS from the same codebase.
 - **Escape hatch** – if the camera can't see you (dark room, injury), a
   deliberately annoying math challenge unlocks after 60 s of ringing. Delay
   and problem count are configurable; it can be switched off for strict mode.
+- **Math instead** – each alarm can be stopped with math from the start; the
+  camera then never opens.
 - **Habits** – recommended checklist (pushups, water, make the bed, yogurt,
   5 minutes outside, …), custom habits, daily reminder notifications.
   Finishing the alarm ticks off "Do pushups" automatically. An evening

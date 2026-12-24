@@ -43,10 +43,10 @@ TestResult _judge({
     );
 
 List<bool?> _oks(TestResult r) =>
-    [for (final s in TestStep.values) r.checks[s]!.ok];
+    [for (final s in TestStep.of(math: false)) r.checks[s]!.ok];
 
 /// The app with a test due [due] from now, and what Android was asked.
-Future<(AppState, List<String>)> _load({Duration? due}) async {
+Future<(AppState, List<String>)> _load({Duration? due, bool math = false}) async {
   final calls = <String>[];
   const channel = MethodChannel('morning_glory/habits');
   final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -70,6 +70,7 @@ Future<(AppState, List<String>)> _load({Duration? due}) async {
       'testAlarmPending': [
         DateTime.now().add(due).toIso8601String(),
         '3',
+        if (math) 'math',
       ],
   });
   await TestAlarm.instance.load();
@@ -193,6 +194,44 @@ void main() {
     ], now);
     expect([t.id, t.sound, t.pushupsOverride], [testAlarmId, 'siren', 4]);
     expect(testAlarmLike([], now).pushupsOverride, isNull);
+  });
+
+  test('a test of a math alarm checks math, not the camera', () {
+    final t = testAlarmLike(
+        [AlarmConfig(id: 1, hour: 7, minute: 0, math: true)], _planned);
+    expect(t.math, isTrue);
+    expect(missedTest(_planned, math: true).checks.keys,
+        [TestStep.rang, TestStep.opened, TestStep.math]);
+  });
+
+  testWidgets('a math alarm never opens the camera', (tester) async {
+    final (app, _) = await _load(due: Duration.zero, math: true);
+    app.updateSettings(app.settings.copyWith(mathProblems: 1));
+    await _show(tester, app, const RingScreen(alarmId: testAlarmId), small: true);
+    expect(find.byType(PushupCameraView), findsNothing);
+    await tester.tap(find.text('Solve 1 math problem'));
+    await _step(tester);
+    final sum = tester
+        .widgetList<Text>(find.textContaining('×'))
+        .map((t) => RegExp(r'(\d+) × (\d+) \+ (\d+)').firstMatch(t.data!)!)
+        .single;
+    int n(int i) => int.parse(sum[i]!);
+    await tester.enterText(find.byType(TextField), '${n(1) * n(2) + n(3)}');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await _until(tester, find.byType(TestAlarmScreen));
+    final r = TestAlarm.instance.result!;
+    expect(r.checks[TestStep.math]!.ok, isTrue);
+    expect(r.checks, isNot(contains(TestStep.camera)));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a real alarm uses what it was set to', (tester) async {
+    final (app, _) = await _load();
+    app.upsertAlarm(app.alarms.single.copyWith(math: true));
+    await _show(tester, app, const RingScreen(alarmId: 1));
+    expect(find.byType(PushupCameraView), findsNothing);
+    expect(find.text('Solve 5 math problems'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   test('a cleanup leaves the test alone, unless a real alarm comes close',

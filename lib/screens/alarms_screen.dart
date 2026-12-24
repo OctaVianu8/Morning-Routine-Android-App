@@ -233,14 +233,16 @@ class _AlarmPlate extends StatelessWidget {
           const SizedBox(height: Space.s8),
           if (a.label.isNotEmpty) Text(a.label, style: secondary),
           _DaysLine(a.weekdays),
-          if (a.smartWakeMinutes > 0 || a.pushupsOverride != null)
+          if (a.smartWakeMinutes > 0 || a.math || a.pushupsOverride != null)
             Padding(
               padding: const EdgeInsets.only(top: Space.s4),
               child: Text(
                   [
                     if (a.smartWakeMinutes > 0)
                       'Smart wake ${a.smartWakeMinutes}${nbsp}min',
-                    if (a.pushupsOverride != null)
+                    if (a.math)
+                      'Math'
+                    else if (a.pushupsOverride != null)
                       '${a.pushupsOverride}${nbsp}pushups',
                   ].join(' \u00b7 '),
                   style: secondary),

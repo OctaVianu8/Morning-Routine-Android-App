@@ -56,6 +56,9 @@ class _RingScreenState extends State<RingScreen> {
   bool? _locked;
   bool _sawBody = false;
 
+  /// Stopped with math from the start: no camera.
+  late final bool _math;
+
   @override
   void initState() {
     super.initState();
@@ -66,6 +69,8 @@ class _RingScreenState extends State<RingScreen> {
         ? _app.settings.pushupTarget
         : (_test ? TestAlarm.instance.pushups : null) ??
             _app.pushupTargetFor(widget.alarmId);
+    _math = !widget.practice &&
+        (_test ? TestAlarm.instance.math : _alarm?.math ?? false);
     if (_test) {
       unawaited(HabitRunner.instance.ringInfo(testAlarmId).then((r) {
         _rangAt = r.rangAt;
@@ -90,7 +95,7 @@ class _RingScreenState extends State<RingScreen> {
       BriefingService.instance.prefetch(_app);
       final t = DateFormat.jm().format(_opened);
       TtsService.instance
-          .speak("Good morning! It's $t. Do $_target pushups to stop the alarm.");
+          .speak("Good morning! It's $t. ${_math ? 'Solve $_problems' : 'Do $_target pushups'} to stop the alarm.");
     }
   }
 
@@ -100,6 +105,11 @@ class _RingScreenState extends State<RingScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     super.dispose();
+  }
+
+  String get _problems {
+    final n = _app.settings.mathProblems;
+    return n == 1 ? '1 math problem' : '$n math problems';
   }
 
   /// Without permission to cover the lock screen, this screen exists but stays
@@ -128,6 +138,8 @@ class _RingScreenState extends State<RingScreen> {
       cameraProblem: _cameraProblem,
       sawBody: _sawBody,
       pushupsDone: pushupsDone,
+      math: _math,
+      mathDone: done && !pushupsDone,
     ));
     await AlarmScheduler.instance.stop(testAlarmId);
     if (done) {
@@ -283,7 +295,7 @@ class _RingScreenState extends State<RingScreen> {
                             fontSize: 16, color: Palette.textSecondary)),
                   const Spacer(),
                   // The camera view behind shows its error and button instead.
-                  if (!_cameraProblem) ...[
+                  if (!_cameraProblem && !_math) ...[
                     Plate(
                       color: Palette.deepest.withValues(alpha: 0.78),
                       padding: EdgeInsets.symmetric(
@@ -356,7 +368,14 @@ class _RingScreenState extends State<RingScreen> {
                   ],
                   const Spacer(),
                   // No camera means no pushups: never leave the alarm unstoppable.
-                  if (!widget.practice && _cameraProblem)
+                  if (_math)
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                          onPressed: _openMath,
+                          child: Text('Solve $_problems')),
+                    )
+                  else if (!widget.practice && _cameraProblem)
                     OutlinedButton(
                         onPressed: _openMath,
                         child: const Text('Solve math instead'))
@@ -380,7 +399,7 @@ class _RingScreenState extends State<RingScreen> {
       child: Scaffold(
         backgroundColor: Palette.deepest,
         body: Stack(fit: StackFit.expand, children: [
-          PushupCameraView(
+          if (!_math) PushupCameraView(
             onRep: _onRep,
             onPhase: (p) {
               if (p != PushupPhase.noBody) _sawBody = true;
