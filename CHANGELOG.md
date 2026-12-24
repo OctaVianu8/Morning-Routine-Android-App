@@ -1,5 +1,11 @@
 # What's new
 
+## 1.10.0 · 24 December 2026
+- **Gym:** a new habit, 3 times a week. Turn it on in Edit habits, then tap it on Today.
+- **Start workout:** say what you want to train and get a short list, one exercise for each part of a muscle. It learns what you do and in which order.
+- **Progress:** write down your best set of each exercise and see at once whether you went up, stayed the same or went down, with a chart for each exercise.
+- **Rest timer** that only buzzes.
+
 ## 1.9.0 · 24 December 2026
 - **Welcome:** a new install asks what you want help with and sets up just that.
 - **What this app can do:** a list of every feature in Settings, each one tap away.

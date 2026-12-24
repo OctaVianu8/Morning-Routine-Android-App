@@ -79,6 +79,12 @@ class Habit {
   /// The habit that is auto-completed when an alarm is dismissed with pushups.
   static const String pushupsId = 'pushups';
 
+  /// Opens the Gym screen, and is completed by the day's first exercise.
+  static const String gymId = 'gym';
+
+  static const gym = Habit(id: gymId, title: 'Gym', icon: 'fitness',
+      enabled: false, perWeek: 3, partOfDay: PartOfDay.afternoon);
+
   /// The ones a new install starts with.
   static const starters = {'water', 'bed'};
 
@@ -95,6 +101,7 @@ class Habit {
         blockedPackages: socialPackages, blockedSites: socialSites),
     const Habit(id: 'walk', title: 'Walk 1,000 steps', icon: 'walk', enabled: false,
         kind: HabitKind.steps, target: 1000, partOfDay: PartOfDay.afternoon),
+    gym,
   ];
 
   Habit copyWith({

@@ -74,6 +74,8 @@ Built with Flutter: Android today, iOS from the same codebase.
   streak.
 - **Weekly habits and timers** – habits for 1 to 6 days a week, and a countdown that
   ticks the habit when time is up.
+- **Gym** – an optional weekly habit: pick what to train, get a short list that learns your
+  exercises and their order, write down one best set each and see your progress. With a rest timer.
 - **Habit history** – a month calendar for each habit; tap the streak card.
 - **Morning briefing** – after the alarm stops (or on demand from the Today
   tab) the phone speaks a natural briefing composed from real data, no LLM:

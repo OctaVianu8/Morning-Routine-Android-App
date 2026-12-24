@@ -18,6 +18,7 @@ import '../widgets/permission_banner.dart';
 import '../widgets/runner_parts.dart';
 import '../widgets/streak_card.dart';
 import 'alarms_screen.dart';
+import 'gym_screen.dart';
 import 'habit_runner_routes.dart';
 import 'habits_edit_screen.dart';
 import 'ring_screen.dart';
@@ -209,6 +210,7 @@ class _HabitRow extends StatelessWidget {
     final done = dont == DontStatus.kept || state.isDone(habit.id);
     final timer = habit.kind == HabitKind.timer;
     final isPushups = habit.id == Habit.pushupsId;
+    final isGym = habit.id == Habit.gymId;
     // Interactive habits are earned in their runner, not ticked by hand.
     final runner = habit.kind.isInteractive && !habit.isDont;
     final attempt = state.activeAttempt;
@@ -223,7 +225,10 @@ class _HabitRow extends StatelessWidget {
     return InkWell(
       onTap: habit.isDont || (timer && (running || done))
           ? null
-          : runner
+          : isGym
+              ? () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const GymScreen()))
+              : runner
               ? () => openHabitRunner(context, habit)
               : () => onChanged(!done),
       child: ConstrainedBox(

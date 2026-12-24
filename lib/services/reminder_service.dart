@@ -368,6 +368,49 @@ class ReminderService {
     }
   }
 
+  static const restDoneId = 60001;
+
+  /// Buzzes at [at] without a sound, also with the screen off, and clears
+  /// itself. Never throws.
+  Future<void> scheduleRestDone(DateTime at) async {
+    try {
+      if (!_inited) await init();
+      if (!_inited) return;
+      await _plugin.zonedSchedule(
+        id: restDoneId,
+        title: 'Rest is over',
+        scheduledDate: tz.TZDateTime.from(at, tz.local),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'rest_timer',
+            'Gym rest timer',
+            channelDescription: 'Buzzes, without a sound, when your rest is over',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            playSound: false,
+            enableVibration: true,
+            vibrationPattern: Int64List.fromList([0, 400, 200, 400]),
+            timeoutAfter: 20000,
+          ),
+          iOS: const DarwinNotificationDetails(presentSound: false),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      );
+    } catch (e) {
+      debugPrint('ReminderService.scheduleRestDone failed: $e');
+    }
+  }
+
+  Future<void> cancelRestDone() async {
+    try {
+      if (!_inited) await init();
+      if (!_inited) return;
+      await _plugin.cancel(id: restDoneId);
+    } catch (e) {
+      debugPrint('ReminderService.cancelRestDone failed: $e');
+    }
+  }
+
   Future<void> cancelFocusDone() async {
     try {
       if (!_inited) await init();

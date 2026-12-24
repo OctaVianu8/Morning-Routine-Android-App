@@ -35,7 +35,7 @@ Future<AppState> _state(List<Habit> habits,
     {Map<String, Object> more = const {}}) async {
   SharedPreferences.setMockInitialValues({
     'habits': jsonEncode([for (final h in habits) h.toJson()]),
-    'habitsVersion': 2,
+    'habitsVersion': 3,
     ...more,
   });
   return AppState.load();

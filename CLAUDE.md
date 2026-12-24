@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (315 phone,
+- Always finish with `flutter analyze` clean and all tests green (338 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -166,6 +166,8 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Welcome** (`WelcomeScreen`, `AppState.welcoming`): the flag is set on the first start of a new install and is not in
   the backup. While it is true `syncAlarms` asks for no permissions. Tests that pump `MorningGloryApp` call
   `finishWelcome()` first. A new feature needs a row in `FeaturesScreen`.
+- **Gym** (`GymLog` in `gym_log.dart`, pure; `models/gym.dart`): the habit is `Habit.gymId`, ticked by the first entry of a day.
+  Change it only through `AppState.changeGym` / `logExercise`. Exercise ids and `MusclePart` names are saved: never rename one.
 - **Signing:** both apps are signed with the committed development key
   `android/keystore/dev.keystore` (password `android`, alias
   `androiddebugkey`). The Wear data layer only links apps with the same package
@@ -198,7 +200,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   WRITE_CALENDAR is declared. The app only reads, so `MainActivity` requests
   READ_CALENDAR itself over the `morning_glory/calendar` channel.
 - **Notification ids:** habit reminders use ids ≥ 100000, evening reminders
-  50000–50006, alarm checks 50010–50016, bedtime 50020–50027, interactive habits 60000–60099 (focus done = 60000), friend
+  50000–50006, alarm checks 50010–50016, bedtime 50020–50027, interactive habits 60000–60099 (focus done = 60000, gym rest = 60001), friend
   nudges 60100–60999, limit warning 61000, weekly review 61010. Don't `cancelAll()`.
 - **Notification icon:** use `ic_notification`, never the launcher icon: Android keeps
   only the outline, and the launcher icon's is a solid shape.
@@ -295,9 +297,13 @@ wake signal's outcome.
   10 minutes, or wait 3 days. The owner left a timer lock without any way out for later.
 - **1.8 (2026-12-24):** bedtime reminder (8 h, 30 min before, first alarm between 3:00 and noon; within 30 min
   of the alarm check they are one notification) and a backup to the account. Easy days after bad sleep and camera
-  habits were turned down. Gym checklist (sets and reps, ticks a weekly habit) comes in 1.10.
+  habits were turned down.
 - **1.9 (2026-12-24):** a welcome for new installs only: goals, setup of what was picked (water and bed start ticked),
-  permissions with reasons, sign-in last. Everything else is in Settings → What this app can do. Next: 1.10 gym.
+  permissions with reasons, sign-in last. Everything else is in Settings → What this app can do.
+- **1.10 gym (2026-12-24):** a habit, not a part of the app: off by default, one row on Today, no tab, never the headline. One entry
+  per exercise and day (best set: kg and reps), no sets to tick, no advice on what to lift. One exercise per part of a muscle, 7 at
+  most (3 to 12, configurable). It learns: last logged is suggested, left undone twice is replaced, "Don't suggest again" is final;
+  the order follows the user after 3 workouts. The rest timer only buzzes. Weights never go to friends.
 - **Limit editor:** one line per rule, "Off" when unused, and a sentence above Save that says what it does.
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
@@ -323,7 +329,7 @@ wake signal's outcome.
   local).
 - **Changelog:** every new version needs a part at the top of `CHANGELOG.md`, one line per feature in the user's words. Settings →
   What's new shows it and the GitHub release uses it; a test fails when it is missing.
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.9.0+10. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.10.0+11. Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and

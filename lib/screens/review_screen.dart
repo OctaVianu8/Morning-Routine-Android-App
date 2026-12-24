@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../design/components.dart';
+import '../models/habit.dart';
 import '../models/limit.dart';
 import '../services/app_state.dart';
 import '../services/habit_runner.dart';
@@ -9,6 +10,7 @@ import '../services/time_format.dart';
 import '../services/weekly_review.dart';
 import '../widgets/limit_sheets.dart';
 import '../widgets/usage_chart.dart';
+import 'gym_screen.dart';
 
 /// A week, the last seven days at first, and one thing worth changing.
 class ReviewScreen extends StatefulWidget {
@@ -181,6 +183,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
         children: [
           const SectionHeader('Habits', padding: header),
           ..._habits(app),
+          if (app.enabledHabits.any((h) => h.id == Habit.gymId))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(app.gymWeekText),
+              trailing: const Icon(Icons.chevron_right_sharp,
+                  color: Palette.textMuted),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const GymScreen())),
+            ),
           if (_loading)
             const Padding(
                 padding: EdgeInsets.only(top: Space.s24),

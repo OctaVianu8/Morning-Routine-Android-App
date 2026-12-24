@@ -9,6 +9,7 @@ import '../models/app_pairs.dart';
 import '../models/app_settings.dart';
 import '../models/habit.dart';
 import '../models/limit.dart';
+import 'gym_log.dart';
 import 'habit_logic.dart';
 import 'streaks.dart';
 
@@ -41,6 +42,7 @@ class AppState extends ChangeNotifier {
   static const _kHabitsVersion = 'habitsVersion';
   static const _kRestoring = 'restoring';
   static const _kWelcome = 'welcome';
+  static const _kGym = 'gym';
   static const _baseline = '0000-00-00';
 
   List<AlarmConfig> _alarms = [];
@@ -56,6 +58,7 @@ class AppState extends ChangeNotifier {
   Map<String, Set<String>> _weekly = {};
   // 'yyyy-MM-dd' -> "don't" habit -> when its time ends (ms), 0 once broken.
   Map<String, Map<String, int>> _dontRuns = {};
+  GymLog _gym = GymLog();
   String _freezesFrom = _baseline;
   // The streak goes through the whole history, so it is kept until that changes.
   (String, Streak)? _streak;
@@ -122,6 +125,7 @@ class AppState extends ChangeNotifier {
     _kFreezesFrom: (v) => DateTime.parse(v as String),
     _kBest: (v) => v as int,
     _kHabitsVersion: (v) => v as int,
+    _kGym: (v) => GymLog.decode(v as String),
   };
 
   static void _checkList(
@@ -155,7 +159,7 @@ class AppState extends ChangeNotifier {
   bool get damaged => _damaged.any(_backupKeys.containsKey);
 
   /// Whether the user set anything up here; a new install has nothing.
-  bool get hasOwnData => const [_kAlarms, _kHabits, _kLimits, _kSettings, _kDone, _kDonts]
+  bool get hasOwnData => const [_kAlarms, _kHabits, _kLimits, _kSettings, _kDone, _kDonts, _kGym]
       .any(_prefs.containsKey);
 
   /// Throws when any of [values] can't be used.
@@ -248,6 +252,7 @@ class AppState extends ChangeNotifier {
     _required = {};
     _weekly = {};
     _dontRuns = {};
+    _gym = GymLog();
     _load(_kBest, () => _best = _prefs.getInt(_kBest) ?? 0);
     _load(_kAlarms, () => _alarms = _readList(_kAlarms, AlarmConfig.fromJson) ?? []);
     _load(_kLimits, () => _limits = _readList(_kLimits, AppLimit.fromJson) ?? []);
@@ -290,6 +295,10 @@ class AppState extends ChangeNotifier {
       final raw = _prefs.getString(_kDonts);
       if (raw != null) _dontRuns = _parseDonts(raw);
     });
+    _load(_kGym, () {
+      final raw = _prefs.getString(_kGym);
+      if (raw != null) _gym = GymLog.decode(raw);
+    });
     // First run, or an update from a version that didn't record this.
     if (_required.isEmpty) _recordRequired(_baseline);
     final today = dayKey(clock());
@@ -300,14 +309,17 @@ class AppState extends ChangeNotifier {
     _upgradeHabits();
   }
 
-  /// 1.7 turned two ready-made habits into kinds of their own.
+  /// 1.7 turned two ready-made habits into kinds of their own; 1.10 added Gym.
   void _upgradeHabits() {
-    if ((_prefs.getInt(_kHabitsVersion) ?? 1) >= 2) return;
-    _prefs.setInt(_kHabitsVersion, 2);
+    final version = _prefs.getInt(_kHabitsVersion) ?? 1;
+    if (version >= 3) return;
+    _prefs.setInt(_kHabitsVersion, 3);
     if (!_prefs.containsKey(_kHabits) || _damaged.contains(_kHabits)) return;
     _habits = [
       for (final h in _habits)
-        if (h.id == 'nophone' &&
+        if (version >= 2)
+          h
+        else if (h.id == 'nophone' &&
             (h.kind == HabitKind.check || h.kind == HabitKind.focus))
           h.copyWith(
               kind: HabitKind.dont,
@@ -322,6 +334,7 @@ class AppState extends ChangeNotifier {
           h.copyWith(kind: HabitKind.timer, target: h.target ?? 5)
         else
           h,
+      if (!_habits.any((h) => h.id == Habit.gymId)) Habit.gym,
     ];
     _prefs.setString(_kHabits, jsonEncode(_habits.map((h) => h.toJson()).toList()));
     _recordRequired(dayKey(clock()));
@@ -729,6 +742,38 @@ class AppState extends ChangeNotifier {
       if (!met(monday)) return n;
       n++;
     }
+  }
+
+  // ---- gym ----
+
+  /// Only for reading; change it through [changeGym].
+  GymLog get gym => _gym;
+
+  String get today => dayKey(clock());
+
+  void changeGym(void Function(GymLog gym) change) {
+    change(_gym);
+    _prefs.setString(_kGym, _gym.encode());
+    notifyListeners();
+  }
+
+  /// Saves the best set of [id] for the workout of [day], which is yesterday's
+  /// once it goes past midnight. The first one ticks Gym on that day.
+  void logExercise(String id, String day, double? weight, int reps) {
+    final first = !_gym.trainedOn(day);
+    changeGym((g) => g.log(id, day, weight, reps, clock()));
+    if (first) _setDone(Habit.gymId, true, DateTime.parse(day));
+  }
+
+  /// "Gym 3 of 3 · 4 exercises up", for the week since Monday.
+  String get gymWeekText {
+    final up = _gym.upSince(dayKey(_monday(clock())));
+    final goal = _habits.where((h) => h.id == Habit.gymId).firstOrNull?.perWeek;
+    final done = doneThisWeek(Habit.gymId);
+    return [
+      goal == null ? 'Gym $done ${done == 1 ? 'time' : 'times'}' : 'Gym $done of $goal',
+      if (up > 0) '$up ${up == 1 ? 'exercise' : 'exercises'} up',
+    ].join(' · ');
   }
 
   // ---- "don't" habits ----

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/components.dart';
+import '../gym_screen.dart';
 import '../habit_history_screen.dart';
 import '../habits_edit_screen.dart';
 import '../home_shell.dart';
@@ -61,6 +62,9 @@ class FeaturesScreen extends StatelessWidget {
             row(Icons.local_fire_department_sharp, 'Streaks and freezes',
                 '5 full days in a row earn a freeze, which saves a missed day',
                 open(const HabitHistoryScreen())),
+            row(Icons.fitness_center_sharp, 'Gym',
+                'Suggests your exercises and shows whether you get stronger',
+                open(const GymScreen())),
           ]),
           const SectionHeader('Less phone time'),
           RowGroup(children: [

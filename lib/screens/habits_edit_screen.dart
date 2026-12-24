@@ -347,6 +347,8 @@ class _HabitSheetState extends State<_HabitSheet> {
               ],
             ),
             ],
+            // Gym is ticked by its own screen, so it has no other type.
+            if (existing?.id != Habit.gymId) ...[
             const SizedBox(height: Space.s16),
             DropdownButtonFormField<HabitKind>(
               initialValue: _kind,
@@ -368,6 +370,7 @@ class _HabitSheetState extends State<_HabitSheet> {
                 });
               },
             ),
+            ],
             if (_kind.isInteractive) ...[
               const SizedBox(height: Space.s12),
               TextField(
@@ -473,7 +476,9 @@ class _HabitSheetState extends State<_HabitSheet> {
             const SizedBox(height: Space.s16),
             Row(
               children: [
-                if (existing != null && existing.id != Habit.pushupsId)
+                if (existing != null &&
+                    existing.id != Habit.pushupsId &&
+                    existing.id != Habit.gymId)
                   TextButton.icon(
                     icon: const Icon(Icons.delete_sharp),
                     label: const Text('Delete'),
