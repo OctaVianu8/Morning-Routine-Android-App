@@ -7,6 +7,7 @@ import '../services/app_state.dart';
 import '../services/habit_runner.dart';
 import '../design/components.dart';
 import '../services/time_format.dart';
+import '../widgets/skip_row.dart';
 import 'alarm_edit_screen.dart';
 import 'notes_screen.dart';
 
@@ -136,7 +137,9 @@ class AlarmsScreen extends StatelessWidget {
                     ? next.difference(now)
                     : null,
                 onTap: () => openEditor(context, existing: a),
-                onToggle: (v) => app.upsertAlarm(a.copyWith(enabled: v)),
+                onToggle: (v) => app.upsertAlarm(
+                    // Turned on by hand means it should ring.
+                    a.copyWith(enabled: v, clearQuiet: v)),
               ),
             ),
           ),
@@ -233,6 +236,8 @@ class _AlarmPlate extends StatelessWidget {
           const SizedBox(height: Space.s8),
           if (a.label.isNotEmpty) Text(a.label, style: secondary),
           _DaysLine(a.weekdays),
+          if (a.enabled && (isNext || a.skippedAfter(DateTime.now()) != null))
+            SkipRow(a),
           if (a.smartWakeMinutes > 0 || a.math || a.pushupsOverride != null)
             Padding(
               padding: const EdgeInsets.only(top: Space.s4),

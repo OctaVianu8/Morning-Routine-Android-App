@@ -7,6 +7,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/app_settings.dart';
+import '../models/day_break.dart';
 import '../models/habit.dart';
 import 'app_state.dart';
 import 'evening_plan.dart';
@@ -124,7 +125,8 @@ class ReminderService {
     return 100000 + h % 2000000000;
   }
 
-  Future<void> syncHabits(List<Habit> habits) async {
+  /// During a break that ends on [breakEnd] they start again the day after it.
+  Future<void> syncHabits(List<Habit> habits, {DateTime? breakEnd}) async {
     try {
       if (!_inited) await init();
       if (!_inited) return;
@@ -147,6 +149,22 @@ class ReminderService {
         final m = h.reminderMinutes;
         if (!h.enabled || m == null) continue;
         try {
+          if (breakEnd != null) {
+            // A repeating one would start tomorrow, so the first week after the
+            // break is planned day by day. Opening the app then repeats again.
+            for (var i = 1; i <= 7; i++) {
+              await _plugin.zonedSchedule(
+                id: _idFor('${h.id}#$i'),
+                title: h.title,
+                body: 'Time for your morning habit',
+                scheduledDate: tz.TZDateTime(tz.local, breakEnd.year,
+                    breakEnd.month, breakEnd.day + i, m ~/ 60, m % 60),
+                notificationDetails: details,
+                androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              );
+            }
+            continue;
+          }
           var when = tz.TZDateTime(
               tz.local, now.year, now.month, now.day, m ~/ 60, m % 60);
           if (!when.isAfter(now)) {
@@ -184,6 +202,7 @@ class ReminderService {
         isTodayPerfect: app.isPerfectDay(now),
         remaining: app.dailyHabits.length - app.doneCount(),
         streak: app.streak,
+        onBreak: app.onBreak,
       );
       for (var i = 0; i < eveningDays; i++) {
         await _plugin.cancel(id: eveningIdBase + i);
@@ -232,8 +251,13 @@ class ReminderService {
       if (!_inited) return;
       final use24h = PlatformDispatcher.instance.alwaysUse24HourFormat;
       final s = app.settings;
+      final now = DateTime.now();
+      final pause = app.currentBreak;
       final plan = planNight(
-        now: DateTime.now(),
+        now: now,
+        startDay: pause == null || pause.ring
+            ? 0
+            : (pause.to.difference(dayOf(now)).inHours / 24).round(),
         checkEnabled: s.alarmCheckEnabled,
         checkMinutes: s.alarmCheckMinutes,
         sleepMinutes: s.bedtimeEnabled ? s.sleepMinutes : null,

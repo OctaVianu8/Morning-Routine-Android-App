@@ -17,6 +17,7 @@ import '../widgets/briefing_button.dart';
 import '../widgets/old_app_banner.dart';
 import '../widgets/permission_banner.dart';
 import '../widgets/runner_parts.dart';
+import '../widgets/skip_row.dart';
 import '../widgets/streak_card.dart';
 import 'alarms_screen.dart';
 import 'gym_screen.dart';
@@ -152,7 +153,8 @@ class _NextAlarmCard extends StatelessWidget {
     }
     if (next == null || alarm == null) {
       return Plate(
-        child: Row(children: [
+        child: Column(children: [
+          Row(children: [
           const Icon(Icons.alarm_sharp, size: 24, color: Palette.textSecondary),
           const SizedBox(width: Space.s16),
           Expanded(
@@ -162,10 +164,17 @@ class _NextAlarmCard extends StatelessWidget {
             onPressed: () => AlarmsScreen.openEditor(context),
             child: const Text('Add alarm'),
           ),
+          ]),
+          const BreakRow(),
         ]),
       );
     }
     final a = alarm;
+    // Any that would have rung first, or the next one.
+    final silent = alarms
+        .where((x) => x.enabled && x.skippedAfter(now) != null)
+        .firstOrNull;
+    final far = next.isAfter(DateTime(now.year, now.month, now.day + 2));
     final meta = [
       if (a.label.trim().isNotEmpty) a.label.trim(),
       if (a.smartWakeMinutes > 0) 'Smart wake ${a.smartWakeMinutes}${nbsp}min',
@@ -173,7 +182,8 @@ class _NextAlarmCard extends StatelessWidget {
     return Plate.accent(
       onTap: () => AlarmsScreen.openEditor(context, existing: a),
       semanticLabel: 'Next alarm, edit',
-      child: Row(children: [
+      child: Column(children: [
+       Row(children: [
         const Icon(Icons.alarm_sharp, size: 24, color: Palette.textSecondary),
         const SizedBox(width: Space.s16),
         Expanded(
@@ -186,7 +196,10 @@ class _NextAlarmCard extends StatelessWidget {
                 Text(meta, style: tt.bodyMedium),
               ],
               const SizedBox(height: Space.s4),
-              Text('in ${durationText(next.difference(now))}',
+              Text(
+                  far
+                      ? formatNearDay(next)
+                      : 'in ${durationText(next.difference(now))}',
                   style: tt.bodyMedium?.copyWith(
                       color: Palette.textSecondary,
                       fontFeatures: TypeScale.tabular)),
@@ -194,6 +207,10 @@ class _NextAlarmCard extends StatelessWidget {
           ),
         ),
         const Icon(Icons.chevron_right_sharp, color: Palette.textMuted),
+      ]),
+        if (context.watch<AppState>().currentBreak?.ring ?? false)
+          const BreakRow(),
+        SkipRow(silent ?? a),
       ]),
     );
   }

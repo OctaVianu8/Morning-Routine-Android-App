@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/alarm_config.dart';
 import '../models/app_pairs.dart';
 import '../models/app_settings.dart';
+import '../models/day_break.dart';
 import '../models/habit.dart';
 import '../models/limit.dart';
 import 'gym_log.dart';
@@ -43,6 +44,7 @@ class AppState extends ChangeNotifier {
   static const _kRestoring = 'restoring';
   static const _kWelcome = 'welcome';
   static const _kGym = 'gym';
+  static const _kBreaks = 'breaks';
   static const _baseline = '0000-00-00';
 
   List<AlarmConfig> _alarms = [];
@@ -59,6 +61,8 @@ class AppState extends ChangeNotifier {
   // 'yyyy-MM-dd' -> "don't" habit -> when its time ends (ms), 0 once broken.
   Map<String, Map<String, int>> _dontRuns = {};
   GymLog _gym = GymLog();
+  // Oldest first; past ones stay, because the streaks are counted again.
+  List<DayBreak> _breaks = [];
   String _freezesFrom = _baseline;
   // The streak goes through the whole history, so it is kept until that changes.
   (String, Streak)? _streak;
@@ -126,6 +130,7 @@ class AppState extends ChangeNotifier {
     _kBest: (v) => v as int,
     _kHabitsVersion: (v) => v as int,
     _kGym: (v) => GymLog.decode(v as String),
+    _kBreaks: (v) => _checkList(v, DayBreak.fromJson),
   };
 
   static void _checkList(
@@ -253,6 +258,8 @@ class AppState extends ChangeNotifier {
     _weekly = {};
     _dontRuns = {};
     _gym = GymLog();
+    _breaks = [];
+    _load(_kBreaks, () => _breaks = _readList(_kBreaks, DayBreak.fromJson) ?? []);
     _load(_kBest, () => _best = _prefs.getInt(_kBest) ?? 0);
     _load(_kAlarms, () => _alarms = _readList(_kAlarms, AlarmConfig.fromJson) ?? []);
     _load(_kLimits, () => _limits = _readList(_kLimits, AppLimit.fromJson) ?? []);
@@ -429,6 +436,14 @@ class AppState extends ChangeNotifier {
     _saveAlarms();
   }
 
+  /// Leaves out the next ring of [a]. One that doesn't repeat is turned off.
+  void skipNext(AlarmConfig a) => upsertAlarm(a.repeats
+      ? a.copyWith(quietUntil: a.nextOccurrence(clock()))
+      : a.copyWith(enabled: false));
+
+  void undoSkip(AlarmConfig a) =>
+      upsertAlarm(a.copyWith(clearQuiet: true));
+
   void _saveAlarms() {
     _prefs.setString(_kAlarms, jsonEncode(_alarms.map((a) => a.toJson()).toList()));
     notifyListeners();
@@ -438,6 +453,76 @@ class AppState extends ChangeNotifier {
   /// Pushups required for the given alarm (falls back to the global target).
   int pushupTargetFor(int alarmId) =>
       alarmById(alarmId)?.pushupsOverride ?? _settings.pushupTarget;
+
+  // ---- breaks ----
+
+  bool onBreak(DateTime day) => _breaks.any((b) => b.covers(day));
+
+  DayBreak? get currentBreak =>
+      _breaks.where((b) => b.covers(clock())).firstOrNull;
+
+  /// The first day a new break can start on: today, or some days after the
+  /// last one.
+  DateTime get breakAllowedFrom {
+    final today = dayOf(clock());
+    final next = _breaks.lastOrNull?.nextFrom;
+    return next != null && next.isAfter(today) ? next : today;
+  }
+
+  /// Starts a break today, or changes the one that is going on.
+  void setBreak(DateTime lastDay, {required bool ring}) {
+    final now = clock();
+    final old = currentBreak;
+    if (old == null && breakAllowedFrom.isAfter(now)) return;
+    final from = old?.from ?? now;
+    final latest = DayBreak(from, from, ring: ring).latestEnd;
+    final to = lastDay.isAfter(latest) ? latest : lastDay;
+    if (dayOf(to).isBefore(dayOf(now))) return;
+    final next = DayBreak(from, to, ring: ring);
+    _breaks = [
+      for (final b in _breaks)
+        if (b != old) b,
+      next,
+    ];
+    _saveBreaks(old, next);
+  }
+
+  /// Today is a normal day again. The days before stay covered.
+  void endBreak() {
+    final old = currentBreak;
+    if (old == null) return;
+    final yesterday = dayOf(clock(), -1);
+    _breaks = [
+      for (final b in _breaks)
+        if (b != old)
+          b
+        else if (!yesterday.isBefore(old.from))
+          DayBreak(old.from, yesterday, ring: old.ring),
+    ];
+    _saveBreaks(old, null);
+  }
+
+  void _saveBreaks(DayBreak? old, DayBreak? next) {
+    final before = old?.quietUntil, after = next?.quietUntil;
+    _alarms = [
+      for (final a in _alarms)
+        if (!a.repeats)
+          a
+        else if (after != null &&
+            (a.quietUntil == before || !(a.quietUntil?.isAfter(after) ?? false)))
+          a.copyWith(quietUntil: after)
+        else if (before != null && a.quietUntil == before)
+          a.copyWith(clearQuiet: true)
+        else
+          a,
+    ];
+    _streak = null;
+    _prefs.setString(
+        _kBreaks, jsonEncode([for (final b in _breaks) b.toJson()]));
+    _saveAlarms();
+    onHabitsChanged?.call();
+    onEveningInputsChanged?.call();
+  }
 
   // ---- limits ----
 
@@ -696,7 +781,8 @@ class AppState extends ChangeNotifier {
         today: now,
         freezesFrom: _freezesFrom,
         dayKey: dayKey,
-        isFull: isPerfectDay);
+        isFull: isPerfectDay,
+        onBreak: onBreak);
     _streak = (key, s);
     return s;
   }
@@ -729,7 +815,7 @@ class AppState extends ChangeNotifier {
   int doneThisWeek(String id) => _doneInWeek(id, _monday(clock()));
 
   /// Weeks in a row that met their goal, each judged by the goal it ended with.
-  /// This week counts once it does.
+  /// This week counts once it does. A week with a break in it can't end them.
   int weeksInARow(String id) {
     bool met(DateTime monday) {
       final sunday = DateTime(monday.year, monday.month, monday.day + 6);
@@ -744,8 +830,11 @@ class AppState extends ChangeNotifier {
     var n = met(monday) ? 1 : 0;
     while (true) {
       monday = DateTime(monday.year, monday.month, monday.day - 7);
-      if (!met(monday)) return n;
-      n++;
+      if (met(monday)) {
+        n++;
+      } else if (![for (var i = 0; i < 7; i++) dayOf(monday, i)].any(onBreak)) {
+        return n;
+      }
     }
   }
 
@@ -783,8 +872,10 @@ class AppState extends ChangeNotifier {
 
   // ---- "don't" habits ----
 
-  /// The ones an alarm turned off now should start: once a day each.
+  /// The ones an alarm turned off now should start: once a day each, and none
+  /// on a break.
   List<Habit> dontsToStart() {
+    if (currentBreak != null) return const [];
     final runs = _dontRuns[dayKey(clock())] ?? const {};
     return [
       for (final h in enabledHabits)
@@ -891,7 +982,8 @@ class AppState extends ChangeNotifier {
     if (isDone(h.id, day)) return DayMark.done;
     if (_isUnknown(day) ||
         dayKey(day).compareTo(dayKey(clock())) >= 0 ||
-        !_requiredOn(day).contains(h.id)) {
+        !_requiredOn(day).contains(h.id) ||
+        onBreak(day)) {
       return DayMark.none;
     }
     return isFrozen(day) ? DayMark.frozen : DayMark.missed;

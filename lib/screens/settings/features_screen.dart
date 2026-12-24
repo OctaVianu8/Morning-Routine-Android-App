@@ -12,6 +12,7 @@ import '../usage_screen.dart';
 import '../welcome_screen.dart';
 import 'backup_screen.dart';
 import 'reminders_screen.dart';
+import 'break_screen.dart';
 import 'smart_watch_screen.dart';
 import 'voice_briefing_screen.dart';
 import 'test_alarm_screen.dart';
@@ -68,6 +69,9 @@ class FeaturesScreen extends StatelessWidget {
             row(Icons.local_fire_department_sharp, Topic.you, 'Streaks and freezes',
                 '5 full days in a row earn a freeze, which saves a missed day',
                 open(const HabitHistoryScreen())),
+            row(Icons.pause_sharp, Topic.you, 'Take a break',
+                'Ill or away: up to 14 days that cost no streak',
+                open(const BreakScreen())),
             row(Icons.fitness_center_sharp, Topic.you, 'Gym',
                 'Suggests your exercises and shows whether you get stronger',
                 open(const GymScreen())),

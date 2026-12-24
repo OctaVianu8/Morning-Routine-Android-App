@@ -71,6 +71,8 @@ Built with Flutter: Android today, iOS from the same codebase.
   tab shows an animated flame, the last seven days, your best streak and the
   next milestone (3, 7, 14, 30, …); completing the routine triggers a confetti
   celebration with sound, haptics and voice.
+- **Skip and breaks** – skip the next alarm with one tap, or take a break of up to 14 days
+  when you are ill or away: missed days cost no streak and alarms can be silent.
 - **Streak freezes** – 5 full days in a row earn one, 3 at most. A missed day uses one
   by itself, so the streak stays.
 - **Block apps after alarm** – "no social media for 30 minutes" starts when you turn the alarm

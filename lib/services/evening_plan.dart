@@ -22,6 +22,7 @@ const eveningPayload = 'open_today';
 ///
 /// Today is planned only if it is not perfect yet and [minutes] is still ahead
 /// of [now]. Future days get a generic body since nothing is known about them.
+/// Days [onBreak] are left out, and as many are planned after them.
 List<PlannedReminder> planEveningReminders({
   required DateTime now,
   required bool enabled,
@@ -29,24 +30,27 @@ List<PlannedReminder> planEveningReminders({
   required bool isTodayPerfect,
   required int remaining,
   required int streak,
+  bool Function(DateTime)? onBreak,
 }) {
   if (!enabled) return const [];
   const title = 'Did you do your routine today?';
   final out = <PlannedReminder>[];
-  for (var i = 0; i < eveningDays; i++) {
+  for (var i = 0, n = 0; n < eveningDays; i++) {
     final when = DateTime(now.year, now.month, now.day + i, minutes ~/ 60, minutes % 60);
+    if (onBreak?.call(when) ?? false) continue;
+    final id = eveningIdBase + n++;
     if (!when.isAfter(now)) continue;
     if (i == 0 && isTodayPerfect) continue;
     final String body;
     if (i == 0) {
-      final n = remaining < 1 ? 1 : remaining;
-      body = '$n ${n == 1 ? 'habit' : 'habits'} not ticked yet. Tap to log '
-          '${n == 1 ? 'it' : 'them'}'
+      final left = remaining < 1 ? 1 : remaining;
+      body = '$left ${left == 1 ? 'habit' : 'habits'} not ticked yet. Tap to log '
+          '${left == 1 ? 'it' : 'them'}'
           '${streak > 0 ? ' and keep your $streak-day streak' : ''}.';
     } else {
       body = 'Tap to tick off today\'s routine and keep your streak going.';
     }
-    out.add(PlannedReminder(eveningIdBase + i, when, title, body));
+    out.add(PlannedReminder(id, when, title, body));
   }
   return out;
 }
@@ -63,7 +67,8 @@ const nightMergeMinutes = 30;
 
 /// Pure planner for the night: the look at the next alarm, [eveningDays] ahead,
 /// and when to go to bed for [sleepMinutes] of sleep (null = off), said
-/// [leadMinutes] before. [clock] writes a time.
+/// [leadMinutes] before. [clock] writes a time. Starts [startDay] days ahead: a
+/// break without alarms needs none of it before its last evening.
 List<PlannedReminder> planNight({
   required DateTime now,
   required bool checkEnabled,
@@ -72,18 +77,20 @@ List<PlannedReminder> planNight({
   int leadMinutes = 30,
   required List<AlarmConfig> alarms,
   required String Function(DateTime) clock,
+  int startDay = 0,
 }) {
   // Starts yesterday, and past ones are only dropped at the end: a reminder
   // that already came with last night's check must not come again.
   final checks = [
     if (checkEnabled)
-      for (var i = -1; i < eveningDays; i++)
-        _alarmCheck(now, i, checkMinutes, alarms, clock),
+      for (var i = startDay == 0 ? -1 : 0; i < eveningDays; i++)
+        _alarmCheck(now, startDay + i, alarmCheckIdBase + i, checkMinutes,
+            alarms, clock),
   ];
   final out = <PlannedReminder>[];
   if (sleepMinutes != null) {
     for (var i = 0; i <= eveningDays; i++) {
-      final ring = _morningAlarm(now, i, alarms);
+      final ring = _morningAlarm(now, startDay + i, alarms);
       if (ring == null) continue;
       final bed = ring.subtract(Duration(minutes: sleepMinutes));
       final when = bed.subtract(Duration(minutes: leadMinutes));
@@ -124,7 +131,8 @@ DateTime? _morningAlarm(DateTime now, int i, List<AlarmConfig> alarms) {
     final t = DateTime(day.year, day.month, day.day, a.hour, a.minute);
     // One that doesn't repeat only rings once, counted from now.
     final rings = a.repeats
-        ? a.weekdays.contains(t.weekday) && t.isAfter(now)
+        ? t.isAfter(now) &&
+            a.nextOccurrence(t.subtract(const Duration(seconds: 1))) == t
         : a.nextOccurrence(now) == t;
     if (rings && (first == null || t.isBefore(first))) first = t;
   }
@@ -132,7 +140,7 @@ DateTime? _morningAlarm(DateTime now, int i, List<AlarmConfig> alarms) {
 }
 
 /// Names what rings in the 24 hours after the check [i] days ahead.
-PlannedReminder _alarmCheck(DateTime now, int i, int minutes,
+PlannedReminder _alarmCheck(DateTime now, int i, int id, int minutes,
     List<AlarmConfig> alarms, String Function(DateTime) clock) {
   final when =
       DateTime(now.year, now.month, now.day + i, minutes ~/ 60, minutes % 60);
@@ -145,11 +153,16 @@ PlannedReminder _alarmCheck(DateTime now, int i, int minutes,
         a.nextOccurrence(a.repeats ? when : now),
   ].where((t) => t.isAfter(when) && !t.isAfter(end)).toSet().toList()
     ..sort();
+  final skipped = alarms.any((a) =>
+      a.enabled && !(a.skippedAfter(when)?.isAfter(end) ?? true));
   return rings.isEmpty
-      ? PlannedReminder(alarmCheckIdBase + i, when,
-          'No alarm set for the morning', 'Tap to set one.')
+      ? skipped
+          ? PlannedReminder(id, when, 'No alarm in the morning',
+              'You skipped it. Tap to change that.')
+          : PlannedReminder(
+              id, when, 'No alarm set for the morning', 'Tap to set one.')
       : PlannedReminder(
-          alarmCheckIdBase + i,
+          id,
           when,
           '${rings.length == 1 ? 'Next alarm' : 'Next alarms'}: ${rings.map(clock).join(', ')}',
           'Is that right for tomorrow? Tap to change it.');

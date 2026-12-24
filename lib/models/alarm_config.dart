@@ -18,6 +18,7 @@ class AlarmConfig {
     this.smartWakeMinutes = 0,
     this.customSoundPath,
     this.customSoundName,
+    this.quietUntil,
   }) : weekdays = weekdays ?? <int>{};
 
   /// Positive, stable, < 2^31 (used as the platform alarm id).
@@ -50,6 +51,10 @@ class AlarmConfig {
   /// Original file name of the custom sound, for display only.
   final String? customSoundName;
 
+  /// Silent up to and including this time: the ring that was skipped, or the
+  /// end of a break. Everything that asks for the next ring follows it.
+  final DateTime? quietUntil;
+
   bool get hasCustomSound => customSoundPath != null && customSoundPath!.isNotEmpty;
 
   static const Map<String, String> alarmSounds = {
@@ -78,6 +83,17 @@ class AlarmConfig {
 
   /// Next time this alarm should ring strictly after [now].
   DateTime nextOccurrence(DateTime now) {
+    final quiet = quietUntil;
+    return _after(repeats && quiet != null && quiet.isAfter(now) ? quiet : now);
+  }
+
+  /// The ring after [now] that stays silent; null when it isn't.
+  DateTime? skippedAfter(DateTime now) {
+    final t = _after(now);
+    return t == nextOccurrence(now) ? null : t;
+  }
+
+  DateTime _after(DateTime now) {
     var t = DateTime(now.year, now.month, now.day, hour, minute);
     for (var i = 0; i < 8; i++) {
       if (t.isAfter(now) && (weekdays.isEmpty || weekdays.contains(t.weekday))) {
@@ -103,6 +119,8 @@ class AlarmConfig {
     String? customSoundPath,
     String? customSoundName,
     bool clearCustomSound = false,
+    DateTime? quietUntil,
+    bool clearQuiet = false,
   }) =>
       AlarmConfig(
         id: id,
@@ -120,6 +138,7 @@ class AlarmConfig {
             clearCustomSound ? null : (customSoundPath ?? this.customSoundPath),
         customSoundName:
             clearCustomSound ? null : (customSoundName ?? this.customSoundName),
+        quietUntil: clearQuiet ? null : (quietUntil ?? this.quietUntil),
       );
 
   Map<String, dynamic> toJson() => {
@@ -135,6 +154,7 @@ class AlarmConfig {
         'smartWakeMinutes': smartWakeMinutes,
         'customSoundPath': customSoundPath,
         'customSoundName': customSoundName,
+        'quietUntil': quietUntil?.toIso8601String(),
       };
 
   factory AlarmConfig.fromJson(Map<String, dynamic> j) => AlarmConfig(
@@ -150,5 +170,6 @@ class AlarmConfig {
         smartWakeMinutes: (j['smartWakeMinutes'] as num?)?.toInt() ?? 0,
         customSoundPath: j['customSoundPath'] as String?,
         customSoundName: j['customSoundName'] as String?,
+        quietUntil: DateTime.tryParse(j['quietUntil'] as String? ?? ''),
       );
 }

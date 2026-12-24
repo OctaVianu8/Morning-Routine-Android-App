@@ -10,6 +10,7 @@ typedef Streak = ({int streak, int freezes, Set<String> frozen, int toNext});
 
 /// Goes through every day from [first] to [today]. A full day grows the streak;
 /// a missed one uses a freeze, or ends it. Today counts only once it is full.
+/// A missed day [onBreak] changes nothing.
 /// Days before [freezesFrom] neither earn nor use freezes.
 Streak countStreak({
   required DateTime first,
@@ -17,6 +18,7 @@ Streak countStreak({
   required String freezesFrom,
   required String Function(DateTime) dayKey,
   required bool Function(DateTime) isFull,
+  bool Function(DateTime)? onBreak,
 }) {
   var streak = 0, freezes = 0, inARow = 0;
   final frozen = <String>{};
@@ -32,7 +34,7 @@ Streak countStreak({
         inARow = 0;
         if (freezes < maxFreezes) freezes++;
       }
-    } else if (d != end) {
+    } else if (d != end && !(onBreak?.call(d) ?? false)) {
       inARow = 0;
       if (counts && streak > 0 && freezes > 0) {
         freezes--;

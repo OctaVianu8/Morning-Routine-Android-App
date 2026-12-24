@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -185,6 +186,11 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     final app = context.read<AppState>();
     final e = widget.existing;
     final useCustom = _sound == _customKey && _customPath != null;
+    // A new time or new days are meant to ring; only a break goes on.
+    final sameTime = e != null &&
+        e.hour == _time.hour &&
+        e.minute == _time.minute &&
+        setEquals(e.weekdays, _days);
     final alarm = AlarmConfig(
       id: _alarmId,
       hour: _time.hour,
@@ -198,6 +204,11 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
       smartWakeMinutes: _smart,
       customSoundPath: useCustom ? _customPath : null,
       customSoundName: useCustom ? _customName : null,
+      quietUntil: sameTime
+          ? e.quietUntil
+          : e == null
+              ? null
+              : app.currentBreak?.quietUntil,
     );
     app.upsertAlarm(alarm);
     _saved = true;

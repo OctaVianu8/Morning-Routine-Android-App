@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (381 phone,
+- Always finish with `flutter analyze` clean and all tests green (395 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -255,6 +255,10 @@ wake signal's outcome.
   in Settings, so the alarm can always be stopped.
 - **Dark room (2026-12-24):** `LightCheck` measures the camera's picture; dark for 2 s while no pushup position is seen
   shows a hint asking for light, and at an alarm also says it once. The owner tried its thresholds on the phone: they work.
+- **Skip and breaks (2026-12-24):** both are `AlarmConfig.quietUntil`; ask `nextOccurrence` for the next ring, never the hour and weekdays.
+  A break (`DayBreak`, 14 days at most, 7 normal days between two) starts today, never in the past. A missed day changes nothing, a full
+  one counts, "don't" habits don't start, a week with a break can't end a weekly streak. Limits and Shield stay on. One-time alarms
+  still ring. A repeating notification can't start later, so reminders after a break are planned one by one (`syncHabits`).
 - **Pushups or math (2026-12-24):** `AlarmConfig.math`, per alarm; with it `RingScreen` never opens the camera and nothing asks for that
   permission. When no enabled alarm uses pushups any more, the editor offers to turn the Pushups habit off. The welcome suggests half of
   what someone can do in a row (`suggestedPushups`, 3 to 20) and makes it the default. Knee pushups count.

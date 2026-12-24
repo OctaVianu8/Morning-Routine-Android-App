@@ -83,7 +83,9 @@ Future<void> main() async {
   state.addListener(syncWeekly);
   state.onAlarmsChanged = syncAlarms;
   state.onLimitsChanged = syncLimits;
-  state.onHabitsChanged = () => ReminderService.instance.syncHabits(state.habits);
+  Future<void> syncHabits() => ReminderService.instance
+      .syncHabits(state.habits, breakEnd: state.currentBreak?.to);
+  state.onHabitsChanged = syncHabits;
   state.onEveningInputsChanged = () => ReminderService.instance.syncEvening(state);
 
   state.addListener(() => SocialService.instance.scheduleStatusPush(state));
@@ -93,7 +95,7 @@ Future<void> main() async {
   unawaited(syncAlarms());
   syncLimits();
   unawaited(applyDueChanges(state));
-  unawaited(ReminderService.instance.syncHabits(state.habits));
+  unawaited(syncHabits());
   unawaited(ReminderService.instance.syncEvening(state));
   syncWeekly();
   unawaited(PermissionStatusService.instance.refresh());
@@ -163,6 +165,8 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
     unawaited(WearService.instance.syncPlan(app.alarms, dryRun: app.settings.smartWakeDryRun));
     unawaited(ReminderService.instance.syncEvening(app));
     unawaited(ReminderService.instance.syncNight(app));
+    // After a break they repeat daily again.
+    app.onHabitsChanged?.call();
     unawaited(PermissionStatusService.instance.refresh());
     SocialService.instance.scheduleStatusPush(app);
   }

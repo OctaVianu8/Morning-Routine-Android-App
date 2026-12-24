@@ -10,6 +10,7 @@ import '../services/social/social_service.dart';
 import 'settings/account_screen.dart';
 import 'settings/alarm_dismissal_screen.dart';
 import 'settings/backup_screen.dart';
+import 'settings/break_screen.dart';
 import 'settings/features_screen.dart';
 import 'settings/permissions_screen.dart';
 import 'settings/reminders_screen.dart';
@@ -72,6 +73,16 @@ class SettingsScreen extends StatelessWidget {
                 ? formatMinutesOfDay(context, st.eveningReminderMinutes)
                 : 'Off',
             onTap: () => _open(context, const RemindersScreen()),
+          ),
+          NavRow(
+            icon: Icons.pause_sharp,
+            tint: Topic.you,
+            title: 'Take a break',
+            value: switch (context.watch<AppState>().currentBreak) {
+              final b? => 'Until ${formatNearDay(b.to)}',
+              null => null,
+            },
+            onTap: () => _open(context, const BreakScreen()),
           ),
           NavRow(
             icon: Icons.watch_sharp,
