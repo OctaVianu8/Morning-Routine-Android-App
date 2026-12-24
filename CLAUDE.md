@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (365 phone,
+- Always finish with `flutter analyze` clean and all tests green (372 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -119,7 +119,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Limits:** Android owns the rules and counting (`LimitRules`, `UsageClock`,
   `LimitStore`), Dart only shows them; contract in
   `docs/superpowers/specs/2026-12-23-limits-and-websites-design.md`. Android unit
-  tests (52): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
+  tests (56): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
   and `normalizeSite` (Dart) must match. The `usage` prefs file is excluded from
   backups; keep it that way.
 - **Presets are data** (`AppState.limitPresets`, defaults in `limit.dart`): the owner
@@ -164,6 +164,9 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Backup** (`BackupService`, `backups/{uid}`): a backup is only replaced by the phone that last saved or
   restored it (`rev`); anything else becomes a `question`. A new saved value belongs in `AppState._backupKeys`.
   Never add Shield keywords, morning notes or usage. Firm and Locked limits on the phone survive a restore.
+- **Saved file** (`SavedFile`, Settings → Backup): everything, also what the account backup leaves out, encrypted by Android
+  (`SealedFile.kt`; never change its format, a test opens the first one). Loading adds notes, usage and Shield rules to what is
+  there and must never make anything easier (`mergeShield`, `Day.raiseTo`). A new saved value goes here too.
 - **Welcome** (`WelcomeScreen`, `AppState.welcoming`): the flag is set on the first start of a new install and is not in
   the backup. While it is true `syncAlarms` asks for no permissions. Tests that pump `MorningGloryApp` call
   `finishWelcome()` first. A new feature needs a row in `FeaturesScreen`.

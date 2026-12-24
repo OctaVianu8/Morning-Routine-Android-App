@@ -96,7 +96,7 @@ class FeaturesScreen extends StatelessWidget {
             row(Icons.group_sharp, Topic.you, 'Friends',
                 "See each other's streaks and send a nudge", tab(3)),
             row(Icons.backup_sharp, Topic.you, 'Backup',
-                'Brings everything back after a reinstall',
+                'In your account, or everything in a file',
                 open(const BackupScreen())),
           ]),
           const SizedBox(height: Space.s24),

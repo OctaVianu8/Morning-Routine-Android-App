@@ -1,5 +1,9 @@
 # What's new
 
+## 2.0.1 · 24 December 2026
+- **Save everything to a file:** also your Shield keywords, morning notes and usage, locked with a password you choose. In Settings, under Backup.
+- **Load a file** on a new phone or after a new install. It never loosens a Firm or Locked limit or Shield, and never gives used minutes back.
+
 ## 2.0.0 · 24 December 2026
 - **Gym:** a new habit, 3 times a week. Turn it on in Edit habits, then tap it on Today.
 - **Start workout:** say what you want to train and get a short list, one exercise for each part of a muscle. It learns what you do and in which order.

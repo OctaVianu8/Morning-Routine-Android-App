@@ -3,6 +3,7 @@ package com.octavianu.morning_glory
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -211,6 +212,34 @@ class LimitStore private constructor(private val context: Context) {
         tick()
         clock.deleteUsage()
         save()
+    }
+
+    // ---- the file with everything in it ----
+
+    fun savedJson(): JSONObject {
+        tick()
+        return JSONObject()
+            .put("days", JSONObject().also { all ->
+                for ((date, day) in clock.days) all.put(date, JSONObject(day.toJson()))
+            })
+            .put("history", historyEnabled)
+            .put("scrollCheck", scrollCheck)
+    }
+
+    // Throws on invalid input, before anything changes.
+    fun addSaved(o: JSONObject) {
+        val saved = o.getJSONObject("days")
+        val days = saved.keys().asSequence().associate {
+            LocalDate.parse(it).toString() to Day.parse(saved.getJSONObject(it).toString())
+        }
+        val history = o.getBoolean("history")
+        val scroll = o.getBoolean("scrollCheck")
+        tick()
+        clock.add(days, wall())
+        save()
+        historyEnabled = history
+        scrollCheck = scroll
+        onChange?.invoke()
     }
 
     // After the rules of Shield or the guard changed.

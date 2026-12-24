@@ -23,6 +23,9 @@ import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import javax.crypto.AEADBadTagException
+import kotlin.concurrent.thread
+import org.json.JSONObject
 
 // Channel "morning_glory/habits": app blocker, limits and usage, screen pinning, step counter.
 object HabitsChannel {
@@ -110,6 +113,29 @@ object HabitsChannel {
                         store(activity).recheck()
                         result.success(null)
                     }
+                    // What only Android has, for the file with everything in it.
+                    "phoneData" -> result.success(
+                        store(activity).savedJson().put("nights", WearBridge.savedNights(activity)).toString()
+                    )
+                    "addPhoneData" -> {
+                        val o = JSONObject(call.argument<String>("json")!!)
+                        val nights = o.getJSONArray("nights")
+                        val attempts = o.getJSONArray("attempts").let { a -> (0 until a.length()).map(a::getLong) }
+                        store(activity).addSaved(o)
+                        WearBridge.addNights(activity, nights)
+                        shield(activity).addAttempts(attempts)
+                        result.success(null)
+                    }
+                    "seal" -> {
+                        val text = call.argument<String>("text")!!
+                        val password = call.argument<String>("password")!!
+                        inBackground(result) { SealedFile.seal(text, password) }
+                    }
+                    "unseal" -> {
+                        val file = call.argument<ByteArray>("file")!!
+                        val password = call.argument<String>("password")!!
+                        inBackground(result) { SealedFile.open(file, password) }
+                    }
                     "refreshShieldList" -> {
                         shield(activity).refreshList(now = true)
                         result.success(null)
@@ -157,6 +183,24 @@ object HabitsChannel {
             } catch (e: Exception) {
                 android.util.Log.w("HabitsChannel", "${call.method} failed", e)
                 result.error("habits_error", e.message, null)
+            }
+        }
+    }
+
+    // Turning a password into a key is slow on purpose.
+    private fun inBackground(result: MethodChannel.Result, work: () -> Any) {
+        thread {
+            val answer = runCatching(work)
+            Handler(Looper.getMainLooper()).post {
+                answer.fold(result::success) {
+                    result.error(
+                        when (it) {
+                            is SealedFile.NotOurs -> "not_ours"
+                            is AEADBadTagException -> "wrong_password"
+                            else -> "habits_error"
+                        }, it.javaClass.simpleName, null
+                    )
+                }
             }
         }
     }

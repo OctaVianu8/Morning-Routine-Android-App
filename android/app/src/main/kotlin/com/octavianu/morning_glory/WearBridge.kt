@@ -248,6 +248,15 @@ object WearBridge {
     private fun history(ctx: Context): String =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_HISTORY, null) ?: "[]"
 
+    /** The nights as saved, for the file with everything in it. */
+    fun savedNights(ctx: Context) = JSONArray(history(ctx))
+
+    /** Nights from a saved file; only where there are none yet. */
+    fun addNights(ctx: Context, nights: JSONArray) {
+        if (nights.length() == 0 || savedNights(ctx).length() > 0) return
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(K_HISTORY, nights.toString()).apply()
+    }
+
     /** Upserts one finished night (keyed by alarmTimeMillis) from a status DataMap. */
     @Synchronized
     fun recordNight(ctx: Context, m: DataMap) {

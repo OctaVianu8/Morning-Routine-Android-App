@@ -174,6 +174,31 @@ class HabitRunner {
   Future<bool> openApp(String package) async =>
       await _call<bool>('openApp', {'package': package}) ?? false;
 
+  // ---- the file with everything in it ----
+
+  /// Usage, nights and switches that only Android has, as JSON.
+  Future<String?> phoneData() => _call<String>('phoneData');
+  Future<bool> addPhoneData(String json) => _do('addPhoneData', {'json': json});
+
+  Future<Uint8List?> seal(String text, String password) =>
+      _call<Uint8List>('seal', {'text': text, 'password': password});
+
+  /// The text in [file], or what is wrong: 'wrong_password', 'not_ours' or
+  /// anything else.
+  Future<({String? text, String? error})> unseal(
+      Uint8List file, String password) async {
+    try {
+      final text = await _ch
+          .invokeMethod<String>('unseal', {'file': file, 'password': password});
+      return (text: text, error: text == null ? 'no answer' : null);
+    } on PlatformException catch (e) {
+      return (text: null, error: e.code);
+    } catch (e) {
+      debugPrint('HabitRunner.unseal failed: $e');
+      return (text: null, error: 'no answer');
+    }
+  }
+
   // ---- Shield and the guard ----
 
   Future<ShieldState?> shield() async =>

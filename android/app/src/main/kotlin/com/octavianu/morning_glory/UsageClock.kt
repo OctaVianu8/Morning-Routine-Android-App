@@ -15,6 +15,19 @@ class Day {
 
     fun counters(id: String) = limits.getOrPut(id) { Counters() }
 
+    // Whichever is more, so loading a saved file never gives time back.
+    fun raiseTo(o: Day) {
+        for ((k, v) in o.apps) apps.merge(k, v, ::maxOf)
+        for ((k, v) in o.sites) sites.merge(k, v, ::maxOf)
+        for ((id, c) in o.limits) counters(id).let {
+            it.usedMs = maxOf(it.usedMs, c.usedMs)
+            it.opens = maxOf(it.opens, c.opens)
+            it.earns = maxOf(it.earns, c.earns)
+            it.warned = it.warned || c.warned
+            for ((reason, n) in c.reasons) it.reasons.merge(reason, n, ::maxOf)
+        }
+    }
+
     fun toJson(): String = JSONObject()
         .put("apps", JSONObject(apps as Map<*, *>))
         .put("sites", JSONObject(sites as Map<*, *>))
@@ -276,6 +289,16 @@ class UsageClock(private val zone: () -> ZoneId = ZoneId::systemDefault) {
             d.apps.clear()
             d.sites.clear()
             d.limits.values.forEach { it.reasons.clear() }
+            dirty.add(date)
+        }
+    }
+
+    // Days from a saved file, on top of what is here.
+    fun add(saved: Map<String, Day>, wall: Long) {
+        val today = LimitRules.date(wall, zone()).toString()
+        for ((date, day) in saved) {
+            if (date > today) continue
+            days.getOrPut(date) { Day() }.raiseTo(day)
             dirty.add(date)
         }
     }
