@@ -274,6 +274,12 @@ void main() {
     expect(find.text('Websites'), findsNothing);
     expect(native.count('usage'), 0);
     await tester.tap(find.text('Turn on'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(native.count('openBlockerSettings'), 0);
+    await tester.tap(find.text('Agree'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(native.count('openBlockerSettings'), 1);
   });
 

@@ -232,6 +232,9 @@ class HabitRunner {
 
   Future<bool> refreshShieldList() => _do('refreshShieldList');
   Future<bool> endShieldPause() => _do('endShieldPause');
+  Future<bool> openWeb(String url) async =>
+      await _call<bool>('openWeb', {'url': url}) ?? false;
+
   Future<bool> passGuard() => _do('passGuard');
 
   /// When the covered pages open.
@@ -250,6 +253,7 @@ class HabitRunner {
   // ---- habits ----
 
   Future<bool> blockerEnabled() async => await _call<bool>('blockerEnabled') ?? false;
+  /// Only through `turnOnBlocker`, which asks first.
   Future<bool> openBlockerSettings() async =>
       await _call<bool>('openBlockerSettings') ?? false;
   Future<bool> pin() async => await _call<bool>('pin') ?? false;

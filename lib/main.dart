@@ -22,6 +22,7 @@ import 'screens/why_screen.dart';
 import 'services/alarm_scheduler.dart';
 import 'services/app_state.dart';
 import 'services/backup_service.dart';
+import 'services/crash_reports.dart';
 import 'services/habit_runner.dart';
 import 'services/home_widget.dart';
 import 'services/permission_status.dart';
@@ -36,6 +37,7 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  CrashReports.install();
   unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
 
   final state = await AppState.load();

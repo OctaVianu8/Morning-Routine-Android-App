@@ -18,6 +18,7 @@ import 'settings/reminders_screen.dart';
 import 'settings/smart_watch_screen.dart';
 import 'settings/voice_briefing_screen.dart';
 import 'settings/whats_new_screen.dart';
+import 'settings/privacy_screen.dart';
 
 /// The Settings tab: a short list of sections, each opening its own screen.
 class SettingsScreen extends StatelessWidget {
@@ -102,6 +103,12 @@ class SettingsScreen extends StatelessWidget {
                   : Tag(report.summary, danger: !report.allGranted, good: report.allGranted),
               onTap: () => _open(context, const PermissionsScreen()),
             ),
+          ),
+          NavRow(
+            icon: Icons.privacy_tip_sharp,
+            tint: Topic.guard,
+            title: 'Privacy',
+            onTap: () => _open(context, const PrivacyScreen()),
           ),
           NavRow(
             icon: Icons.explore_sharp,

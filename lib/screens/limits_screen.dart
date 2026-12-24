@@ -17,6 +17,7 @@ import 'notes_screen.dart';
 import 'review_screen.dart';
 import 'shield_screen.dart';
 import 'usage_screen.dart';
+import 'blocker_consent_screen.dart';
 
 /// Limits, time left and the way to where the time went. Android does all the counting;
 /// this asks again every [refreshEvery] while it can be seen.
@@ -181,7 +182,7 @@ class _LimitsScreenState extends State<LimitsScreen>
                           "Turn on PushBack's accessibility service so it can count your time and block what you limit."),
                       const SizedBox(height: Space.s16),
                       FilledButton(
-                          onPressed: HabitRunner.instance.openBlockerSettings,
+                          onPressed: () => turnOnBlocker(context),
                           child: const Text('Turn on')),
                     ]),
               ),

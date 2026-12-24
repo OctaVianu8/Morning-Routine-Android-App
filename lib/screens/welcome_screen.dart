@@ -22,6 +22,8 @@ import 'friends_screen.dart' show signInAndReport;
 import 'settings/backup_screen.dart' show loadSavedFile;
 import 'settings/features_screen.dart';
 import 'settings/test_alarm_screen.dart';
+import 'blocker_consent_screen.dart';
+import 'settings/privacy_screen.dart';
 
 enum _Step { hello, goals, wake, habits, phone, permissions, account }
 
@@ -516,6 +518,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         subtitle: 'Friends, notes, a website blocker and more',
         onTap: () => _finish(explore: true),
       ),
+      if (profile == null)
+        NavRow(
+          icon: Icons.privacy_tip_sharp,
+          title: 'Privacy policy',
+          subtitle: 'What an account saves, and how to delete it',
+          onTap: () => openPrivacyPolicy(context),
+        ),
     ];
   }
 }
@@ -684,11 +693,10 @@ class _PermissionsState extends State<_Permissions>
         row(
             Icons.accessibility_new_sharp,
             'Accessibility',
-            'Lets PushBack see which app or website is open, to count the time and block it. This stays on your phone.\n\n'
-                'If Android says the setting is restricted, open PushBack\'s App info, tap ⋮ and choose "Allow restricted settings".',
+            'Lets PushBack see which app or website is open, to count the time and block it. This stays on your phone.',
             'nothing is counted or blocked.',
             _blocker,
-            () => HabitRunner.instance.openBlockerSettings()),
+            () => turnOnBlocker(context)),
     ]);
   }
 }

@@ -13,6 +13,7 @@ import '../widgets/app_icon.dart';
 import '../services/reminder_service.dart';
 import '../services/time_format.dart';
 import 'limit_edit_screen.dart' show askWebsite;
+import 'blocker_consent_screen.dart';
 
 class HabitsEditScreen extends StatelessWidget {
   const HabitsEditScreen({super.key});
@@ -489,9 +490,7 @@ class _HabitSheetState extends State<_HabitSheet> {
                 ActionRow(
                   title: 'Turn on Accessibility, or days are not counted',
                   icon: Icons.warning_amber_sharp,
-                  onTap: () {
-                    HabitRunner.instance.openBlockerSettings();
-                  },
+                  onTap: () => turnOnBlocker(context),
                 ),
               ActionRow(
                 title: 'Apps ($_blockedCount)',

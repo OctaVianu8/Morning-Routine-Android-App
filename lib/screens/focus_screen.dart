@@ -12,6 +12,7 @@ import '../services/reminder_service.dart';
 import '../widgets/runner_parts.dart';
 import 'habits_edit_screen.dart';
 import 'math_challenge_screen.dart';
+import 'blocker_consent_screen.dart';
 
 /// Focus block: chosen apps are blocked until the timer ends or the user gives
 /// up by solving the math problems.
@@ -176,13 +177,12 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
           const SizedBox(height: Space.s24),
           if (!_blockerOn) ...[
             const Text(
-                'Blocking apps needs Accessibility access. In the next screen, '
-                'find PushBack and turn it on.',
+                'Blocking apps needs Accessibility access.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Palette.textSecondary)),
             const SizedBox(height: Space.s12),
             OutlinedButton(
-                onPressed: HabitRunner.instance.openBlockerSettings,
+                onPressed: () => turnOnBlocker(context),
                 child: const Text('Turn on app blocker')),
             const SizedBox(height: Space.s12),
           ],

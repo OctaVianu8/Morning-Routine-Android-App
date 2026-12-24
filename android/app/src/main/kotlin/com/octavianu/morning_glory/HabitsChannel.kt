@@ -180,6 +180,9 @@ object HabitsChannel {
                     }
                     "offerWidget" -> result.success(TodayWidget.offer(activity, call.argument<Boolean>("clear")!!))
                     // Opens the email app with a draft; nothing is sent from here.
+                    "openWeb" -> result.success(startSafely(activity, Intent(
+                        Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url")!!)
+                    )))
                     "reportProblem" -> {
                         val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
                         val body = "What happened?\n\n\nWhat did you expect?\n\n\n" +
