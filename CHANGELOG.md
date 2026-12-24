@@ -4,6 +4,7 @@
 - **New name:** MorningGlory is now PushBack. It installs next to the old app and is signed with a private key, so nobody else can make an update for it.
 - **Moving over:** save everything to a file in MorningGlory 2.0.1, then tap "Load a saved file" on PushBack's first screen. Today reminds you while the old app is still installed.
 - **Permissions:** tap a missing one to allow it. The locked settings pages stay open until you have allowed the camera, notifications and battery once.
+- **Guard:** it now also covers PushBack's battery page on Samsung, which has Force stop and Uninstall.
 - **Watch app 1.4.0:** has the new name too and needs to be installed again.
 
 ## 2.0.1 · 24 December 2026

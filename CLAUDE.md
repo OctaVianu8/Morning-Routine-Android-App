@@ -147,7 +147,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
   time of an attempt is saved, never an address, and a blocked site never reaches the history. The list is
   downloaded weekly into `noBackupFilesDir`; no site list belongs in this repo.
 - **Guard** (`GuardPages`): while a limit or Shield is Locked, covers PushBack's App info, accessibility
-  switch and uninstall window. It matches view ids read from One UI and must let anything else through,
+  switch, uninstall window and Samsung's "Battery usage for app" (Device care, `com.samsung.android.lool`). It matches view ids read from One UI and must let anything else through,
   updates included.
   It starts only after camera, notifications and battery were all allowed once (`checkSetup`, 2026-12-24), then for good.
 - **Waits** end through `applyDueChanges`, only while the phone sets its own time.

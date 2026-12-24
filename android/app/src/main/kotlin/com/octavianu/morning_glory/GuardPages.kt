@@ -2,14 +2,15 @@ package com.octavianu.morning_glory
 
 import android.view.accessibility.AccessibilityNodeInfo
 
-// The three pages that can switch PushBack off. Read from a Samsung with One UI
+// The pages that can switch PushBack off. Read from a Samsung with One UI
 // (Android 17); a page that looks different is simply not covered.
 object GuardPages {
     private const val SETTINGS = "com.android.settings"
+    private const val DEVICE_CARE = "com.samsung.android.lool"
     private val installers = setOf(
         "com.google.android.packageinstaller", "com.android.packageinstaller", "com.samsung.android.packageinstaller",
     )
-    val packages = installers + SETTINGS
+    val packages = installers + SETTINGS + DEVICE_CARE
 
     fun covers(root: AccessibilityNodeInfo, label: String): Boolean {
         val pkg = root.packageName?.toString() ?: return false
@@ -25,6 +26,8 @@ object GuardPages {
                 (ids("entity_header_title").named() && ids("forcestop_button").isNotEmpty()) ||
                     // Its accessibility switch.
                     ids("sesl_switchbar_container").named()
+            // Battery usage for app: Force stop, Uninstall and deep sleep.
+            DEVICE_CARE -> ids("app_usage_label").named()
             // The same window also installs updates, which must work.
             // shortcut: knows English and Romanian, add the word if the phone's language changes
             in installers -> ids("app_label").named() &&
