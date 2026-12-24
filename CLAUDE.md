@@ -80,13 +80,14 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (343 phone,
+- Always finish with `flutter analyze` clean and all tests green (342 phone,
   23 watch and 27 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
 - Maven Central sometimes answers HTTP 429 during Gradle builds: wait and retry,
   it is not a code error.
-- Don't run two Gradle builds of the same project at once.
+- Don't run two Gradle builds, or two `flutter test` runs, of the same project at once. Two test runs write the same
+  `build/test_cache` file; a damaged one makes the compiler eat all memory (fix: move the newest `.dill` there away).
 
 ## Code conventions and gotchas
 
@@ -310,7 +311,7 @@ wake signal's outcome.
 - **Less scrolling (2026-12-24):** + for a new limit beside the day's total, Websites and Apps side by side, history settings on
   their own page (`HistorySettingsScreen`); Today's first part of the day carries the list's title ("Morning checklist") and the pencil;
   the streak card no longer repeats the checklist. Rows about different things get coloured tiles (`Topic`, DESIGN.md).
-- **Limit editor:** one line per rule, "Off" when unused, and a sentence above Save that says what it does.
+- **Limit editor:** tapping a limit opens it directly; presets are only for a new limit (2026-12-24). One line per rule, "Off" when unused, and a sentence above Save that says what it does.
 - **Friends & streaks (built and deployed 2026-12-01; contract in SOCIAL.md):** optional sign-in
   (the app must keep working fully offline without an account); backend
   Firebase only (Auth with Google Sign-In, Firestore, Cloud Functions, Cloud

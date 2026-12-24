@@ -558,7 +558,7 @@ void main() {
     await _openLimits(tester);
     await tester.tap(find.text('News'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.byTooltip('Delete'));
     await tester.pumpAndSettle();
     expect(state.limits, isEmpty);
     await tester.tap(find.text('Undo'));

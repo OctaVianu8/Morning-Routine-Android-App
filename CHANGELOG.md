@@ -9,6 +9,7 @@
 - **Habit types** are simpler and say what they do: the three timers are one, and "Don't" is now "Block apps after alarm".
 - **Edit habits:** the built-in habits, pushups and gym, are on top.
 - **Less scrolling:** Limits, Today and the habit form are shorter, and the title is next to the back arrow everywhere.
+- **Editing a limit** opens right away. Presets are only for new limits.
 - **Colors:** in Limits and Settings, each icon's color says what it is about: time, blocking, alarms, words or you.
 - **Friends:** says what adding a friend is good for, and "Invite a friend" sends your code and the download link.
 

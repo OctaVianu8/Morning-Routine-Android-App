@@ -100,7 +100,7 @@ class _UsageScreenState extends State<UsageScreen> with WidgetsBindingObserver {
               package: sites ? null : target,
               site: sites ? target : null,
               label: label)
-          : limitSheet(context, inLimits.first),
+          : editLimit(context, inLimits.first),
       child: Padding(
         padding: const EdgeInsets.symmetric(
             horizontal: Space.gutter, vertical: Space.s12),

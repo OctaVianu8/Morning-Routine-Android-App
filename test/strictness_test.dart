@@ -157,7 +157,10 @@ void main() {
           limit(strictness: Strictness.firm));
       expect(find.textContaining('Custom · Firm · '), findsOneWidget);
       await tap(tester, find.text('Scroll'));
-      await tap(tester, find.textContaining('Light'));
+      await tap(tester, find.text('Time per day'));
+      await tester.enterText(find.byType(TextField).last, '60');
+      await tap(tester, find.text('Set'));
+      await tap(tester, find.text('Save'));
       expect(find.text('From tomorrow: 60 min a day'), findsOneWidget);
       expect(find.text('Scroll changes at midnight'), findsOneWidget);
       expect(app.limits.single.minutes, 30);
@@ -170,8 +173,11 @@ void main() {
       await show(tester, const LimitsScreen(),
           limit(strictness: Strictness.locked));
       Future<void> delete(String answer) async {
-        await tap(tester, find.text('Scroll'));
-        await tap(tester, find.text('Delete'));
+        // "Keep it" leaves the editor open.
+        if (find.byTooltip('Delete').evaluate().isEmpty) {
+          await tap(tester, find.text('Scroll'));
+        }
+        await tap(tester, find.byTooltip('Delete'));
         await tester.tap(find.text(answer));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
@@ -204,8 +210,9 @@ void main() {
     ) async {
       await show(tester, const LimitsScreen(), limit());
       await tap(tester, find.text('Scroll'));
-      await tap(tester, find.text('How hard to change'));
+      await tap(tester, find.text('Flexible'));
       await tap(tester, find.text('Firm'));
+      await tap(tester, find.text('Save'));
       expect(app.limits.single.strictness, Strictness.firm);
       expect(app.limits.single.minutes, 30);
     });
@@ -214,7 +221,7 @@ void main() {
       await show(tester, const LimitsScreen(),
           limit(strictness: Strictness.locked));
       await tap(tester, find.text('Scroll'));
-      await tap(tester, find.text('Delete'));
+      await tap(tester, find.byTooltip('Delete'));
       await tester.tap(find.text('50 pushups'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -230,7 +237,6 @@ void main() {
           limit(strictness: Strictness.firm));
       Future<void> choose(String level) async {
         await tap(tester, find.text('Scroll'));
-        await tap(tester, find.text('Customize...'));
         await tap(tester, find.text('Firm'));
         await tap(tester, find.text(level));
         await tap(tester, find.text('Save'));

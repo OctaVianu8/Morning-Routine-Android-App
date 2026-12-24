@@ -203,8 +203,7 @@ void _edit(NavigatorState nav, LimitEditScreen editor) =>
     nav.push(MaterialPageRoute<void>(builder: (_) => editor));
 
 List<Widget> _presetButtons(BuildContext context, List<LimitPreset> presets,
-    void Function(LimitPreset) onTap,
-    {AppLimit? current}) {
+    void Function(LimitPreset) onTap) {
   // Only one is suggested, whatever the saved list says.
   final suggested = presets.where((p) => p.suggested).firstOrNull;
   return [
@@ -212,23 +211,18 @@ List<Widget> _presetButtons(BuildContext context, List<LimitPreset> presets,
       Padding(
         padding: const EdgeInsets.fromLTRB(
             Space.gutter, 0, Space.gutter, Space.s8),
-        child: () {
-          final chosen = current != null &&
-              current.preset == p.id &&
-              current.follows(p);
-          final strictness = current != null &&
-                  current.strictness.index > p.strictness.index
-              ? current.strictness
-              : p.strictness;
-          final child = Padding(
+        // Filling the suggested one made it look selected.
+        child: OutlinedButton(
+          onPressed: () => onTap(p),
+          child: Padding(
             padding: const EdgeInsets.symmetric(vertical: Space.s8),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(
                   [
                     p.name,
-                    if (strictness != Strictness.flexible) strictness.label,
+                    if (p.strictness != Strictness.flexible)
+                      p.strictness.label,
                     if (p == suggested) 'suggested',
-                    if (chosen) 'current',
                   ].join(' · '),
                   textAlign: TextAlign.center),
               Text(
@@ -241,19 +235,8 @@ List<Widget> _presetButtons(BuildContext context, List<LimitPreset> presets,
                   style: const TextStyle(
                       fontFamily: 'Roboto', fontSize: 14, height: 1.3)),
             ]),
-          );
-          return Semantics(
-            selected: chosen,
-            // Only the one in use stands out; a filled suggestion looked selected.
-            child: OutlinedButton(
-                style: chosen
-                    ? OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Palette.on, width: 2))
-                    : null,
-                onPressed: () => onTap(p),
-                child: child),
-          );
-        }(),
+          ),
+        ),
       ),
   ];
 }
@@ -435,57 +418,6 @@ Future<void> strictnessSheet(BuildContext context, Strictness value,
       ),
     ]);
 
-/// Tapping a limit: switch its preset or level, edit it or delete it.
-Future<void> limitSheet(BuildContext context, AppLimit limit) {
-  final app = context.read<AppState>();
-  final nav = Navigator.of(context);
-  return _sheet<void>(context, [
-    Builder(builder: (sheet) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _title(
-            limit.name,
-            [
-              limitLabel(limit, app.limitPresets),
-              rulesText(sheet,
-                  minutes: limit.minutes,
-                  opens: limit.opens,
-                  hours: limit.hours,
-                  asksWhy: limit.asksWhy),
-            ].join('\n')),
-        ..._presetButtons(sheet, app.limitPresets, (p) {
-          Navigator.pop(sheet);
-          requestLimitChange(
-              context, limit.id, limit.withPreset(p), '${limit.name}: ${p.name}');
-        }, current: limit),
-        NavRow(
-          title: 'How hard to change',
-          value: limit.strictness.label,
-          onTap: () {
-            Navigator.pop(sheet);
-            strictnessSheet(
-                context,
-                limit.strictness,
-                limit.name,
-                (s) => requestLimitChange(context, limit.id,
-                    limit.withStrictness(s), '${limit.name}: ${s.label}'));
-          },
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.pop(sheet);
-            _edit(nav, LimitEditScreen(existing: limit));
-          },
-          child: const Text('Customize...'),
-        ),
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: Palette.negative),
-          onPressed: () {
-            Navigator.pop(sheet);
-            requestLimitChange(context, limit.id, null, 'Limit deleted');
-          },
-          child: const Text('Delete'),
-        ),
-      ]);
-    }),
-  ]);
-}
+/// Tapping a limit. Presets are only for new ones.
+void editLimit(BuildContext context, AppLimit limit) =>
+    _edit(Navigator.of(context), LimitEditScreen(existing: limit));

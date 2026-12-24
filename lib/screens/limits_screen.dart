@@ -238,7 +238,7 @@ class _LimitsScreenState extends State<LimitsScreen>
                     ? blockedByOthers(l, app.limits, _status)
                     : const [],
                 labels: _labels,
-                onTap: () => limitSheet(context, l),
+                onTap: () => editLimit(context, l),
               ),
             ),
           if (app.limits.isEmpty)

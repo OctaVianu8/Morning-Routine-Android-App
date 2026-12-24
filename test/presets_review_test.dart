@@ -428,49 +428,29 @@ void main() {
       expect(find.text('Choose apps'), findsOneWidget);
     });
 
-    testWidgets(
-      'switching keeps id, name and targets; editing makes it custom',
-      (tester) async {
-        _mock(tester);
-        final state = await _pump(
-          tester,
-          _limitsTab,
-          setUp: (s) => s.upsertLimit(_social),
-        );
-        await _tap(tester, find.text('Scroll'));
-        await _tap(tester, find.text('Strict · Firm'));
-        var l = state.limits.single;
-        expect(
-          [l.id, l.name, l.packages, l.sites, l.minutes, l.opens, l.preset],
-          [
-            's',
-            'Scroll',
-            [_insta],
-            ['instagram.com'],
-            15,
-            5,
-            'strict',
-          ],
-        );
+    testWidgets('a limit opens in the editor, without presets; editing makes it custom',
+        (tester) async {
+      _mock(tester);
+      final strict = defaultLimitPresets.firstWhere((p) => p.id == 'strict');
+      final state = await _pump(
+        tester,
+        _limitsTab,
+        setUp: (s) => s.upsertLimit(_social.withPreset(strict)),
+      );
+      await _tap(tester, find.text('Scroll'));
+      expect(find.text('Edit limit'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.textContaining('suggested'), findsNothing);
+      await _tap(tester, find.text('Save'));
+      expect(state.limits.single.preset, 'strict', reason: 'unchanged');
 
-        await _tap(tester, find.text('Scroll'));
-        expect(find.text('Strict · Firm · current'), findsOneWidget);
-        await _tap(tester, find.text('Customize...'));
-        await _tap(tester, find.text('Save'));
-        expect(state.limits.single.preset, 'strict', reason: 'unchanged');
-
-        await _tap(tester, find.text('Scroll'));
-        await _tap(tester, find.text('Customize...'));
-        await _tap(
-          tester,
-          find.widgetWithText(SwitchListTile, 'Ask me why'),
-        );
-        await _tap(tester, find.text('Save'));
-        // The preset made it Firm, so asking less waits.
-        l = state.limits.single.pending!.limit!;
-        expect([l.asksWhy, l.preset], [false, null]);
-      },
-    );
+      await _tap(tester, find.text('Scroll'));
+      await _tap(tester, find.widgetWithText(SwitchListTile, 'Ask me why'));
+      await _tap(tester, find.text('Save'));
+      // The preset made it Firm, so asking less waits.
+      final l = state.limits.single.pending!.limit!;
+      expect([l.asksWhy, l.preset], [false, null]);
+    });
 
     testWidgets('Customize starts from the suggested preset', (tester) async {
       _mock(tester);
@@ -1107,8 +1087,7 @@ void main() {
       await _scrollTo(tester, find.text('Scroll'));
       expect(find.textContaining(': deleted'), findsOneWidget);
       await _tap(tester, find.text('Scroll'));
-      await _scrollTo(tester, find.text('Delete'));
-      await _tap(tester, find.text('Delete'));
+      await _tap(tester, find.byTooltip('Delete'));
       expect(find.text('50 pushups'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -1120,14 +1099,12 @@ void main() {
       await scrollThrough(tester);
     });
 
-    for (final open in ['Add limit', 'Scroll', 'Limit']) {
+    for (final open in ['Add limit', 'Limit']) {
       testWidgets('$open sheet', (tester) async {
         await small(tester, _limitsTab);
         if (open == 'Limit') {
           await _scrollTo(tester, find.text('Websites'));
           await _tap(tester, find.text('Websites'));
-        } else if (open == 'Scroll') {
-          await _scrollTo(tester, find.text(open));
         }
         await _tap(
             tester,
