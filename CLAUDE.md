@@ -343,7 +343,7 @@ wake signal's outcome.
   local).
 - **Changelog:** every new version needs a part at the top of `CHANGELOG.md`, one line per feature in the user's words. Settings →
   What's new shows it and the GitHub release uses it; a test fails when it is missing.
-- **Versioning:** the phone app version (`pubspec.yaml`) is 2.0.0+11 (2.0 stays open, on `feat/gym`, until the owner says it is done). Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 2.0.0+11 (published 2026-12-24). Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and
