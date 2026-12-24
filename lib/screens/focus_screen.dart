@@ -85,7 +85,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     if (end != null && !_now.isBefore(end) && !_done) {
       _done = true;
       await HabitRunner.instance.stopFocus();
-      _app.reconcileFocus(DateTime.now());
+      _app.reconcileAttempt(DateTime.now());
       if (mounted) setState(() {});
     }
   }

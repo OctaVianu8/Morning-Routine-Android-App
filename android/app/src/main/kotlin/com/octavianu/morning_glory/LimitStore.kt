@@ -162,6 +162,39 @@ class LimitStore private constructor(private val context: Context) {
         notePrefs.edit().putString("json", json).apply()
     }
 
+    // Kept here from the alarm on, so editing the habit doesn't open anything early.
+    private var donts: List<Dont> = readDonts()
+
+    private fun readDonts() = try {
+        val a = JSONArray(rules.getString("donts", "[]")!!)
+        (0 until a.length()).map { Dont.parse(a.getJSONObject(it)) }
+    } catch (e: Exception) {
+        damaged(e)
+        emptyList()
+    }
+
+    private fun saveDonts(a: JSONArray) {
+        rules.edit().putString("donts", a.toString()).apply()
+        donts = readDonts()
+        onChange?.invoke()
+    }
+
+    private fun savedDonts() = try {
+        JSONArray(rules.getString("donts", "[]")!!)
+    } catch (e: Exception) {
+        JSONArray()
+    }
+
+    // Throws on invalid input and then keeps what was running.
+    fun startDonts(json: String) = saveDonts(Dont.merge(savedDonts(), JSONArray(json), wall()))
+
+    fun endDont(id: String) {
+        val a = savedDonts()
+        saveDonts(JSONArray((0 until a.length()).map { a.getJSONObject(it) }.filter { it.getString("id") != id }))
+    }
+
+    fun dontFor(t: Target) = Dont.find(donts, t, wall())
+
     var historyEnabled
         get() = clock.history
         set(value) {

@@ -182,7 +182,7 @@ class ReminderService {
         enabled: app.settings.eveningReminderEnabled,
         minutes: app.settings.eveningReminderMinutes,
         isTodayPerfect: app.isPerfectDay(now),
-        remaining: app.enabledHabits.length - app.doneCount(),
+        remaining: app.dailyHabits.length - app.doneCount(),
         streak: app.streak,
       );
       for (var i = 0; i < eveningDays; i++) {
@@ -331,28 +331,30 @@ class ReminderService {
 
   static const focusDoneId = 60000;
 
-  /// Notifies when a focus block ends, even if the app is closed. Never throws.
-  Future<void> scheduleFocusDone(DateTime at, String habitTitle) async {
+  /// Notifies when a focus block or timer ends, even if the app is closed.
+  /// Never throws.
+  Future<void> scheduleFocusDone(DateTime at, String habitTitle,
+      {String title = 'Focus block done'}) async {
     try {
       if (!_inited) await init();
       if (!_inited) return;
       await _plugin.zonedSchedule(
         id: focusDoneId,
-        title: 'Focus block done',
-        body: '$habitTitle — ticked off. Nice.',
+        title: title,
+        body: '$habitTitle: ticked off. Nice.',
         scheduledDate: tz.TZDateTime(
             tz.local, at.year, at.month, at.day, at.hour, at.minute, at.second),
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'focus_done',
             'Focus block done',
-            channelDescription: 'Tells you when a focus block has finished',
+            channelDescription: 'Tells you when a focus block or timer has finished',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
           ),
           iOS: DarwinNotificationDetails(),
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       );
     } catch (e) {
       debugPrint('ReminderService.scheduleFocusDone failed: $e');

@@ -5,10 +5,13 @@ const habitKindNames = {
   HabitKind.focus: 'Focus block',
   HabitKind.phoneDown: 'Phone-down timer',
   HabitKind.steps: 'Step walk',
+  HabitKind.timer: 'Timer',
+  HabitKind.dont: "Don't",
 };
 
 int defaultTarget(HabitKind k) =>
-    switch (k) { HabitKind.focus => 30, HabitKind.phoneDown => 5, _ => 1000 };
+    switch (k) { HabitKind.focus => 30, HabitKind.phoneDown || HabitKind.timer => 5,
+      HabitKind.dont => 30, _ => 1000 };
 
 /// "1,000" (the app is English only).
 String formatCount(int n) => n
@@ -21,8 +24,23 @@ String? habitKindSummary(Habit h) {
   final target = h.target ?? defaultTarget(h.kind);
   final amount =
       h.kind == HabitKind.steps ? '${formatCount(target)} steps' : '$target min';
+  if (h.isDont) return '$amount after your alarm';
   return '${habitKindNames[h.kind]} · $amount';
 }
+
+/// "3 times a week"; null for every day.
+String? perWeekText(int? n) => switch (n) {
+      null => null,
+      1 => 'Once a week',
+      2 => 'Twice a week',
+      _ => '$n times a week',
+    };
+
+/// How a "don't" habit went on one day. [none]: no alarm, so not counted.
+enum DontStatus { none, running, kept, broken }
+
+/// One day of a habit in its history.
+enum DayMark { done, missed, frozen, none }
 
 enum FocusOutcome { running, done, failed }
 

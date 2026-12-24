@@ -141,7 +141,7 @@ class _BlockedScreenState extends State<BlockedScreen>
     final name = limit == null || limit.name.isEmpty ? target : limit.name;
     final s = _status;
     final canEarn = s != null && s.canEarn && !_earned;
-    final left = app.enabledHabits.where((h) => !app.isDone(h.id)).toList();
+    final left = app.dailyHabits.where((h) => !app.isDone(h.id)).toList();
     final secondary = Theme.of(context)
         .textTheme
         .bodyLarge

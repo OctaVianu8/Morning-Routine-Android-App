@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/alarm_config.dart';
+import '../models/app_pairs.dart';
 import '../models/app_settings.dart';
 import '../models/habit.dart';
 import '../models/limit.dart';
 import 'habit_logic.dart';
+import 'streaks.dart';
 
 /// Single source of truth for persisted app data (alarms, habits, daily
 /// completions, settings). Exposed to the widget tree with `provider`.
@@ -32,6 +34,10 @@ class AppState extends ChangeNotifier {
   static const _kRequired = 'requiredHabits';
   static const _kLimits = 'limits';
   static const _kPresets = 'limitPresets';
+  static const _kWeekly = 'weeklyGoals';
+  static const _kDonts = 'dontRuns';
+  static const _kFreezesFrom = 'freezesFrom';
+  static const _kHabitsVersion = 'habitsVersion';
   static const _baseline = '0000-00-00';
 
   List<AlarmConfig> _alarms = [];
@@ -43,6 +49,13 @@ class AppState extends ChangeNotifier {
   // entry. [_baseline] sorts before every real day and covers the time before
   // the first recorded change.
   Map<String, Set<String>> _required = {};
+  // The same for habits with a weekly goal, as 'id*goal'.
+  Map<String, Set<String>> _weekly = {};
+  // 'yyyy-MM-dd' -> "don't" habit -> when its time ends (ms), 0 once broken.
+  Map<String, Map<String, int>> _dontRuns = {};
+  String _freezesFrom = _baseline;
+  // The streak goes through the whole history, so it is kept until that changes.
+  (String, Streak)? _streak;
   List<AppLimit> _limits = [];
   List<LimitPreset> _presets = defaultLimitPresets;
   int _best = 0;
@@ -62,6 +75,10 @@ class AppState extends ChangeNotifier {
   List<AlarmConfig> get alarms => List.unmodifiable(_alarms);
   List<Habit> get habits => List.unmodifiable(_habits);
   List<Habit> get enabledHabits => _habits.where((h) => h.enabled).toList();
+
+  /// The ones the day streak needs.
+  List<Habit> get dailyHabits =>
+      _habits.where((h) => h.enabled && h.isDaily).toList();
   AppSettings get settings => _settings;
   HabitAttempt? get activeAttempt => _attempt;
 
@@ -106,8 +123,48 @@ class AppState extends ChangeNotifier {
     });
     _load(_kDone, () => _done = _readDays(_kDone));
     _load(_kRequired, () => _required = _readDays(_kRequired));
+    _load(_kWeekly, () => _weekly = _readDays(_kWeekly));
+    _load(_kDonts, () {
+      final raw = _prefs.getString(_kDonts);
+      if (raw == null) return;
+      _dontRuns = (jsonDecode(raw) as Map<String, dynamic>)
+          .map((k, v) => MapEntry(k, (v as Map).cast<String, int>()));
+    });
     // First run, or an update from a version that didn't record this.
     if (_required.isEmpty) _recordRequired(_baseline);
+    final today = dayKey(clock());
+    _freezesFrom = _prefs.getString(_kFreezesFrom) ?? today;
+    if (!_prefs.containsKey(_kFreezesFrom)) {
+      _prefs.setString(_kFreezesFrom, today);
+    }
+    _upgradeHabits();
+  }
+
+  /// 1.7 turned two ready-made habits into kinds of their own.
+  void _upgradeHabits() {
+    if ((_prefs.getInt(_kHabitsVersion) ?? 1) >= 2) return;
+    _prefs.setInt(_kHabitsVersion, 2);
+    if (!_prefs.containsKey(_kHabits) || _damaged.contains(_kHabits)) return;
+    _habits = [
+      for (final h in _habits)
+        if (h.id == 'nophone' &&
+            (h.kind == HabitKind.check || h.kind == HabitKind.focus))
+          h.copyWith(
+              kind: HabitKind.dont,
+              target: h.target ?? 30,
+              blockedPackages:
+                  h.blockedPackages.isEmpty ? socialPackages : null,
+              blockedSites: h.blockedPackages.isEmpty
+                  ? socialSites
+                  : missingSites(h.blockedPackages, const []))
+        else if (h.id == 'outside' &&
+            (h.kind == HabitKind.check || h.kind == HabitKind.phoneDown))
+          h.copyWith(kind: HabitKind.timer, target: h.target ?? 5)
+        else
+          h,
+    ];
+    _prefs.setString(_kHabits, jsonEncode(_habits.map((h) => h.toJson()).toList()));
+    _recordRequired(dayKey(clock()));
   }
 
   void _load(String key, void Function() read) {
@@ -319,17 +376,33 @@ class AppState extends ChangeNotifier {
 
   /// From [fromDay] on, the streak needs the habits that are enabled now.
   void _recordRequired(String fromDay) {
-    _required[fromDay] = {for (final h in enabledHabits) h.id};
+    _streak = null;
+    _required[fromDay] = {for (final h in dailyHabits) h.id};
     _saveDays(_kRequired, _required);
+    _weekly[fromDay] = {
+      for (final h in enabledHabits)
+        if (!h.isDont && h.perWeek != null) '${h.id}*${h.perWeek}',
+    };
+    _saveDays(_kWeekly, _weekly);
   }
 
-  Set<String> _requiredOn(DateTime day) {
+  /// The entry of [days] that holds on [day]: the last one not after it.
+  static Set<String>? _entryOn(Map<String, Set<String>> days, DateTime day) {
     final key = dayKey(day);
-    final starts = _required.keys.toList()..sort();
-    final start = starts.lastWhere((k) => k.compareTo(key) <= 0,
-        orElse: () => starts.first);
-    return _required[start]!;
+    String? start;
+    for (final k in days.keys) {
+      if (k.compareTo(key) <= 0 && (start == null || k.compareTo(start) > 0)) {
+        start = k;
+      }
+    }
+    return days[start];
   }
+
+  Set<String> _requiredOn(DateTime day) =>
+      _entryOn(_required, day) ?? (_required.entries.toList()
+            ..sort((a, b) => a.key.compareTo(b.key)))
+          .first
+          .value;
 
   /// Ids of the habits that counted on [day], deleted ones included.
   Set<String> requiredIds(DateTime day) => Set.unmodifiable(_requiredOn(day));
@@ -337,7 +410,7 @@ class AppState extends ChangeNotifier {
   /// The first day with anything recorded; earlier days are unknown, not empty.
   DateTime? get firstRecordedDay {
     final keys = [
-      for (final k in [..._done.keys, ..._required.keys])
+      for (final k in [..._done.keys, ..._required.keys, ..._dontRuns.keys])
         if (k != _baseline) k,
     ]..sort();
     return keys.isEmpty ? null : DateTime.tryParse(keys.first);
@@ -372,11 +445,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ticks a focus block that finished while the app was closed.
-  void reconcileFocus(DateTime now) {
+  /// Ticks a focus block or timer that finished while the app was closed.
+  void reconcileAttempt(DateTime now) {
     final a = _attempt;
     final end = a?.endsAt;
-    if (a == null || a.kind != HabitKind.focus || end == null) return;
+    if (a == null || end == null) return;
+    if (a.kind != HabitKind.focus && a.kind != HabitKind.timer) return;
     if (focusOutcome(endsAt: end, gaveUp: false, now: now) == FocusOutcome.done) {
       endAttempt(success: true);
     }
@@ -396,6 +470,7 @@ class AppState extends ChangeNotifier {
   void _setDone(String habitId, bool done, DateTime day) {
     final set = _done.putIfAbsent(dayKey(day), () => <String>{});
     if (done ? !set.add(habitId) : !set.remove(habitId)) return;
+    _streak = null;
     _saveDays(_kDone, _done);
     final current = streak;
     if (current > _best) {
@@ -406,39 +481,198 @@ class AppState extends ChangeNotifier {
     onEveningInputsChanged?.call();
   }
 
-  /// Number of enabled habits done on [day] (default today).
-  int doneCount([DateTime? day]) => enabledHabits.where((h) => isDone(h.id, day)).length;
+  /// Number of daily habits done on [day] (default today).
+  int doneCount([DateTime? day]) => dailyHabits.where((h) => isDone(h.id, day)).length;
 
-  /// A day counts when every habit enabled on that day was completed, so
+  /// A day counts when every daily habit enabled on that day was completed, so
   /// changing the habit list never rewrites past days.
   bool isPerfectDay(DateTime day) {
     final ids = _requiredOn(day);
     return ids.isNotEmpty && ids.every((id) => isDone(id, day));
   }
 
-  /// Consecutive perfect days ending today (today not yet perfect doesn't break it).
-  int get streak {
+  Streak get _currentStreak {
     final now = clock();
-    var day = DateTime(now.year, now.month, now.day);
-    var n = 0;
-    if (isPerfectDay(day)) n++;
-    while (true) {
-      day = DateTime(day.year, day.month, day.day - 1);
-      if (!isPerfectDay(day)) return n;
-      n++;
-    }
+    final key = dayKey(now);
+    final known = _streak;
+    if (known != null && known.$1 == key) return known.$2;
+    final s = countStreak(
+        first: firstRecordedDay ?? now,
+        today: now,
+        freezesFrom: _freezesFrom,
+        dayKey: dayKey,
+        isFull: isPerfectDay);
+    _streak = (key, s);
+    return s;
   }
+
+  /// Full days in a row ending today, over days a freeze covered (today not yet
+  /// full doesn't break it).
+  int get streak => _currentStreak.streak;
+
+  int get freezes => _currentStreak.freezes;
+
+  /// Full days still to go for the next freeze.
+  int get daysToFreeze => _currentStreak.toNext;
+
+  bool isFrozen(DateTime day) => _currentStreak.frozen.contains(dayKey(day));
 
   /// Longest streak ever reached.
   int get bestStreak => _best > streak ? _best : streak;
 
-  /// Whether each of the last [n] days (oldest first, today last) was perfect.
-  List<bool> lastDaysPerfect(int n) {
-    final now = clock();
+  // ---- weekly goals ----
+
+  static DateTime _monday(DateTime d) =>
+      DateTime(d.year, d.month, d.day - (d.weekday - 1));
+
+  int _doneInWeek(String id, DateTime monday) => [
+        for (var i = 0; i < 7; i++)
+          if (isDone(id, DateTime(monday.year, monday.month, monday.day + i))) i,
+      ].length;
+
+  /// Days this week, Monday to Sunday, on which [id] was done.
+  int doneThisWeek(String id) => _doneInWeek(id, _monday(clock()));
+
+  /// Weeks in a row that met their goal, each judged by the goal it ended with.
+  /// This week counts once it does.
+  int weeksInARow(String id) {
+    bool met(DateTime monday) {
+      final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+      final goal = _entryOn(_weekly, sunday)
+          ?.where((e) => e.startsWith('$id*'))
+          .firstOrNull;
+      return goal != null &&
+          _doneInWeek(id, monday) >= int.parse(goal.substring(id.length + 1));
+    }
+
+    var monday = _monday(clock());
+    var n = met(monday) ? 1 : 0;
+    while (true) {
+      monday = DateTime(monday.year, monday.month, monday.day - 7);
+      if (!met(monday)) return n;
+      n++;
+    }
+  }
+
+  // ---- "don't" habits ----
+
+  /// The ones an alarm turned off now should start: once a day each.
+  List<Habit> dontsToStart() {
+    final runs = _dontRuns[dayKey(clock())] ?? const {};
     return [
-      for (var i = n - 1; i >= 0; i--)
-        isPerfectDay(DateTime(now.year, now.month, now.day - i)),
+      for (final h in enabledHabits)
+        if (h.isDont && !runs.containsKey(h.id)) h,
     ];
+  }
+
+  static DateTime dontEnd(Habit h, DateTime from) =>
+      from.add(Duration(minutes: h.target ?? defaultTarget(HabitKind.dont)));
+
+  void recordDonts(List<Habit> started, DateTime at) {
+    (_dontRuns[dayKey(at)] ??= {}).addAll({
+      for (final h in started) h.id: dontEnd(h, at).millisecondsSinceEpoch,
+    });
+    _saveDonts();
+  }
+
+  /// The day whose run of [id] is still going, today or, past midnight, yesterday.
+  String? _runningDay(String id) {
+    final now = clock();
+    for (final d in [now, DateTime(now.year, now.month, now.day - 1)]) {
+      final end = _dontRuns[dayKey(d)]?[id];
+      if (end != null && end > now.millisecondsSinceEpoch) return dayKey(d);
+    }
+    return null;
+  }
+
+  /// When the running time of [id] ends; null when it isn't running.
+  DateTime? dontEndsAt(String id) {
+    final day = _runningDay(id);
+    return day == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(_dontRuns[day]![id]!);
+  }
+
+  void breakDont(String id) {
+    final day = _runningDay(id);
+    if (day == null) return;
+    _dontRuns[day]![id] = 0;
+    _saveDonts();
+  }
+
+  void _saveDonts() {
+    _prefs.setString(_kDonts, jsonEncode(_dontRuns));
+    notifyListeners();
+  }
+
+  /// A running time ended: what is on screen may read differently now.
+  void timeUp() {
+    reconcileAttempt(clock());
+    notifyListeners();
+  }
+
+  DontStatus dontStatus(String id, [DateTime? on]) {
+    final now = clock();
+    final day = on ?? now;
+    final end = _dontRuns[dayKey(day)]?[id];
+    if (end == 0) return DontStatus.broken;
+    if (end != null) {
+      return end > now.millisecondsSinceEpoch
+          ? DontStatus.running
+          : DontStatus.kept;
+    }
+    // Before 1.7 it was ticked by hand, and required like any other habit.
+    if (isDone(id, day)) return DontStatus.kept;
+    return dayKey(day) != dayKey(now) && _requiredOn(day).contains(id)
+        ? DontStatus.broken
+        : DontStatus.none;
+  }
+
+  /// Days in a row on which every "don't" was kept. Days without an alarm are
+  /// skipped, and so is one that is still running.
+  int get dontStreak {
+    final first = firstRecordedDay;
+    if (first == null) return 0;
+    final now = clock();
+    final current = [for (final h in _habits) if (h.isDont) h.id];
+    var n = 0;
+    for (var d = DateTime(now.year, now.month, now.day);
+        !d.isBefore(first);
+        d = DateTime(d.year, d.month, d.day - 1)) {
+      final all = {
+        for (final id in {...current, ...?_dontRuns[dayKey(d)]?.keys})
+          dontStatus(id, d),
+      };
+      if (all.contains(DontStatus.broken)) return n;
+      if (all.contains(DontStatus.kept) && !all.contains(DontStatus.running)) n++;
+    }
+    return n;
+  }
+
+  // ---- history ----
+
+  /// How [h] went on [day]. Only a day it was needed on can be missed.
+  DayMark markOn(Habit h, DateTime day) {
+    if (h.isDont) {
+      return switch (dontStatus(h.id, day)) {
+        _ when _isUnknown(day) => DayMark.none,
+        DontStatus.kept => DayMark.done,
+        DontStatus.broken => DayMark.missed,
+        _ => DayMark.none,
+      };
+    }
+    if (isDone(h.id, day)) return DayMark.done;
+    if (_isUnknown(day) ||
+        dayKey(day).compareTo(dayKey(clock())) >= 0 ||
+        !_requiredOn(day).contains(h.id)) {
+      return DayMark.none;
+    }
+    return isFrozen(day) ? DayMark.frozen : DayMark.missed;
+  }
+
+  bool _isUnknown(DateTime day) {
+    final first = firstRecordedDay;
+    return first == null || day.isBefore(first);
   }
 
   // ---- settings ----

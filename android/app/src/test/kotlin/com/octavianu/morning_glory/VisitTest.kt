@@ -338,6 +338,10 @@ class VisitTest {
         val before = clock.week(1, wall)
         assertEquals(1, before.getInt("days"))
         assertEquals(60, before.getJSONObject("apps").getInt("insta"))
+        val perDay = now.getJSONArray("perDay")
+        assertEquals(7, perDay.length())
+        assertEquals(2, (0..6).count { !perDay.isNull(it) })
+        assertEquals(120, (0..6).filter { !perDay.isNull(it) }.sumOf { perDay.getInt(it) })
         assertEquals(1, before.getInt("earns"))
     }
 

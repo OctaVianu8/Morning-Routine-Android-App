@@ -200,7 +200,7 @@ class BriefingService {
       }
     } catch (_) {}
 
-    final habits = app.enabledHabits;
+    final habits = app.dailyHabits;
     return BriefingData(
       now: now,
       userName: st.userName,

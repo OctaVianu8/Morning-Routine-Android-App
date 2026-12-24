@@ -24,6 +24,7 @@ class WeekStats {
     this.sites = const {},
     this.earns = 0,
     this.reasons = const {},
+    this.perDay = const [],
   });
 
   /// Days that have data.
@@ -32,6 +33,9 @@ class WeekStats {
   final Map<String, int> sites;
   final int earns;
   final Map<String, Map<String, int>> reasons; // limit id -> reason -> times
+
+  /// Seconds in apps on each day, oldest first; null = no data.
+  final List<int?> perDay;
 
   static WeekStats? parse(String? raw) {
     if (raw == null) return null;
@@ -52,6 +56,10 @@ class WeekStats {
           if (reasons is Map)
             for (final e in reasons.entries) '${e.key}': counts(e.value),
         },
+        perDay: [
+          if (j['perDay'] case final List<dynamic> all)
+            for (final s in all) (s as num?)?.toInt(),
+        ],
       );
     } catch (_) {
       return null;
@@ -66,6 +74,15 @@ bool comparable(WeekStats now, WeekStats? before) =>
     before != null &&
     now.days >= comparableDays &&
     before.days >= comparableDays;
+
+/// Seconds a day over the days with data. A week that [endsToday] leaves today
+/// out, since it isn't over, unless there is nothing else.
+int? dailyAverage(WeekStats week, {required bool endsToday}) {
+  final all = week.perDay;
+  final over = endsToday && all.isNotEmpty ? all.sublist(0, all.length - 1) : all;
+  final days = over.nonNulls.isEmpty ? all.nonNulls : over.nonNulls;
+  return days.isEmpty ? null : days.fold(0, (a, b) => a + b) ~/ days.length;
+}
 
 /// The reason given most often, or null if none was.
 String? topReason(WeekStats week) {

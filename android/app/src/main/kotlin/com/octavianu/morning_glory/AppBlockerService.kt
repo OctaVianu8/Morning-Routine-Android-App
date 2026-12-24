@@ -239,6 +239,7 @@ class AppBlockerService : AccessibilityService() {
         val covering = store.limits.filter { it.covers(target) }.map { it to store.status(it) }
         val block = covering.filter { it.second.blocked != null }.minByOrNull { it.second.blocked!! }
         if (block != null) return if (target.pkg in exempt) LimitStore.SAVE_MS else show(block.first, target, "block")
+        if (target.pkg !in exempt) store.dontFor(target)?.let { return show(it.limit, target, "dont") }
         store.question(target)?.let { return show(it, target, "why") }
         store.checkIn(target)?.let { return show(it, target, "checkin") }
 

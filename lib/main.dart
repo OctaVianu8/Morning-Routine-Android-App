@@ -9,6 +9,7 @@ import 'models/habit.dart';
 import 'screens/blocked_screen.dart';
 import 'screens/shield_block_screen.dart';
 import 'services/due_changes.dart';
+import 'screens/dont_screen.dart';
 import 'screens/earn_screen.dart';
 import 'screens/focus_screen.dart';
 import 'screens/home_shell.dart';
@@ -156,7 +157,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
   /// Ticks a focus block that ended while away; shows the running one if any.
   void _checkFocus() {
     final app = context.read<AppState>();
-    app.reconcileFocus(DateTime.now());
+    app.reconcileAttempt(DateTime.now());
     final a = app.activeAttempt;
     final nav = navigatorKey.currentState;
     if (a == null || a.kind != HabitKind.focus || FocusScreen.showing || nav == null) {
@@ -184,6 +185,7 @@ class _MorningGloryAppState extends State<MorningGloryApp> with WidgetsBindingOb
           'shield' => const ShieldBlockScreen(),
           'browser' => ShieldBlockScreen(browser: e.package),
           'guard' => const GuardScreen(),
+          'dont' => DontScreen(habitId: e.limitId, package: e.package),
           _ => BlockedScreen(
               limitId: e.limitId, package: e.package, site: e.site),
         }));

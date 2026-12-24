@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../design/components.dart';
@@ -28,11 +30,14 @@ class RunnerBody extends StatelessWidget {
 
 /// Scoreboard text that shrinks to stay on one line.
 class RunnerScore extends StatelessWidget {
-  const RunnerScore(this.text, {super.key, this.fontSize = 112});
+  const RunnerScore(this.text,
+      {super.key, this.fontSize = 112, this.color = Palette.accent});
   RunnerScore.countdown(Duration left, {super.key})
       : text = formatCountdown(left),
-        fontSize = 112;
+        fontSize = 112,
+        color = Palette.accent;
   final String text;
+  final Color color;
   final double fontSize;
 
   @override
@@ -41,8 +46,52 @@ class RunnerScore extends StatelessWidget {
         child: Text(text,
             maxLines: 1,
             style: TypeScale.scoreboard
-                .copyWith(fontSize: fontSize, color: Palette.accent)),
+                .copyWith(fontSize: fontSize, color: color)),
       );
+}
+
+/// Rebuilds every second until [until], with the time left.
+class Ticking extends StatefulWidget {
+  const Ticking(
+      {super.key, required this.until, required this.builder, this.onEnd});
+  final DateTime until;
+  final Widget Function(Duration left) builder;
+  final VoidCallback? onEnd;
+
+  @override
+  State<Ticking> createState() => _TickingState();
+}
+
+class _TickingState extends State<Ticking> {
+  late final Timer _timer =
+      Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+
+  Duration get _left {
+    final left = widget.until.difference(DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _timer; // starts it
+  }
+
+  void _tick() {
+    setState(() {});
+    if (_left > Duration.zero) return;
+    _timer.cancel();
+    widget.onEnd?.call();
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_left);
 }
 
 /// A button that acts only after being held, so a stray touch does nothing.

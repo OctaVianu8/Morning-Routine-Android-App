@@ -10,10 +10,12 @@ import '../models/habit.dart';
 import '../services/app_state.dart';
 import '../services/calendar_service.dart';
 import '../services/habit_logic.dart';
+import '../services/reminder_service.dart';
 import '../services/time_format.dart';
 import '../services/weather_service.dart';
 import '../widgets/briefing_button.dart';
 import '../widgets/permission_banner.dart';
+import '../widgets/runner_parts.dart';
 import '../widgets/streak_card.dart';
 import 'alarms_screen.dart';
 import 'habit_runner_routes.dart';
@@ -203,13 +205,27 @@ class _HabitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    final done = state.isDone(habit.id);
+    final dont = habit.isDont ? state.dontStatus(habit.id) : null;
+    final done = dont == DontStatus.kept || state.isDone(habit.id);
+    final timer = habit.kind == HabitKind.timer;
     final isPushups = habit.id == Habit.pushupsId;
     // Interactive habits are earned in their runner, not ticked by hand.
-    final runner = habit.kind.isInteractive;
-    final running = state.activeAttempt?.habitId == habit.id;
+    final runner = habit.kind.isInteractive && !habit.isDont;
+    final attempt = state.activeAttempt;
+    final running = attempt?.habitId == habit.id;
+    final weeks = habit.perWeek == null ? 0 : state.weeksInARow(habit.id);
+    final details = [
+      ?habitKindSummary(habit),
+      if (habit.perWeek != null && !habit.isDont)
+        '${state.doneThisWeek(habit.id)} of ${habit.perWeek} this week',
+      if (weeks > 0) '$weeks ${weeks == 1 ? 'week' : 'weeks'} in a row',
+    ];
     return InkWell(
-      onTap: runner ? () => openHabitRunner(context, habit) : () => onChanged(!done),
+      onTap: habit.isDont || (timer && (running || done))
+          ? null
+          : runner
+              ? () => openHabitRunner(context, habit)
+              : () => onChanged(!done),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
@@ -228,14 +244,24 @@ class _HabitRow extends StatelessWidget {
                       opacity: done ? 0.6 : 1,
                       child: Text(habit.title, style: tt.bodyLarge),
                     ),
-                    if (habitKindSummary(habit) case final kind?)
+                    if (details.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: Space.s4),
-                        child: Text(kind,
+                        child: Text(details.join(' · '),
                             style: tt.bodySmall
                                 ?.copyWith(color: Palette.textSecondary)),
                       ),
-                    if (habit.reminderMinutes != null)
+                    if (dont != null)
+                      _DontMark(habit: habit, status: dont, state: state),
+                    if (timer && running && attempt!.endsAt != null)
+                      Ticking(
+                        key: ValueKey(attempt.endsAt),
+                        until: attempt.endsAt!,
+                        onEnd: state.timeUp,
+                        builder: (left) => _RowStatus(Icons.timer_sharp,
+                            Palette.info, '${formatCountdown(left)} left'),
+                      ),
+                    if (habit.reminderMinutes != null && !habit.isDont)
                       Padding(
                         padding: const EdgeInsets.only(top: Space.s4),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -251,7 +277,15 @@ class _HabitRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (runner && !done)
+              if (timer && running)
+                TextButton(
+                  onPressed: () {
+                    state.endAttempt(success: false);
+                    unawaited(ReminderService.instance.cancelFocusDone());
+                  },
+                  child: const Text('Stop'),
+                )
+              else if (runner && !done)
                 TextButton(
                   onPressed: () => openHabitRunner(context, habit),
                   child: Text(running ? 'Running' : 'Start'),
@@ -265,7 +299,7 @@ class _HabitRow extends StatelessWidget {
                   child: const Text('Start'),
                 ),
               // Earned in its runner, so there is nothing to tick until it's done.
-              if (!runner || done)
+              if (dont == null && (!runner || done))
                 Checkbox(
                   value: done,
                   activeColor: Palette.positive,
@@ -276,6 +310,55 @@ class _HabitRow extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// A line under a habit's title: an icon and a word, never colour alone.
+class _RowStatus extends StatelessWidget {
+  const _RowStatus(this.icon, this.color, this.text);
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: Space.s4),
+        child: Row(children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: Space.s4),
+          Flexible(
+              child: Text(text,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(fontFeatures: TypeScale.tabular))),
+        ]),
+      );
+}
+
+/// How today's "don't" went so far; nothing before the alarm.
+class _DontMark extends StatelessWidget {
+  const _DontMark(
+      {required this.habit, required this.status, required this.state});
+  final Habit habit;
+  final DontStatus status;
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final end = state.dontEndsAt(habit.id);
+    return switch (status) {
+      DontStatus.none => const SizedBox.shrink(),
+      DontStatus.kept => const _RowStatus(Icons.check_sharp, Palette.positive, 'Kept'),
+      DontStatus.broken => const _RowStatus(Icons.close_sharp, Palette.negative, 'Broken'),
+      DontStatus.running => Ticking(
+          key: ValueKey(end),
+          until: end ?? DateTime.now(),
+          onEnd: state.timeUp,
+          builder: (left) => _RowStatus(Icons.hourglass_bottom_sharp, Palette.info,
+              '${(left.inSeconds / 60).ceil()} min left'),
+        ),
+    };
   }
 }
 

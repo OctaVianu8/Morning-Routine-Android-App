@@ -25,7 +25,8 @@ Code lives in `lib/design/` (`tokens.dart`, `motion.dart`, `theme.dart`,
   streak flame). No gradients, glows or coloured shadows.
 - Status colours have one meaning each, everywhere: `positive` green = done or
   fine, `caution` yellow = running low, `negative` red = blocked, failed or
-  delete, `info` blue = waiting or scheduled. Never colour alone: always with a
+  delete, `info` blue = waiting, scheduled or a frozen day. `violet` belongs to
+  the "don't" streak only. Never colour alone: always with a
   word or an icon. Plain data and switches stay neutral.
 - Type: Barlow Condensed (bundled) for screen titles, section headings,
   numbers and button labels; the platform face (Roboto) for rows and body.

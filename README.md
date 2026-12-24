@@ -52,12 +52,20 @@ Built with Flutter: Android today, iOS from the same codebase.
   next, what follows and what you already heard.
 - **Notes when blocked** – take turns on the block and "why" screens (Limits tab).
   All notes are kept only on the phone.
-- **Weekly review** – Sundays at 19:00 (configurable): habits, time per app and
+- **Weekly review** – Sundays at 19:00 (configurable): habits, a chart of your time per day, time per app and
   site, pushups for extra time, your top reason, and one suggestion.
-- **Day streak** – a day counts when every enabled habit is ticked. The Today
+- **Day streak** – a day counts when every daily habit is ticked. The Today
   tab shows an animated flame, the last seven days, your best streak and the
   next milestone (3, 7, 14, 30, …); completing the routine triggers a confetti
   celebration with sound, haptics and voice.
+- **Streak freezes** – 5 full days in a row earn one, 3 at most. A missed day uses one
+  by itself, so the streak stays.
+- **"Don't" habits** – "no social media for 30 minutes" starts when you turn the alarm
+  off. Opening a listed app or site warns you first, and they have their own violet
+  streak.
+- **Weekly habits and timers** – habits for 1 to 6 days a week, and a countdown that
+  ticks the habit when time is up.
+- **Habit history** – a month calendar for each habit; tap the streak card.
 - **Morning briefing** – after the alarm stops (or on demand from the Today
   tab) the phone speaks a natural briefing composed from real data, no LLM:
   greeting with your name, date, weather, today's calendar events, remaining

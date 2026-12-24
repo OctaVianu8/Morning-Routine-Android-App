@@ -1,4 +1,6 @@
-enum HabitKind { check, focus, phoneDown, steps }
+import 'app_pairs.dart';
+
+enum HabitKind { check, focus, phoneDown, steps, timer, dont }
 
 extension HabitKindX on HabitKind {
   bool get isInteractive => this != HabitKind.check;
@@ -33,6 +35,8 @@ class Habit {
     this.kind = HabitKind.check,
     this.target,
     this.blockedPackages = const [],
+    this.blockedSites = const [],
+    this.perWeek,
     this.partOfDay = PartOfDay.morning,
   });
 
@@ -52,28 +56,41 @@ class Habit {
   /// How the habit is completed; interactive kinds only tick when finished.
   final HabitKind kind;
 
-  /// Minutes (focus, phoneDown) or steps (steps); null for check.
+  /// Minutes, or steps (steps); null for check.
   final int? target;
 
-  /// Android package names blocked during a focus block.
+  /// Android package names blocked during a focus block, or that break a
+  /// "don't" habit.
   final List<String> blockedPackages;
+
+  /// Websites that break a "don't" habit.
+  final List<String> blockedSites;
+
+  /// Goal of 1 to 6 days a week, Monday to Sunday; null = every day.
+  final int? perWeek;
+
+  bool get isDont => kind == HabitKind.dont;
+
+  /// Whether the day streak needs it.
+  bool get isDaily => !isDont && perWeek == null;
 
   final PartOfDay partOfDay;
 
   /// The habit that is auto-completed when an alarm is dismissed with pushups.
   static const String pushupsId = 'pushups';
 
-  static const List<Habit> recommended = [
-    Habit(id: pushupsId, title: 'Do pushups', icon: 'fitness'),
-    Habit(id: 'water', title: 'Drink a glass of water', icon: 'water'),
-    Habit(id: 'bed', title: 'Make the bed', icon: 'bed'),
-    Habit(id: 'yogurt', title: 'Drink yogurt', icon: 'drink'),
-    Habit(id: 'outside', title: 'Go outside for 5 minutes', icon: 'sun',
-        kind: HabitKind.phoneDown, target: 5),
-    Habit(id: 'stretch', title: 'Stretch for 2 minutes', icon: 'yoga', enabled: false),
+  static final List<Habit> recommended = [
+    const Habit(id: pushupsId, title: 'Do pushups', icon: 'fitness'),
+    const Habit(id: 'water', title: 'Drink a glass of water', icon: 'water'),
+    const Habit(id: 'bed', title: 'Make the bed', icon: 'bed'),
+    const Habit(id: 'yogurt', title: 'Drink yogurt', icon: 'drink'),
+    const Habit(id: 'outside', title: 'Go outside for 5 minutes', icon: 'sun',
+        kind: HabitKind.timer, target: 5),
+    const Habit(id: 'stretch', title: 'Stretch for 2 minutes', icon: 'yoga', enabled: false),
     Habit(id: 'nophone', title: 'No social media for 30 minutes', icon: 'nophone',
-        enabled: false, kind: HabitKind.focus, target: 30, partOfDay: PartOfDay.anytime),
-    Habit(id: 'walk', title: 'Walk 1,000 steps', icon: 'walk', enabled: false,
+        enabled: false, kind: HabitKind.dont, target: 30, partOfDay: PartOfDay.anytime,
+        blockedPackages: socialPackages, blockedSites: socialSites),
+    const Habit(id: 'walk', title: 'Walk 1,000 steps', icon: 'walk', enabled: false,
         kind: HabitKind.steps, target: 1000, partOfDay: PartOfDay.afternoon),
   ];
 
@@ -87,6 +104,9 @@ class Habit {
     HabitKind? kind,
     int? target,
     List<String>? blockedPackages,
+    List<String>? blockedSites,
+    int? perWeek,
+    bool everyDay = false,
     PartOfDay? partOfDay,
   }) =>
       Habit(
@@ -100,6 +120,8 @@ class Habit {
         kind: kind ?? this.kind,
         target: target ?? this.target,
         blockedPackages: blockedPackages ?? this.blockedPackages,
+        blockedSites: blockedSites ?? this.blockedSites,
+        perWeek: everyDay ? null : (perWeek ?? this.perWeek),
         partOfDay: partOfDay ?? this.partOfDay,
       );
 
@@ -113,6 +135,8 @@ class Habit {
         'kind': kind.name,
         'target': target,
         'blocked': blockedPackages,
+        'blockedSites': blockedSites,
+        'perWeek': perWeek,
         'partOfDay': partOfDay.name,
       };
 
@@ -128,6 +152,9 @@ class Habit {
         target: j['target'] as int?,
         blockedPackages:
             (j['blocked'] as List?)?.cast<String>() ?? const [],
+        blockedSites:
+            (j['blockedSites'] as List?)?.cast<String>() ?? const [],
+        perWeek: j['perWeek'] as int?,
         partOfDay:
             _enumByName(PartOfDay.values, j['partOfDay'], PartOfDay.morning),
       );

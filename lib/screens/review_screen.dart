@@ -8,6 +8,7 @@ import '../services/habit_runner.dart';
 import '../services/time_format.dart';
 import '../services/weekly_review.dart';
 import '../widgets/limit_sheets.dart';
+import '../widgets/usage_chart.dart';
 
 /// The last seven days, and one thing worth changing.
 class ReviewScreen extends StatefulWidget {
@@ -186,11 +187,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
           else if (week == null) ...[
             const SizedBox(height: Space.s24),
             const Text("Couldn't read your usage."),
-          ] else if (week.days == 0) ...[
-            const SizedBox(height: Space.s24),
-            const Text('No usage recorded this week.'),
           ] else ...[
             const SectionHeader('Time', padding: header),
+            const UsageChart(),
+          ],
+          if (week != null && week.days > 0) ...[
+            const SizedBox(height: Space.s16),
             if (week.days < 7)
               Text('Only ${week.days} ${week.days == 1 ? 'day' : 'days'} of usage data so far.'),
             if (!compare) const Text('No comparable week before yet.'),

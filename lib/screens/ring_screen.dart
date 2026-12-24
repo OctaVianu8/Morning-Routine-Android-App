@@ -15,6 +15,7 @@ import '../pushup/pushup_counter.dart';
 import '../services/alarm_scheduler.dart';
 import '../services/app_state.dart';
 import '../services/briefing_service.dart';
+import '../services/habit_runner.dart';
 import '../services/sound_service.dart';
 import '../services/tts_service.dart';
 import 'alarm_note_screen.dart';
@@ -95,6 +96,7 @@ class _RingScreenState extends State<RingScreen> {
     Note? note;
     if (!widget.practice) {
       await AlarmScheduler.instance.stop(widget.alarmId);
+      unawaited(HabitRunner.instance.startDonts(_app));
       if (pushupsDone) _app.setDone(Habit.pushupsId, true);
       final alarm = _app.alarmById(widget.alarmId) ?? _alarm;
       if (alarm != null) {
@@ -107,7 +109,7 @@ class _RingScreenState extends State<RingScreen> {
       } else {
         final msg = StringBuffer();
         if (settings.speakHabitsAfterAlarm) {
-          final remaining = _app.enabledHabits
+          final remaining = _app.dailyHabits
               .where((h) => !_app.isDone(h.id))
               .map((h) => h.title)
               .toList();

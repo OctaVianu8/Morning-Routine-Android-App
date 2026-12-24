@@ -72,7 +72,7 @@ class _WhyScreenState extends State<WhyScreen> {
 
   void _pick(String reason) {
     final app = context.read<AppState>();
-    final open = app.enabledHabits.where((h) => !app.isDone(h.id)).firstOrNull;
+    final open = app.dailyHabits.where((h) => !app.isDone(h.id)).firstOrNull;
     if (reason == 'bored' && open != null) {
       setState(() => _habit = open.title);
     } else {

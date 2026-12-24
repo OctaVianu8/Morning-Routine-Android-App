@@ -2,6 +2,7 @@ package com.octavianu.morning_glory
 
 import java.time.LocalDate
 import java.time.ZoneId
+import org.json.JSONArray
 import org.json.JSONObject
 
 // What is being used: an app, and the site shown if it is a browser.
@@ -231,14 +232,22 @@ class UsageClock(private val zone: () -> ZoneId = ZoneId::systemDefault) {
         return (0 until count).mapNotNull { days[end.minusDays(it.toLong()).toString()] }
     }
 
+    // A day that was only looked at has zeroed counters: that is not data.
+    private fun hasData(d: Day) = d.apps.isNotEmpty() || d.sites.isNotEmpty() || d.limits.values.any {
+        it.usedMs > 0 || it.opens > 0 || it.earns > 0 || it.reasons.isNotEmpty()
+    }
+
+    // Seconds in apps on each of the seven days, oldest first; null = no data.
+    private fun perDay(weeksAgo: Int, wall: Long): JSONArray {
+        val end = LimitRules.date(wall, zone()).minusDays(7L * weeksAgo)
+        return JSONArray((6L downTo 0L).map { ago ->
+            days[end.minusDays(ago).toString()]?.takeIf(::hasData)?.let { it.apps.values.sum() / 1000 } ?: JSONObject.NULL
+        })
+    }
+
     // Seven days of totals; week 0 ends today.
     fun week(weeksAgo: Int, wall: Long): JSONObject {
-        // A day that was only looked at has zeroed counters: that is not data.
-        val wanted = window(7, 7 * weeksAgo, wall).filter { d ->
-            d.apps.isNotEmpty() || d.sites.isNotEmpty() || d.limits.values.any {
-                it.usedMs > 0 || it.opens > 0 || it.earns > 0 || it.reasons.isNotEmpty()
-            }
-        }
+        val wanted = window(7, 7 * weeksAgo, wall).filter(::hasData)
         val reasons = mutableMapOf<String, MutableMap<String, Int>>()
         var earns = 0
         for (d in wanted) for ((id, c) in d.limits) {
@@ -247,6 +256,7 @@ class UsageClock(private val zone: () -> ZoneId = ZoneId::systemDefault) {
         }
         return JSONObject()
             .put("days", wanted.size)
+            .put("perDay", perDay(weeksAgo, wall))
             .put("apps", JSONObject(sum(wanted) { it.apps } as Map<*, *>))
             .put("sites", JSONObject(sum(wanted) { it.sites } as Map<*, *>))
             .put("earns", earns)
@@ -285,6 +295,7 @@ class UsageClock(private val zone: () -> ZoneId = ZoneId::systemDefault) {
         const val QUICK_RETURN_MS = 30_000L
         const val CHECK_IN_MS = 5 * 60_000L
         const val KEEP_DAYS = 30
+        const val WEEKS = 4 // full ones within KEEP_DAYS
         val WHY_REASONS = setOf("reply", "post", "lookup", "bored")
     }
 }

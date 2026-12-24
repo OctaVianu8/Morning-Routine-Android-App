@@ -3,16 +3,19 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../models/habit.dart';
 import '../models/limit.dart';
 import '../models/note.dart';
 import '../models/shield.dart';
+import 'app_state.dart';
 import 'weekly_review.dart';
 
 /// Seconds used per app (package) and per site.
 typedef Usage = ({Map<String, int> apps, Map<String, int> sites});
 
 /// What Android just interrupted. [kind] is 'block', 'why', 'checkin', or one
-/// that belongs to no limit: 'scroll', 'shield', 'browser' or 'guard'.
+/// that belongs to no limit: 'scroll', 'shield', 'browser' or 'guard'. For
+/// 'dont', [limitId] is the habit.
 typedef BlockedEvent = ({
   String limitId,
   String? package,
@@ -87,7 +90,7 @@ class HabitRunner {
       site: site is String ? site : null,
       kind: switch (m['kind']) {
         final String k
-            when const {'why', 'checkin', 'scroll', 'shield', 'browser', 'guard'}
+            when const {'why', 'checkin', 'scroll', 'shield', 'browser', 'guard', 'dont'}
                 .contains(k) =>
           k,
         _ => 'block',
@@ -100,7 +103,30 @@ class HabitRunner {
   Future<bool?> extendVisit(String id) => _call<bool>('extendVisit', {'id': id});
   Future<bool?> endVisit(String id) => _call<bool>('endVisit', {'id': id});
 
-  /// [weeksAgo] 0 ends today.
+  /// Starts the time of the "don't" habits, for an alarm that was just turned
+  /// off. Without Accessibility nothing could be noticed, so the day isn't
+  /// counted then.
+  Future<void> startDonts(AppState app) async {
+    final habits = app.dontsToStart();
+    if (habits.isEmpty || !await blockerEnabled()) return;
+    final now = DateTime.now();
+    final ok = await _do('startDonts', {
+      'json': jsonEncode([
+        for (final Habit h in habits)
+          {
+            'id': h.id,
+            'packages': h.blockedPackages,
+            'sites': h.blockedSites,
+            'endsAt': AppState.dontEnd(h, now).millisecondsSinceEpoch,
+          },
+      ]),
+    });
+    if (ok) app.recordDonts(habits, now);
+  }
+
+  Future<bool> endDont(String id) => _do('endDont', {'id': id});
+
+  /// [weeksAgo] 0 ends today; 3 is the last one kept.
   Future<WeekStats?> weekly(int weeksAgo) async =>
       WeekStats.parse(await _call<String>('weekly', {'weeksAgo': weeksAgo}));
 

@@ -72,17 +72,17 @@ void main() {
       expect(s.activeAttempt!.habitId, 'a');
     });
 
-    test('reconcileFocus ticks once after endsAt and clears', () async {
+    test('reconcileAttempt ticks once after endsAt and clears', () async {
       SharedPreferences.setMockInitialValues({});
       final s = await AppState.load();
       s.startAttempt(focus('water'));
       final s2 = await AppState.load();
       expect(s2.activeAttempt, isNotNull);
       final late = start.add(const Duration(minutes: 31));
-      s2.reconcileFocus(late);
+      s2.reconcileAttempt(late);
       expect(s2.isDone('water'), isTrue);
       expect(s2.activeAttempt, isNull);
-      s2.reconcileFocus(late);
+      s2.reconcileAttempt(late);
       expect(s2.isDone('water'), isTrue);
     });
 
@@ -99,11 +99,11 @@ void main() {
       expect(s2.isDone('outside'), isFalse);
     });
 
-    test('reconcileFocus before endsAt does nothing', () async {
+    test('reconcileAttempt before endsAt does nothing', () async {
       SharedPreferences.setMockInitialValues({});
       final s = await AppState.load();
       s.startAttempt(focus('water'));
-      s.reconcileFocus(start.add(const Duration(minutes: 29)));
+      s.reconcileAttempt(start.add(const Duration(minutes: 29)));
       expect(s.activeAttempt, isNotNull);
       expect(s.isDone('water', start), isFalse);
     });

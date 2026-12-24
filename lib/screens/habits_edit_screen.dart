@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../design/habit_icons.dart';
 import '../design/components.dart';
+import '../models/app_pairs.dart';
 import '../models/habit.dart';
 import '../services/app_state.dart';
 import '../services/habit_logic.dart';
@@ -11,6 +12,7 @@ import '../services/habit_runner.dart';
 import '../widgets/app_icon.dart';
 import '../services/reminder_service.dart';
 import '../services/time_format.dart';
+import 'limit_edit_screen.dart' show askWebsite;
 
 class HabitsEditScreen extends StatelessWidget {
   const HabitsEditScreen({super.key});
@@ -52,12 +54,15 @@ class HabitsEditScreen extends StatelessWidget {
                       const Tag('Public'),
                     ])
                   : Text(h.title),
-              subtitle: h.reminderMinutes == null && !h.kind.isInteractive
+              subtitle: h.reminderMinutes == null &&
+                      !h.kind.isInteractive &&
+                      h.perWeek == null
                   ? null
                   : Text(
                       [
                         ?habitKindSummary(h),
-                        if (h.reminderMinutes != null)
+                        if (!h.isDont) ?perWeekText(h.perWeek),
+                        if (h.reminderMinutes != null && !h.isDont)
                           'Reminder ${formatMinutesOfDay(context, h.reminderMinutes!)}',
                       ].join(' · '),
                       style: const TextStyle(
@@ -147,6 +152,10 @@ class _HabitSheetState extends State<_HabitSheet> {
   late HabitKind _kind = widget.habit?.kind ?? HabitKind.check;
   late PartOfDay _part = widget.habit?.partOfDay ?? PartOfDay.morning;
   late List<String> _blocked = [...?widget.habit?.blockedPackages];
+  late final List<String> _sites = [...?widget.habit?.blockedSites];
+  late int? _perWeek = widget.habit?.perWeek;
+  Set<String> _installed = {};
+  bool _canBlock = true;
   late final TextEditingController _target =
       TextEditingController(text: widget.habit?.target?.toString() ?? '');
   String? _targetError;
@@ -161,6 +170,26 @@ class _HabitSheetState extends State<_HabitSheet> {
   void initState() {
     super.initState();
     _minutes = widget.habit?.reminderMinutes;
+    HabitRunner.instance.blockerEnabled().then((on) {
+      if (mounted) setState(() => _canBlock = on);
+    });
+    HabitRunner.instance.launchableApps().then((apps) {
+      if (mounted) setState(() => _installed = {for (final a in apps) a.package});
+    });
+  }
+
+  /// The ready-made list also names apps this phone doesn't have.
+  int get _blockedCount => _installed.isEmpty
+      ? _blocked.length
+      : _blocked.where(_installed.contains).length;
+
+  Future<void> _addSite() async {
+    final site = await askWebsite(context);
+    if (site == null || !mounted) return;
+    setState(() {
+      if (!_sites.contains(site)) _sites.add(site);
+      _appsError = null;
+    });
   }
 
   @override
@@ -194,18 +223,27 @@ class _HabitSheetState extends State<_HabitSheet> {
       setState(() => _appsError = 'Choose at least one app to block');
       return;
     }
+    final dont = _kind == HabitKind.dont;
+    if (dont && _blocked.isEmpty && _sites.isEmpty) {
+      setState(() => _appsError = 'Choose at least one app or website');
+      return;
+    }
     if (!_kind.isInteractive) target = null;
     final base = widget.habit ??
         Habit(id: 'custom_${DateTime.now().millisecondsSinceEpoch}', title: title);
     var h = base.copyWith(
         title: title,
         icon: _icon,
-        isPublic: _public,
+        isPublic: _public && !dont,
         kind: _kind,
+        perWeek: _perWeek,
+        everyDay: dont || _perWeek == null,
         target: target,
         partOfDay: _part,
-        blockedPackages: _kind == HabitKind.focus ? _blocked : const []);
-    h = _minutes == null
+        blockedPackages:
+            dont || _kind == HabitKind.focus ? _blocked : const [],
+        blockedSites: dont ? _sites : const []);
+    h = _minutes == null || dont
         ? h.copyWith(clearReminder: true)
         : h.copyWith(reminderMinutes: _minutes);
     Navigator.pop(context, _EditResult.save(h));
@@ -323,6 +361,10 @@ class _HabitSheetState extends State<_HabitSheet> {
                   _kind = k;
                   _targetError = null;
                   if (k.isInteractive) _target.text = defaultTarget(k).toString();
+                  if (k == HabitKind.dont && _blocked.isEmpty && _sites.isEmpty) {
+                    _blocked = [...socialPackages];
+                    _sites.addAll(socialSites);
+                  }
                 });
               },
             ),
@@ -342,8 +384,54 @@ class _HabitSheetState extends State<_HabitSheet> {
                 icon: Icons.block_sharp,
                 onTap: _pickApps,
               ),
-            if (_kind == HabitKind.focus && _appsError != null)
+            if (_kind == HabitKind.dont) ...[
+              const SizedBox(height: Space.s8),
+              const Text(
+                  'Starts by itself when you turn the alarm off. Changes count from the next alarm.',
+                  style: TextStyle(color: Palette.textSecondary)),
+              if (!_canBlock)
+                ActionRow(
+                  title: 'Turn on Accessibility, or days are not counted',
+                  icon: Icons.warning_amber_sharp,
+                  onTap: () {
+                    HabitRunner.instance.openBlockerSettings();
+                  },
+                ),
+              ActionRow(
+                title: 'Apps ($_blockedCount)',
+                icon: Icons.block_sharp,
+                onTap: _pickApps,
+              ),
+              Wrap(spacing: Space.s8, runSpacing: Space.s4, children: [
+                for (final site in _sites)
+                  InputChip(
+                    label: Text(site),
+                    deleteButtonTooltipMessage: 'Remove $site',
+                    onDeleted: () => setState(() => _sites.remove(site)),
+                  ),
+                ActionChip(
+                  avatar: const Icon(Icons.add_sharp, size: 18),
+                  label: const Text('Website'),
+                  onPressed: _addSite,
+                ),
+              ]),
+            ],
+            if ((_kind == HabitKind.focus || _kind == HabitKind.dont) &&
+                _appsError != null)
               Text(_appsError!, style: const TextStyle(color: Palette.negative)),
+            if (_kind != HabitKind.dont) ...[
+              const SizedBox(height: Space.s12),
+              DropdownButtonFormField<int>(
+                initialValue: _perWeek ?? 0,
+                decoration: const InputDecoration(labelText: 'How often'),
+                items: [
+                  const DropdownMenuItem(value: 0, child: Text('Every day')),
+                  for (var i = 1; i <= 6; i++)
+                    DropdownMenuItem(value: i, child: Text(perWeekText(i)!)),
+                ],
+                onChanged: (n) => setState(() => _perWeek = n == 0 ? null : n),
+              ),
+            ],
             const SizedBox(height: Space.s12),
             DropdownButtonFormField<PartOfDay>(
               initialValue: _part,
@@ -354,6 +442,7 @@ class _HabitSheetState extends State<_HabitSheet> {
               ],
               onChanged: (p) => setState(() => _part = p ?? _part),
             ),
+            if (_kind != HabitKind.dont) ...[
             const SizedBox(height: Space.s16),
             Row(
               children: [
@@ -380,6 +469,7 @@ class _HabitSheetState extends State<_HabitSheet> {
               onChanged: (v) => setState(() => _public = v),
               indent: 0,
             ),
+            ],
             const SizedBox(height: Space.s16),
             Row(
               children: [

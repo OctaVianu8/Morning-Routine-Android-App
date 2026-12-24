@@ -48,6 +48,9 @@ abstract final class Palette {
   /// Waiting or scheduled: nothing to do.
   static const info = Color(0xFF7AB8F5);
 
+  /// The "don't" streak only, so its flame can't be taken for the orange one.
+  static const violet = Color(0xFFC08CF5);
+
   /// Off-white used for "on" states (toggles, ticks, selected segments) so
   /// orange is left for the primary action and the next/active item only.
   static const on = Color(0xFFF2EDE6);

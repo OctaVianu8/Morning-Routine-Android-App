@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../design/components.dart';
+import '../screens/habit_history_screen.dart';
 import '../services/app_state.dart';
 import '../services/sound_service.dart';
+import '../services/streaks.dart';
 import '../services/tts_service.dart';
 
 const _milestones = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365, 500, 1000];
@@ -63,16 +65,21 @@ class _StreakCardState extends State<StreakCard> {
     final reduce = _reduceMotion(context);
     final streak = app.streak;
     final todayDone = app.isPerfectDay(DateTime.now());
-    final habits = app.enabledHabits.length;
+    final habits = app.dailyHabits.length;
     final done = app.doneCount();
     final alive = streak > 0;
 
     final next = _nextMilestone(streak);
-        final String message;
+    final now = DateTime.now();
+    final frozen = app.isFrozen(DateTime(now.year, now.month, now.day - 1));
+    final freezes = app.freezes;
+    final donts = app.dontStreak;
+    final String message;
     if (todayDone) {
       message = 'Today is done. See you tomorrow!';
     } else if (alive) {
-      message = 'Finish today to reach day ${streak + 1}';
+      message = '${frozen ? 'A freeze saved yesterday. ' : ''}'
+          'Finish today to reach day ${streak + 1}';
     } else {
       message = 'Complete every habit today to light the flame';
     }
@@ -112,7 +119,20 @@ class _StreakCardState extends State<StreakCard> {
       const SizedBox(height: Space.s8),
       Text(message, style: tt.bodyMedium?.copyWith(color: Palette.textSecondary)),
       const SizedBox(height: Space.s16),
-      _WeekRow(days: app.lastDaysPerfect(7)),
+      _WeekRow(app),
+      const SizedBox(height: Space.s12),
+      Row(children: [
+        Icon(Icons.ac_unit_sharp,
+            size: 20, color: freezes > 0 ? Palette.info : Palette.textMuted),
+        const SizedBox(width: Space.s8),
+        Expanded(
+          child: Text(
+              freezes == maxFreezes
+                  ? '$freezes freezes, the most you can keep'
+                  : '${freezes == 0 ? 'No' : freezes} ${freezes == 1 ? 'freeze' : 'freezes'} · next after ${app.daysToFreeze} full ${app.daysToFreeze == 1 ? 'day' : 'days'}',
+              style: tt.bodyMedium),
+        ),
+      ]),
       const SizedBox(height: Space.s16),
       // Progress sits right under its own label; the tally says the numbers,
       // the bar only shows the fraction.
@@ -150,32 +170,59 @@ class _StreakCardState extends State<StreakCard> {
           style: tt.bodyMedium?.copyWith(color: Palette.textSecondary),
         ),
       ],
+      if (donts > 0 || app.enabledHabits.any((h) => h.isDont)) ...[
+        const SizedBox(height: Space.s16),
+        Row(children: [
+          Icon(Icons.local_fire_department_sharp,
+              size: 32, color: donts > 0 ? Palette.violet : Palette.textMuted),
+          const SizedBox(width: Space.s8),
+          Text('$donts', style: TypeScale.number),
+          const SizedBox(width: Space.s8),
+          Expanded(
+              child: Text("day streak of don'ts",
+                  style: tt.bodyLarge?.copyWith(color: Palette.textSecondary))),
+        ]),
+      ],
+      const SizedBox(height: Space.s16),
+      Row(children: [
+        Expanded(child: Text('Habit history', style: tt.labelLarge)),
+        const Icon(Icons.chevron_right_sharp, color: Palette.textMuted),
+      ]),
     ]);
 
-    // The accent plate is reserved for a live streak.
     // The next alarm owns the accent edge on Today; the flame carries the
     // streak's colour.
-    return Plate(child: content);
+    return Plate(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const HabitHistoryScreen())),
+        child: content);
   }
 }
 
 class _WeekRow extends StatelessWidget {
-  const _WeekRow({required this.days});
-  final List<bool> days;
+  const _WeekRow(this.app);
+  final AppState app;
 
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final now = DateTime.now();
     final reduce = _reduceMotion(context);
+    final dates = [
+      for (var i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i),
+    ];
+    final days = [for (final d in dates) app.isPerfectDay(d)];
     const letters = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         for (var i = 0; i < days.length; i++)
-          Column(children: [
+          Flexible(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(children: [
             Text(
-              letters[DateTime(now.year, now.month, now.day - (days.length - 1 - i)).weekday - 1],
+              letters[dates[i].weekday - 1],
               style: tt.labelSmall?.copyWith(
                   color: i == days.length - 1 ? Palette.text : Palette.textMuted,
                   fontWeight: i == days.length - 1 ? FontWeight.w700 : null),
@@ -197,7 +244,10 @@ class _WeekRow extends StatelessWidget {
               ),
               child: days[i]
                   ? const Icon(Icons.check_sharp, size: 20, color: Palette.onOn)
-                  : null,
+                  : app.isFrozen(dates[i])
+                      ? const Icon(Icons.ac_unit_sharp,
+                          size: 20, color: Palette.info, semanticLabel: 'Frozen')
+                      : null,
             ),
             // Today is underlined.
             Container(
@@ -206,7 +256,7 @@ class _WeekRow extends StatelessWidget {
               height: 2,
               color: i == days.length - 1 ? Palette.text : Colors.transparent,
             ),
-          ]),
+          ]))),
       ],
     );
   }

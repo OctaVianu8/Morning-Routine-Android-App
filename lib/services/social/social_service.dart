@@ -325,7 +325,8 @@ class SocialService {
         todayDone: app.isPerfectDay(today),
         today: today,
         habits: [
-          for (final h in app.habits)
+          // "Don't" habits stay on this phone.
+          for (final h in app.habits.where((h) => !h.isDont))
             (
               id: h.id,
               title: h.title,

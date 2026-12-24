@@ -88,17 +88,7 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
   }
 
   Future<void> _addSite() async {
-    final site = await showDialog<String>(
-        context: context,
-        builder: (_) => _InputDialog(
-              title: 'Add a website',
-              label: 'Website',
-              hint: 'reddit.com',
-              keyboard: TextInputType.url,
-              action: 'Add',
-              parse: normalizeSite,
-              error: 'Enter a site like reddit.com',
-            ));
+    final site = await askWebsite(context);
     if (site == null || !mounted) return;
     setState(() {
       if (!_sites.contains(site)) _sites.add(site);
@@ -366,6 +356,19 @@ class _LimitEditScreenState extends State<LimitEditScreen> {
     );
   }
 }
+
+/// The site typed, without "www." and the page, or null.
+Future<String?> askWebsite(BuildContext context) => showDialog<String>(
+    context: context,
+    builder: (_) => _InputDialog(
+          title: 'Add a website',
+          label: 'Website',
+          hint: 'reddit.com',
+          keyboard: TextInputType.url,
+          action: 'Add',
+          parse: normalizeSite,
+          error: 'Enter a site like reddit.com',
+        ));
 
 /// One text field. Pops the parsed text, '' for "Turn off", or null.
 class _InputDialog extends StatefulWidget {

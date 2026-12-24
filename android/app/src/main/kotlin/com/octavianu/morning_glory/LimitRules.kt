@@ -25,6 +25,24 @@ data class Limit(
         t.pkg in packages || (t.site != null && sites.any { BrowserAddress.matches(t.site, it) })
 }
 
+// A "don't" habit whose time is running; of the limit only its targets matter.
+data class Dont(val limit: Limit, val endsAt: Long) {
+    companion object {
+        fun parse(o: JSONObject) = Dont(LimitRules.parseLimit(o), o.getLong("endsAt"))
+
+        // `started` joins what is still running, and replaces the same habit.
+        fun merge(old: JSONArray, started: JSONArray, now: Long): JSONArray {
+            val new = (0 until started.length()).map { started.getJSONObject(it) }.onEach(::parse)
+            val ids = new.map { it.getString("id") }.toSet()
+            val kept = (0 until old.length()).map { old.getJSONObject(it) }
+                .filter { it.getLong("endsAt") > now && it.getString("id") !in ids }
+            return JSONArray(kept + new)
+        }
+
+        fun find(donts: List<Dont>, t: Target, now: Long) = donts.find { now < it.endsAt && it.limit.covers(t) }
+    }
+}
+
 class Counters(
     var usedMs: Long = 0,
     var opens: Int = 0,

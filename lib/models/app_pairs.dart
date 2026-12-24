@@ -21,6 +21,10 @@ const appPairs = <AppPair>[
   (package: 'com.ninegag.android.app', sites: ['9gag.com'], social: true),
 ];
 
+/// What "no social media" means until the user picks something else.
+final socialPackages = [for (final p in appPairs) if (p.social) p.package];
+final socialSites = [for (final p in appPairs) if (p.social) ...p.sites];
+
 /// The websites of [packages] that [sites] doesn't cover yet.
 List<String> missingSites(List<String> packages, List<String> sites) => {
       for (final p in appPairs)

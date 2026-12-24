@@ -80,7 +80,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
     `export PATH=$HOME/flutter/flutter/bin:$PATH`. Flutter there is configured to
     use JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`); the system Java 21 is a
     JRE without `javac`. For bare Gradle runs set `JAVA_HOME` to JDK 17.
-- Always finish with `flutter analyze` clean and all tests green (237 phone,
+- Always finish with `flutter analyze` clean and all tests green (268 phone,
   23 watch and 25 Firebase emulator tests at the time of writing).
 - Release builds of the phone app need Java 21+ (lint calls `List.removeLast()`);
   GitHub's release job uses 25, like the first computer above.
@@ -118,11 +118,17 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Limits:** Android owns the rules and counting (`LimitRules`, `UsageClock`,
   `LimitStore`), Dart only shows them; contract in
   `docs/superpowers/specs/2026-12-23-limits-and-websites-design.md`. Android unit
-  tests (49): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
+  tests (52): `cd android && ./gradlew :app:testDebugUnitTest`. `siteOf` (Kotlin)
   and `normalizeSite` (Dart) must match. The `usage` prefs file is excluded from
   backups; keep it that way.
 - **Presets are data** (`AppState.limitPresets`, defaults in `limit.dart`): the owner
   wants to edit them in Settings later, so no screen may name a preset or its numbers.
+- **Streaks** (`streaks.dart`, pure): always counted again from the saved days, never stored, except the best.
+  Only `Habit.isDaily` habits count (`dailyHabits`); weekly goals are recorded in `weeklyGoals` the way
+  `requiredHabits` is. Only today can be ticked (`setDone`); tests fill earlier days with `test/seed.dart`.
+- **"Don't" habits** (`dontRuns`): `RingScreen` → `HabitRunner.startDonts` tells Android first, then records the end
+  time (0 = broken; no entry = not counted). Android keeps its own copy until the time is up, so editing or
+  deleting the habit opens nothing early. Event `kind: dont` carries the habit id as `limitId`; limits win over it.
 - **Visits** (`UsageClock.Visit`): one stay in a limit's targets, over after 30 s away;
   carries the "why" answer, the open count and the 5-minute check-in.
 - **Scroll events need `flagIncludeNotImportantViews`** (`app_blocker.xml`): without it Android
@@ -131,7 +137,7 @@ firebase deploy --project morningglory-e997e --only firestore:rules,firestore:in
 - **Status colours** (`Palette`, rules in DESIGN.md): green done/fine, yellow running low, red
   blocked/failed/delete, blue waiting; orange only for the next thing to do. Always with a word or icon.
 - **Limits tab** stays short and is about restrictions, not statistics (the owner removed its Day / 7 days switch;
-  charts wait for 1.7): usage lists live on their own Websites and Apps screens (`UsageScreen`),
+  the chart is in the weekly review): usage lists live on their own Websites and Apps screens (`UsageScreen`),
   limits are sorted blocked first, then least time left (`byUrgency`).
   A card also says when another limit blocks its targets (`blockedByOthers`). The editor offers the websites of
   the apps in a limit (`missingSites`, pairs in `app_pairs.dart`).
@@ -241,11 +247,16 @@ wake signal's outcome.
 - **Streak and habit changes:** each day is judged by the habits enabled on that
   day (`requiredHabits` in `AppState`), so a new habit counts only from the day it
   is added.
+- **1.7 (2026-12-24):** two streaks. Orange: every daily habit done; 5 full days in a row earn a freeze (3 at most),
+  a missed day uses one by itself, the streak then stays but doesn't grow. Violet: "don't" habits, started by
+  turning off the first alarm of the day; opening a listed app or site shows "HEY!", and "Open anyway" (hold 2 s)
+  breaks only this streak, which no freeze saves; days without an alarm are skipped. Weekly habits (1 to 6 times,
+  Monday to Sunday) count their own weeks. "Fix yesterday" is gone on purpose. Violet stays on the phone.
 - **Smart wake window:** configurable per alarm (0–60 min). The watch monitors
   from 1 h before the alarm.
 - **Interactive habits (2026-12-01, spec in
   `docs/superpowers/specs/2026-12-01-interactive-habits-design.md`):** habits
-  have a kind (checkbox, focus block, phone-down timer, step walk) and a part
+  have a kind (checkbox, focus block, phone-down timer, step walk, plain timer, "don't") and a part
   of day (Today groups by it). They start only when the user presses Start and
   can't be ticked by hand on Today. Focus block blocks
   chosen apps; giving up early costs the math problems. Phone-down timer pins
@@ -260,8 +271,8 @@ wake signal's outcome.
   setup must stay at two taps. Presets Light 60, Balanced 30 + why (suggested), Strict
   15 + 5 opens + 22:00-07:00 + why, Block. Notes are text only and of two kinds: morning
   notes (Alarms tab; given once, newest first, read before the briefing and on screen until
-  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.7 better
-  habits and a weekly usage chart; 1.8 sleep-aware days.
+  "Got it"; the last 30 heard are kept) and block notes (Limits tab; rotate, never used up). Next: 1.8
+  sleep-aware days.
 - **1.4 is only the doomscrolling check** (2026-12-23; the owner turned down a separate
   Reels/Shorts limit as too much). `ScrollWatch`: 5 min of scroll events with no pause over
   2 min and no keyboard, in its list of apps; asks again every 3 min. On by default, one switch.
@@ -298,7 +309,7 @@ wake signal's outcome.
   on-device neural TTS (e.g. Piper via sherpa-onnx, offline, +20–60 MB) or a
   cloud TTS with the owner's API key (pre-render the briefing; keep rep counting
   local).
-- **Versioning:** the phone app version (`pubspec.yaml`) is 1.6.0+7. Every push to
+- **Versioning:** the phone app version (`pubspec.yaml`) is 1.7.0+8. Every push to
   `main` publishes a GitHub release with both APKs (`.github/workflows/release.yml`,
   which sets the build number itself). Raise `MAJOR.MINOR.PATCH` for real changes.
 - **Unverified on real devices so far:** most features were written and
