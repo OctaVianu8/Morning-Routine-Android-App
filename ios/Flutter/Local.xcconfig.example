@@ -1,0 +1,6 @@
+// Copy to Local.xcconfig (git-ignored) and fill in your own Apple team.
+// Team ID: Xcode > Settings > Accounts, or the OU= field of your
+// "Apple Development" certificate. With a free Apple ID, pick a bundle ID
+// of your own: an ID belongs to the first team that registers it.
+DEVELOPMENT_TEAM = ABCDE12345
+APP_BUNDLE_ID = com.yourname.pushback

@@ -32,3 +32,6 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+
+# Your own Apple signing team (see Local.xcconfig.example)
+Flutter/Local.xcconfig

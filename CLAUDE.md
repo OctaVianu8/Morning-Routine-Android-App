@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## PushBack (formerly MorningGlory) — overview
 
 A morning-routine app whose alarm only stops after camera-counted pushups.
-Flutter app for Android (iOS project exists but has never been built), plus a
-native Wear OS companion app in `wear/` for smart wake-up. `README.md` lists
+Flutter app for Android, plus an iOS build (first built 2026-12-28, see "iOS build"
+below; most Android-only features are missing there), plus a native Wear OS companion app in `wear/` for smart wake-up. `README.md` lists
 the features for humans; this file is the working knowledge for a new session.
 
 ## Working with the owner
@@ -45,6 +45,31 @@ flutter test test/wear_test.dart --plain-name "keeps a freshly pulled-forward al
 ```
 
 Phone APK lands in `build/app/outputs/flutter-apk/app-release.apk`.
+
+iOS build (macOS with Xcode, CocoaPods from Homebrew; minimum iOS 15.5 for ML Kit).
+Plugins come through Swift Package Manager, except `flutter_tts`, which still needs CocoaPods:
+
+```bash
+flutter build ios --release
+```
+
+```bash
+xcrun devicectl device install app --device <UDID> build/ios/iphoneos/Runner.app
+```
+
+- Signing is per person: `ios/Flutter/Local.xcconfig` (git-ignored, copy
+  `Local.xcconfig.example`) sets `DEVELOPMENT_TEAM` and may override
+  `APP_BUNDLE_ID` (default `com.octavianu.pushback`, like Android). With a free
+  Apple ID, use a bundle ID of your own; the install then expires after 7 days.
+- All Firebase plugins must want the same `firebase-ios-sdk` version, or SwiftPM
+  refuses to resolve; upgrade them together (`flutter pub upgrade
+  --unlock-transitive firebase_core firebase_auth ...`). Android doesn't notice.
+- When the build fails, `flutter build ios` may only show "select a Development
+  Team". Run `xcodebuild` in `ios/` to see the real error (often a Dart one).
+- Without `ios/Runner/GoogleService-Info.plist` (git-ignored, like
+  `google-services.json`) Firebase stays off and the app works without an account.
+- Not on iOS: app blocker, limits, Shield, Guard, widget, watch (all Kotlin).
+  Alarms ring reliably only while the app isn't swiped away.
 
 Watch app (standalone Gradle project, AGP 9.3.1, Kotlin 2.4.20, Gradle 9.5.0;
 install steps in `wear/README.md`):

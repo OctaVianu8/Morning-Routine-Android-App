@@ -1,1 +1,7 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
+
+// Same ID as the Android app. A contributor signing with their own Apple team
+// overrides it (and sets DEVELOPMENT_TEAM) in Local.xcconfig, which git ignores.
+APP_BUNDLE_ID = com.octavianu.pushback
+#include? "Local.xcconfig"
